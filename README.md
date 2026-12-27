@@ -2,12 +2,22 @@
 
 Improved PraiseCamp 2026 App
 
-Drehbarer 3D-Hallenplan für das PraiseCamp 2026 in der Messe Basel (27.12.2026 bis 1.1.2027). Fürs Handy gebaut.
+Hallenplan und Countdown für das PraiseCamp 2026 in der Messe Basel (27.12.2026 bis 1.1.2027). Fürs Handy gebaut.
+
+Live: https://better-praisecamp-app.vercel.app
+
+## Hallenplan
 
 - Hallen, Stockwerke und Bereiche antippen, drehen und zoomen
 - Orte und Seminare suchen, nach Kategorie filtern
 - Öffnungszeiten und was gerade läuft oder als Nächstes kommt
 - Lagepläne zu jedem Bereich
+
+## Countdown
+
+- Was gerade läuft oder als Nächstes kommt, mit Restzeit bis auf die Sekunde
+- Zeit bis zum Lagerende
+- Ganzes Programm mit Restzeit und eigenen Notizen (nur im Browser gespeichert)
 
 ## Starten
 
@@ -26,8 +36,10 @@ Danach http://localhost:8000 öffnen. three.js und die Schrift Outfit werden aus
 | `index.html` | Seite und Gestaltung |
 | `app.js` | 3D-Modell, Suche, Liste und Detailansicht |
 | `data.js` | Bereiche, Orte mit Öffnungszeiten und Programm |
+| `countdown.js` | Countdown, Programmliste und Notizen |
+| `events.js` | Programmpunkte für den Countdown |
 | `plan/` | Lagepläne |
 
 ## Quelle und Hinweise
 
-Dies ist ein inoffizielles Projekt. Programm, Orte und Lagepläne stammen aus der Camp-App auf https://app.praisecamp.ch/ (Stand 27.12.2026), die Rechte daran liegen bei den jeweiligen Inhabern. Das 3D-Modell ist vereinfacht und nicht massstäblich. Bei Abweichungen gilt die Camp-App.
+Dies ist ein inoffizielles Projekt. Programm, Orte und Lagepläne stammen aus der Camp-App auf https://app.praisecamp.ch/ (Stand 27.12.2026). Funktion und Programmpunkte des Countdowns folgen https://praisecamp.wnw.li/. Die Rechte daran liegen bei den jeweiligen Inhabern. Das 3D-Modell ist vereinfacht und nicht massstäblich. Bei Abweichungen gilt die Camp-App.
