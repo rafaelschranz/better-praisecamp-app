@@ -7,7 +7,7 @@ const LEVEL = { h1: { 0: 0, 1: 12.5, 2: 22.5 }, h2: { 0: 0, 1: 6, 2: 12 }, ccb: 
 // Gelände bei der Messe: 256,7 m ü. M. (swisstopo), dazu das Handy in der Hand auf gut einem Meter.
 // iPhones melden Meter über Meer, Android die Höhe über dem Ellipsoid. Der liegt in Basel rund 48 m tiefer.
 const GROUND = 257.9, GEOID = 48;
-// Im 1. OG von Halle 1 mass ein iPhone am 27.12.2026 mindestens 4 m zu hoch. Ohne Abgleich ziehen wir darum 3 m ab.
+// Handys messen in Gebäuden oft einige Meter falsch. Ohne Abgleich ziehen wir 3 m ab (Annahme, nicht gemessen).
 const BIAS = 3;
 function heightOf(alt) { // Höhe über dem Erdgeschoss, null wenn sie nicht zum Gelände passt
   if (!Number.isFinite(alt)) return null;

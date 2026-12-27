@@ -7,7 +7,7 @@
   const PICK = [...COLORS, '#2f8fff'], NAMES = ['Pink', 'Violett', 'Orange', 'Gelb', 'Türkis', 'Rosa', 'Grün', 'Hellblau', 'Blau'];
   // G: Gruppe auf diesem Gerät. bye: Abmeldungen, die der Server noch nicht bestätigt hat.
   let G = null, bye = [], invite = '', keys = null, seen = new Map(), shift = 0, state = '', busy = false, sure = false;
-  let got = 0, sent = 0, last = '', help = false, edit = false, draft = null, adm = '', manage = false, ask = '', out = false, track = 0; // track: wann OwnTracks zuletzt gesendet hat
+  let got = 0, sent = 0, last = '', help = false, edit = false, draft = null, adm = '', manage = false, ask = '', pw = null, pwErr = '', out = false, track = 0; // track: wann OwnTracks zuletzt gesendet hat
   const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); G = s?.g || null; bye = s?.bye || []; } catch {} };
   load();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ g: G, bye })); } catch {} };
@@ -22,6 +22,11 @@
   }
   // Admin-Code dieses Geräts als Hash, so wie ihn der Server kennt
   let own = ''; const known = async a => { own = a ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', utf(a)))].map(x => x.toString(16).padStart(2, '0')).join('') : ''; };
+  // Admin-Code aus dem Passwort. Der Gruppencode dient als Salz, so passt das Passwort nur zu dieser Gruppe.
+  async function fromPw(text, code) {
+    const k = await crypto.subtle.importKey('raw', utf(text), 'PBKDF2', false, ['deriveBits']);
+    return b64(new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', iterations: 300000, salt: utf('admin:' + code) }, k, 128)));
+  }
   const boss = () => !!own && own === adm;
   async function seal(k, id, data) {
     const iv = rnd(12), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf(id) }, k.key, utf(JSON.stringify(data))));
@@ -142,7 +147,23 @@
   function show() {
     const o = others(), old30 = e => Date.now() - shift - e.t > 18e5, key = JSON.stringify(o.map(([id, e]) => [id, e.d, old30(e) && age(e.t)]));
     if (key !== old) { old = key; showPals(o.filter(([, e]) => !e.d.far).map(([id, e]) => [id, e.d, old30(e) ? ' · ' + age(e.t) : '']).map(([id, d, since]) => ({ id, name: d.n + since, color: color(id, d.h), at: d.b ? (d.f === null ? BLD[d.b] : FL(d.f)) : 'draussen', b: d.b, f: d.f ?? 0, x: d.x, y: d.y }))); }
-    if (S.pals && !S.sel && !S.q && !S.cat && document.activeElement?.id !== 'gn' && document.activeElement?.id !== 'nn' && document.activeElement?.id !== 'gl') { const h = people(); if ($('pan').dataset.h !== h) { const y = $('pan').scrollTop, f = document.activeElement?.dataset?.g; $('pan').innerHTML = h; $('pan').dataset.h = h; $('pan').scrollTop = y; if (f) document.querySelector(`#pan [data-g="${f}"]`)?.focus({ preventScroll: true }); } }
+    if (S.pals && !S.sel && !S.q && !S.cat && !(document.activeElement?.tagName === 'INPUT' && $('pan').contains(document.activeElement))) { const h = people(); if ($('pan').dataset.h !== h) { const y = $('pan').scrollTop, f = document.activeElement?.dataset?.g; $('pan').innerHTML = h; $('pan').dataset.h = h; $('pan').scrollTop = y; if (f) document.querySelector(`#pan [data-g="${f}"]`)?.focus({ preventScroll: true }); } }
+  }
+  function admin() {
+    const b = `<button class="sw" data-g="adm" aria-expanded="${pw !== null}"><span><b>Admin</b><small>${boss() ? 'Du bist Admin dieser Gruppe' : adm ? 'Mit dem Passwort Admin werden' : 'Diese Gruppe hat noch keinen Admin'}</small></span></button>`;
+    if (pw === null) return b;
+    const t = boss() ? [G.p ? 'Neues Admin-Passwort' : 'Admin-Passwort festlegen', 'Speichern', 'Wer dieses Passwort eingibt, wird auch Admin. Wechselst du es, müssen andere Admins das neue eingeben.'] : adm ? ['Admin-Passwort', 'Admin werden', 'Admins können Personen aus der Gruppe entfernen.'] : ['Admin-Passwort festlegen', 'Admin werden', 'Damit wirst du Admin. Wer dieses Passwort eingibt, wird es auch.'];
+    return `${b}<form class="fm" id="pf"><label>${t[0]}<input id="np" minlength="6" maxlength="60" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(pw)}"></label>${pwErr ? `<p class="tx" role="alert">${pwErr}</p>` : ''}<button class="bt">${t[1]}</button><p class="tx">${t[2]}</p></form>`;
+  }
+  async function setPw(text) {
+    const g = G, k = keys, a = await fromPw(text, g.code); pwErr = '';
+    try {
+      if (boss() || !adm) await take(k, await call(k.room, { a: g.a && boss() ? g.a : a, n: a }));
+      if (G !== g) return;
+      await known(a);
+      if (own === adm) { g.a = a; g.p = 1; pw = null; save(); } else { await known(g.a); pwErr = 'Das Passwort stimmt nicht.'; }
+    } catch (e) { pwErr = e.message === '403' ? 'Inzwischen ist jemand anders Admin. Gib das Passwort dieser Person ein.' : 'Das hat nicht geklappt. Versuche es nochmals.'; if (e.message === '403') sync(true); }
+    show();
   }
   async function kick(id) {
     const w = seen.get(id)?.d?.w?.i, k = keys; ask = '';
@@ -175,7 +196,7 @@
   const tint = () => tintMe(G && PICK[G.h] || '');
   people = () => {
     $('pan').dataset.h = '';
-    const form = (t, x, b) => `<h2 class="ti">${t}</h2><p class="tx">${x}</p><form class="fm" id="gf"><label>Dein Name<input id="gn" maxlength="20" autocomplete="given-name" required value="${esc(G?.name || '')}"></label><button class="bt">${b}</button>${invite ? '<button type="button" class="bt q" data-g="no">Nicht beitreten</button>' : ''}</form>${invite ? '' : '<h2>Schon eingeladen?</h2><form class="fm" id="lf"><label>Einladungslink einfügen<input id="gl" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><p class="tx" id="ge" role="alert" hidden>In diesem Text steckt kein gültiger Einladungslink.</p><button class="bt q">Weiter</button></form>'}${NOTE()}${HOME}`;
+    const form = (t, x, b) => `<h2 class="ti">${t}</h2><p class="tx">${x}</p><form class="fm" id="gf"><label>Dein Name<input id="gn" maxlength="20" autocomplete="given-name" required value="${esc(G?.name || '')}"></label>${invite ? '' : '<label>Admin-Passwort (freiwillig)<input id="gp" minlength="6" maxlength="60" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>'}<button class="bt">${b}</button>${invite ? '<button type="button" class="bt q" data-g="no">Nicht beitreten</button>' : ''}</form>${invite ? '' : '<h2>Schon eingeladen?</h2><form class="fm" id="lf"><label>Einladungslink einfügen<input id="gl" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><p class="tx" id="ge" role="alert" hidden>In diesem Text steckt kein gültiger Einladungslink.</p><button class="bt q">Weiter</button></form>'}${NOTE()}${HOME}`;
     const gone = out && !G && !invite ? '<p class="tx" role="status"><b>Du wurdest aus der Gruppe entfernt.</b></p>' : '';
     if (invite) return form('Einladung in eine Gruppe', G ? 'Wenn du beitrittst, verlässt du deine bisherige Gruppe.' : 'Tritt bei und seht auf der Karte, wer wo ist.', 'Beitreten');
     if (!G) return gone + form('Sehen, wer wo ist', 'Erstelle eine Gruppe und schick den Link deinen Freunden.', 'Gruppe erstellen');
@@ -186,7 +207,7 @@
     const them = o.length ? `<h2>Deine Gruppe</h2><div class="gr">${o.map(([id, e]) => `<button class="p pp" ${manage ? `data-g="kick" data-k="${id}"` : `data-g="${id}"`} style="--c:${color(id, e.d.h)}"${e.d.far && !manage ? ' disabled' : ''}><i>${esc([...e.d.n][0].toUpperCase())}</i><span><b>${esc(e.d.n)}</b><small>${esc(place(e.d))}</small></span><span class="st${manage ? ' rm' : ''}">${!manage ? age(e.t) : ask === id ? 'Wirklich entfernen?' : 'Entfernen'}</span></button>`).join('')}</div>${boss() ? `<button class="bt q" data-g="manage">${manage ? 'Fertig' : 'Personen entfernen'}</button>` : ''}${dup}` : '<p class="tx">Noch zeigt niemand sonst den Standort.</p>';
     // Solange du nicht zeigst, steht der Schalter zuoberst, danach die Leute
     return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && o.length ? them + '<br>' + sw + mine() + more() : sw + mine() + (on ? more() : '') + them}
-<div class="bts"><button class="bt" data-g="invite">Freunde einladen</button><button class="bt q" data-g="leave">${sure ? 'Wirklich verlassen?' : 'Gruppe verlassen'}</button>${got && !adm && !G.a ? '<button class="bt q" data-g="admin">Admin dieser Gruppe werden</button>' : ''}</div>${boss() ? '<p class="note">Du bist Admin dieser Gruppe, aber nur auf diesem Gerät. Wer entfernt wurde, kann mit dem Einladungslink wieder beitreten. Willst du das verhindern, erstelle eine neue Gruppe.</p>' : ''}${NOTE()}${HOME}`;
+<div class="bts"><button class="bt" data-g="invite">Freunde einladen</button><button class="bt q" data-g="leave">${sure ? 'Wirklich verlassen?' : 'Gruppe verlassen'}</button></div>${got ? admin() : ''}${boss() ? '<p class="note">Wer entfernt wurde, kann mit dem Einladungslink wieder beitreten. Willst du das verhindern, erstelle eine neue Gruppe.</p>' : ''}${NOTE()}${HOME}`;
   };
 
   $('pan').addEventListener('submit', async e => {
@@ -199,13 +220,14 @@
       e.preventDefault(); const n = $('nn').value.trim().slice(0, 20); if (!n) return;
       $('nn').blur(); G.name = n; draft = null; edit = false; save(); show(); sync(); return;
     }
+    if (e.target.id === 'pf') { e.preventDefault(); const v = $('np').value.trim(); if (v.length >= 6 && keys) { $('np').blur(); pw = v; await setPw(v); } return; }
     if (e.target.id !== 'gf') return; e.preventDefault();
     const name = $('gn').value.trim().slice(0, 20); if (!name) return;
-    $('gn').blur(); const code = invite || b64(rnd(16));
+    const secret = $('gp')?.value.trim() || ''; document.activeElement?.blur(); const code = invite || b64(rnd(16)), first = !invite, a = first ? secret ? await fromPw(secret, code) : b64(rnd(16)) : undefined;
     if (G && live()) await hide();
-    G = { code, name, h: G?.h, id: b64(rnd(16)), until: 0, a: invite ? undefined : b64(rnd(16)) }; edit = manage = out = false; adm = ''; draft = null; invite = ''; seen.clear(); help = false; track = got = sent = 0; last = ''; sure = false; save(); draw(); sync(true);
+    G = { code, name, h: G?.h, id: b64(rnd(16)), until: 0, a, p: first && secret ? 1 : undefined }; pw = null; pwErr = ''; edit = manage = out = false; adm = ''; draft = null; invite = ''; seen.clear(); help = false; track = got = sent = 0; last = ''; sure = false; save(); draw(); sync(true);
   });
-  $('pan').addEventListener('input', e => { if (e.target.id === 'nn') draft = e.target.value; });
+  $('pan').addEventListener('input', e => { if (e.target.id === 'nn') draft = e.target.value; if (e.target.id === 'np') pw = e.target.value; });
   $('pan').addEventListener('click', async e => {
     const b = e.target.closest('[data-g]'), g = b?.dataset.g; if (!g) return;
     if (g !== 'leave') sure = false;
@@ -213,7 +235,7 @@
     if (g === 'no') { invite = ''; draw(); }
     else if (g === 'manage') { manage = !manage; show(); }
     else if (g === 'kick') { if (ask === b.dataset.k) await kick(ask); else { ask = b.dataset.k; show(); } }
-    else if (g === 'admin') { G.a = b64(rnd(16)); save(); b.disabled = true; sync(true); }
+    else if (g === 'adm') { pw = pw === null ? '' : null; pwErr = ''; show(); }
     else if (g === 'twin') { const t = twin(others()); if (t) await join(t[0]); }
     else if (g === 'edit') { edit = !edit; draft = null; show(); }
     else if (/^c\d$/.test(g)) { G.h = +g[1]; $('nn')?.blur(); save(); tint(); show(); sync(); }
@@ -231,7 +253,7 @@
       try { await navigator.clipboard.writeText(url); b.textContent = 'Link kopiert'; } catch { b.textContent = url; }
     } else if (g === 'leave') {
       if (!sure) { sure = true; show(); return; }
-      sure = false; if (live()) await hide(); G = null; edit = manage = false; tint(); seen.clear(); LOC.card(); save(); show(); sync();
+      sure = false; if (live()) await hide(); G = null; edit = manage = false; pw = null; tint(); seen.clear(); LOC.card(); save(); show(); sync();
     } else { const d = seen.get(g)?.d; if (d) { S.b = d.b; S.f = d.b ? d.f : null; draw(); frame(); namePal(g); } }
   });
 

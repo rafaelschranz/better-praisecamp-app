@@ -5,7 +5,7 @@
 // damit ein vergessener Tab sie nicht wieder einträgt. Wer neu einschaltet, bekommt eine neue.
 // Wer OwnTracks verbindet, meldet mit w eine zweite Kennung an. Dort landen die Standorte aus dem Hintergrund,
 // mit einem eigenen Schlüssel verschlüsselt. Ohne Anmeldung verwirft der Server sie.
-// Admin ist, wer die Gruppe erstellt. Der Server kennt nur den Hash des Admin-Codes (Eintrag _a) und prüft ihn beim Entfernen.
+// Admin ist, wer die Gruppe erstellt oder das Admin-Passwort kennt. Der Admin-Code entsteht auf dem Gerät aus dem Passwort. Der Server kennt nur den Hash des Admin-Codes (Eintrag _a) und prüft ihn beim Entfernen.
 import { createHash } from 'node:crypto';
 import { getCache } from '@vercel/functions';
 
@@ -47,9 +47,10 @@ export async function POST(req) {
   const q = new URL(req.url).searchParams; if (q.has('i')) return track(req, q.get('r') || '', q.get('i'));
   let d; try { const s = await req.text(); if (s.length > 1000) return json({ error: 'size' }, 413); d = JSON.parse(s); } catch { return json({ error: 'json' }, 400); }
   const hash = d && ID.test(d.a) ? createHash('sha256').update(d.a).digest('hex') : '';
-  if (hash && d.i === undefined && ROOM.test(d.r)) return inTurn(d.r, async () => { // Admin werden, solange es keinen gibt
-    const all = await read(d.r);
-    if (!all._a) { all._a = { t: Date.now(), a: hash }; await getCache().set('group:' + d.r, all, { ttl: TTL, name: 'group' }); }
+  if (hash && d.i === undefined && ROOM.test(d.r)) return inTurn(d.r, async () => { // Admin werden, solange es keinen gibt, oder als Admin den Code wechseln (n)
+    const all = await read(d.r), next = ID.test(d.n) ? createHash('sha256').update(d.n).digest('hex') : '';
+    if (d.n !== undefined && (!next || (all._a && all._a.a !== hash))) return json({ error: 'admin' }, 403);
+    if (!all._a || next) { all._a = { t: Date.now(), a: next || hash }; await getCache().set('group:' + d.r, all, { ttl: TTL, name: 'group' }); }
     return answer(all);
   });
   if (!d || typeof d.c !== 'string' || !ROOM.test(d.r) || !ID.test(d.i) || !TEXT.test(d.c) || (d.w !== undefined && (!ID.test(d.w) || d.w === d.i))) return json({ error: 'input' }, 400);
