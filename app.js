@@ -1,3 +1,8 @@
+// Eine alte gespeicherte Seite mit diesem neuen Skript passt nicht zusammen: einmal frisch laden
+if (!document.querySelector('#side #grip')) {
+  let done = true; try { done = sessionStorage.fresh === '1'; sessionStorage.fresh = '1'; } catch {}
+  if (!done && navigator.onLine) { const go = () => location.reload(); window.caches ? caches.open('better-praisecamp-files').then(c => c.delete('./')).then(go, go) : go(); }
+}
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const CAT = { prog: ['Programm', '#f2a07b'], food: ['Essen & Kaffee', '#f3c969'], akt: ['Aktivitäten', '#7ccdb8'], gebet: ['Gebet & Gespräch', '#d79ac9'], schlaf: ['Schlafen & Duschen', '#8aa9e6'], hilfe: ['Hilfe', '#ee6c62'], staff: ['Staff', '#a9b697'] };

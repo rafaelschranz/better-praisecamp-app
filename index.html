@@ -128,12 +128,12 @@ dialog div button{height:44px;padding:0 14px;border-radius:12px;background:var(-
 // Bleibt das iPhone-Fenster trotzdem zu kurz, lieber den Streifen in Kauf nehmen als eine abgeschnittene Navigation
 if(navigator.standalone){const root=document.documentElement,check=()=>{if(document.activeElement?.matches('input,textarea'))return;root.classList.remove('short');root.classList.toggle('short',document.body.offsetHeight-innerHeight>4)};setTimeout(check,2500);addEventListener('orientationchange',()=>setTimeout(check,1500))}
 </script>
-<script src="data.js"></script>
-<script src="app.js"></script>
-<script src="locate.js"></script>
-<script src="events.js"></script>
-<script src="countdown.js"></script>
-<script src="group.js"></script>
+<script src="data.js?v=d87c4a05"></script>
+<script src="app.js?v=dd06d35c"></script>
+<script src="locate.js?v=22a1a656"></script>
+<script src="events.js?v=c5088c36"></script>
+<script src="countdown.js?v=2f2064a3"></script>
+<script src="group.js?v=176539d9"></script>
 <script>const T3=document.createElement('script');T3.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';T3.onload=()=>start3D();T3.onerror=()=>{document.getElementById('msg').textContent='Das 3D-Modell konnte nicht geladen werden. Die Liste und die Lagepläne funktionieren trotzdem.'};document.body.append(T3);
 if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(r=>setTimeout(()=>r.active?.postMessage({plans:[...new Set(ZONES.flatMap(z=>z[4]))].map(f=>`plan/${f}.webp`),libs:[T3.src,document.querySelector('link[rel=stylesheet]').href]}),5000))})</script>
 </body></html>

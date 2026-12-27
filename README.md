@@ -59,6 +59,7 @@ Danach http://localhost:8000 öffnen. Die Gruppen brauchen zusätzlich die Funkt
 | `api/group.js` | Zwischenspeicher für die Gruppen (Vercel Function) |
 | `countdown.js` | Countdown, Programmliste und Notizen |
 | `events.js` | Programmpunkte für den Countdown |
+| `stamp.mjs` | Vor jedem Commit mit `node stamp.mjs` ausführen: setzt die Prüfsummen, damit kein Gerät alte und neue Dateien mischt |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installation und Offline-Betrieb |
 | `lib/` | TweetNaCl 1.0.3 zum Entschlüsseln der Standorte aus OwnTracks |
 | `plan/` | Lagepläne |
