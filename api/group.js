@@ -66,7 +66,7 @@ export async function POST(req) {
   const hash = d && ID.test(d.a) ? createHash('sha256').update(d.a).digest('hex') : '';
   if (hash && d.i === undefined && ROOM.test(d.r)) return inTurn(d.r, async () => { // Admin werden, solange es keinen gibt, oder als Admin den Code wechseln (n)
     const all = await read(d.r), next = ID.test(d.n) ? createHash('sha256').update(d.n).digest('hex') : '';
-    let now = await admin(d.r, all, true); if (!now) { await wait(LAG); now = await admin(d.r, await read(d.r), true); }
+    let now = await admin(d.r, all, true); if (!now || next) { /* könnte noch der alte Stand sein: vor dem Wechsel nochmals lesen */ await wait(LAG); now = await admin(d.r, await read(d.r), true); }
     if (d.n !== undefined && (!next || (now && now !== hash))) return json({ error: 'admin' }, 403);
     if (!now || next) await setAdmin(d.r, next || hash);
     return answer(d.r, all);
