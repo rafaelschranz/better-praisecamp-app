@@ -2,6 +2,13 @@
 <html lang="de"><head><meta charset="utf-8">
 <title>PraiseCamp 2026</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#081a11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PraiseCamp">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/192.png">
+<link rel="apple-touch-icon" href="icons/180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#081a11;--panel:#10291c;--card:#173526;--line:#2a4b38;--ink:#f6f2e2;--mute:#a9bdaf;--cream:#fde7b0;--deep:#06140d;--ok:#8fe3a8}
@@ -121,5 +128,6 @@ dialog div button{height:44px;padding:0 14px;border-radius:12px;background:var(-
 <script src="events.js"></script>
 <script src="countdown.js"></script>
 <script src="group.js"></script>
-<script>const T3=document.createElement('script');T3.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';T3.onload=()=>start3D();T3.onerror=()=>{document.getElementById('msg').textContent='Das 3D-Modell konnte nicht geladen werden. Die Liste und die Lagepläne funktionieren trotzdem.'};document.body.append(T3)</script>
+<script>const T3=document.createElement('script');T3.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';T3.onload=()=>start3D();T3.onerror=()=>{document.getElementById('msg').textContent='Das 3D-Modell konnte nicht geladen werden. Die Liste und die Lagepläne funktionieren trotzdem.'};document.body.append(T3);
+if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(r=>setTimeout(()=>r.active?.postMessage({plans:[...new Set(ZONES.flatMap(z=>z[4]))].map(f=>`plan/${f}.webp`),libs:[T3.src,document.querySelector('link[rel=stylesheet]').href]}),5000))})</script>
 </body></html>

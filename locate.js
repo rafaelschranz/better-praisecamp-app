@@ -105,7 +105,7 @@ let LOC;
       }
       card();
     }, e => {
-      if (e.code === 1) M.err = 'Kein Zugriff auf den Standort. Erlaube ihn in den Einstellungen deines Browsers und versuche es nochmals.';
+      if (e.code === 1) M.err = 'Kein Zugriff auf den Standort. Erlaube ihn in den Einstellungen deines Browsers und versuche es nochmals.' + (navigator.standalone ? ' Klappt es in der App nicht, öffne die Seite im Browser.' : '');
       else if (!M.fix) M.err = 'Dein Standort ist gerade nicht verfügbar. Die App versucht es weiter.';
       card();
     }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });

@@ -1,15 +1,16 @@
 // Zwischenspeicher für die Gruppen. Er sieht nur eine Raumnummer (Hash des Gruppencodes),
 // zufällige Kennungen und verschlüsselte Texte. Namen und Orte kann er nicht lesen.
-// Pro Person gibt es nur den letzten Eintrag, und nach einer Stunde verfällt er.
+// Pro Person gibt es nur den letzten Eintrag. Mit k bleibt er, bis die Person ihn löscht, höchstens 7 Tage.
+// Abmeldungen und Einträge ohne k (ältere Version der App) verfallen nach einer Stunde.
 import { getCache } from '@vercel/functions';
 
-const TTL = 3600, MAX = 60, ROOM = /^[0-9a-f]{64}$/, ID = /^[\w-]{22}$/, TEXT = /^[\w-]{0,600}$/;
+const TTL = 7 * 86400, SHORT = 3600, MAX = 100, ROOM = /^[0-9a-f]{64}$/, ID = /^[\w-]{22}$/, TEXT = /^[\w-]{0,600}$/;
 const queue = new Map();
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 
 async function read(room) {
-  const from = Date.now() - TTL * 1000, all = (await getCache().get('group:' + room)) || {};
-  return Object.fromEntries(Object.entries(all).filter(([, e]) => e.t > from));
+  const now = Date.now(), all = (await getCache().get('group:' + room)) || {};
+  return Object.fromEntries(Object.entries(all).filter(([, e]) => now - e.t < (e.k && e.c ? TTL : SHORT) * 1000));
 }
 const answer = all => json({ now: Date.now(), m: Object.entries(all).map(([i, e]) => [i, e.t, e.c]) });
 
@@ -32,7 +33,7 @@ export async function POST(req) {
     const all = await read(d.r);
     if (!(d.i in all) && Object.keys(all).length >= MAX) return json({ error: 'full' }, 409);
     // Leerer Text heisst: zeigt den Standort nicht mehr
-    all[d.i] = { t: Date.now(), c: d.c };
+    all[d.i] = { t: Date.now(), c: d.c, ...(d.k === 1 && { k: 1 }) };
     await getCache().set('group:' + d.r, all, { ttl: TTL, name: 'group' });
     return answer(all);
   });
