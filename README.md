@@ -13,7 +13,7 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 - Unteren Bereich vergrössern oder ganz einklappen, damit die Karte mehr Platz hat
 - Öffnungszeiten und was gerade läuft oder als Nächstes kommt
 - Lagepläne zu jedem Bereich
-- "Wo bin ich?": ungefährer Standort mit Genauigkeitskreis, Stock von Hand oder als Vorschlag über die Höhe. Der Standort bleibt auf dem Gerät, ausser du zeigst ihn in einer Gruppe.
+- "Wo bin ich?": ungefährer Standort mit Genauigkeitskreis, Halle und Stock erkennt die App selbst (Lage und gemessene Höhe), von Hand lässt es sich korrigieren. Wer den Standort einmal erlaubt hat, sieht ihn beim Öffnen sofort. Der Standort bleibt auf dem Gerät, ausser du zeigst ihn in einer Gruppe.
 
 ## Freunde
 

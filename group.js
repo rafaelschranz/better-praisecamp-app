@@ -33,9 +33,10 @@
       const n = String(d.n || '').trim().slice(0, 20); if (!n) return null;
       const w = /^[\w-]{22}$/.test(d.w?.i) && /^[\w-]{32}$/.test(d.w?.k) ? { i: d.w.i, k: d.w.k } : undefined;
       const h = PICK[d.h] ? +d.h : undefined; // selbst gewählte Farbe
-      if (d.far) return { n, h, w, far: 1 };
+      const o = Math.abs(d.o) <= 15 ? +d.o : 0; // Abgleich der Höhe auf dem Gerät
+      if (d.far) return { n, h, w, o, far: 1 };
       if (!Number.isFinite(d.x) || !Number.isFinite(d.y) || (d.b && !(d.b in BLD))) return null;
-      return { n, h, w, b: d.b || '', f: d.b && d.f in LEVEL[d.b] ? +d.f : null, x: Math.max(-20, Math.min(130, d.x)), y: Math.max(-20, Math.min(160, d.y)), a: Math.round(+d.a) || 0 };
+      return { n, h, w, o, b: d.b || '', f: d.b && d.f in LEVEL[d.b] ? +d.f : null, x: Math.max(-20, Math.min(130, d.x)), y: Math.max(-20, Math.min(160, d.y)), a: Math.round(+d.a) || 0 };
     } catch { return null; }
   }
 
@@ -47,7 +48,7 @@
     for (const [t, c] of list) try {
       const u = raw(c), o = N.secretbox.open(u.slice(24), u.slice(0, 24), key), d = o && JSON.parse(new TextDecoder().decode(o));
       if (d?._type !== 'location' || ![d.lat, d.lon, d.tst].every(Number.isFinite)) continue;
-      all.push({ t: Math.min(d.tst * 1000, t), lat: d.lat, lon: d.lon, acc: Number.isFinite(d.acc) ? Math.max(5, d.acc) : 50 });
+      all.push({ t: Math.min(d.tst * 1000, t), lat: d.lat, lon: d.lon, acc: Number.isFinite(d.acc) ? Math.max(5, d.acc) : 50, alt: d.alt, vac: d.vac });
     } catch {}
     return all.sort((a, b) => b.t - a.t);
   }
@@ -56,12 +57,12 @@
       const w = e.d?.w, list = w && boxes.get(w.i); if (!list?.length) continue;
       // Zu ungenaue überspringen
       for (const p of await spots(w, list).catch(() => [])) {
-        const a = p.t > e.t + 120000 && LOC.at(p.lat, p.lon, p.acc, e.d.b, e.d.f);
-        if (a) { e.d = { n: e.d.n, h: e.d.h, w, ...a, g: 1 }; e.t = p.t; break; }
+        const a = p.t > e.t + 120000 && LOC.at(p.lat, p.lon, p.acc, e.d.b, e.d.f, p.alt, p.vac, e.d.o);
+        if (a) { e.d = { n: e.d.n, h: e.d.h, w, o: e.d.o, ...a }; e.t = p.t; break; }
       }
     }
   }
-  const setup = () => 'owntracks:///config?inline=' + encodeURIComponent(btoa(JSON.stringify({ _type: 'configuration', mode: 3, url: `${new URL(API, location.href.split('#')[0])}?r=${keys.room}&i=${G.w.i}`, auth: false, deviceId: 'handy', tid: 'PC', encryptionKey: G.w.k, monitoring: 2, locatorDisplacement: 50, locatorInterval: 180, downgrade: 20, extendedData: false })));
+  const setup = () => 'owntracks:///config?inline=' + encodeURIComponent(btoa(JSON.stringify({ _type: 'configuration', mode: 3, url: `${new URL(API, location.href.split('#')[0])}?r=${keys.room}&i=${G.w.i}`, auth: false, deviceId: 'handy', tid: 'PC', encryptionKey: G.w.k, monitoring: 2, locatorDisplacement: 50, locatorInterval: 180, downgrade: 20, extendedData: true })));
 
   // Als App installiert? Sie hat einen eigenen Speicher, und Links öffnen sich im Browser statt in ihr.
   const APP = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -159,7 +160,7 @@
     const s = track ? `OwnTracks hat ${age(track)} gesendet` : G.w ? 'Von OwnTracks ist noch nichts angekommen' : 'Mit der Gratis-App OwnTracks';
     const b = `<button class="sw" data-g="help" aria-expanded="${help}"><span><b>Auch bei geschlossener App</b><small>${s}</small></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${help ? 'M4 13l6-6 6 6' : 'M4 7l6 6 6-6'}"/></svg></button>`;
     if (!help) return b;
-    return `${b}<ol class="ol"><li>Lade OwnTracks fürs <a href="https://apps.apple.com/ch/app/owntracks/id692424691" target="_blank" rel="noopener">iPhone</a> oder für <a href="https://play.google.com/store/apps/details?id=org.owntracks.android" target="_blank" rel="noopener">Android</a>, öffne es und erlaube den Standort. Wähle «Immer», sobald das Handy danach fragt.</li><li>Tippe in OwnTracks oben links auf das «i», öffne die Einstellungen (Settings) und dort ganz unten «Remote Control». Schalte «Allow external configuration» ein.</li><li>Komm hierher zurück und tippe auf «Verbinden». OwnTracks fragt, ob es die Änderungen übernehmen soll.<br>${keys ? `<a class="bt" href="${esc(setup())}">Verbinden</a>` : ''}</li><li>Wähle in OwnTracks auf der Karte «Move» (deutsch «Bewegung»).</li><li>Schalte «Allow external configuration» wieder aus. Lass OwnTracks danach im Hintergrund offen und wisch es nicht weg.</li></ol><p class="tx">Das braucht mehr Akku. Unter 20 Prozent sendet OwnTracks nur noch selten. Den Stock kennt es nicht, angezeigt wird der zuletzt gewählte. Nach einem Gruppenwechsel musst du neu verbinden.</p>`;
+    return `${b}<ol class="ol"><li>Lade OwnTracks fürs <a href="https://apps.apple.com/ch/app/owntracks/id692424691" target="_blank" rel="noopener">iPhone</a> oder für <a href="https://play.google.com/store/apps/details?id=org.owntracks.android" target="_blank" rel="noopener">Android</a>, öffne es und erlaube den Standort. Wähle «Immer», sobald das Handy danach fragt.</li><li>Tippe in OwnTracks oben links auf das «i», öffne die Einstellungen (Settings) und dort ganz unten «Remote Control». Schalte «Allow external configuration» ein.</li><li>Komm hierher zurück und tippe auf «Verbinden». OwnTracks fragt, ob es die Änderungen übernehmen soll.<br>${keys ? `<a class="bt" href="${esc(setup())}">Verbinden</a>` : ''}</li><li>Wähle in OwnTracks auf der Karte «Move» (deutsch «Bewegung»).</li><li>Schalte «Allow external configuration» wieder aus. Lass OwnTracks danach im Hintergrund offen und wisch es nicht weg.</li></ol><p class="tx">Das braucht mehr Akku. Unter 20 Prozent sendet OwnTracks nur noch selten. Den Stock erkennt die App an der Höhe, sofern OwnTracks sie misst. Sonst steht dort der zuletzt bekannte. Nach einem Gruppenwechsel musst du neu verbinden.</p>`;
   }
   // Name und Farbe ändern. Die Farbe gilt sofort, der Name mit «Speichern».
   function mine() {
@@ -236,7 +237,7 @@
   // Mehrere Tabs teilen sich eine Gruppe. Was in einem geändert wird, gilt auch in den anderen.
   function adopt() {
     const id = G?.id, on = live(); load();
-    if (G?.id !== id || live() !== on) { last = ''; sent = 0; if (!G) seen.clear(); LOC.shared = live(); if (live() && !LOC.on && !document.hidden) LOC.start(); else LOC.card(); }
+    if (G?.id !== id || live() !== on) { last = ''; sent = 0; if (!G) seen.clear(); LOC.shared = live(); if (live() && !LOC.on && !document.hidden) LOC.start(true); else LOC.card(); }
     tint(); show();
   }
   addEventListener('storage', e => { if (e.key === KEY) adopt(); });
@@ -252,6 +253,9 @@
     openView('freunde');
   }
   addEventListener('hashchange', open); open(); tint();
-  if (live()) { LOC.shared = true; LOC.start(); }
+  // Beim Öffnen von selbst suchen, wenn du den Standort schon einmal erlaubt und nicht ausgeschaltet hast
+  if (live()) LOC.shared = true;
+  if (live() || LOC.auto === '1') LOC.start(true);
+  else if (LOC.auto === null) navigator.permissions?.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted' && !LOC.on) LOC.start(true); }).catch(() => {});
   if (G || bye.length) { sync(true); show(); }
 })();
