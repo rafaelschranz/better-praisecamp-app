@@ -103,6 +103,8 @@ function draw(top = true) {
   $('fl').hidden = !fs.length; $('rst').hidden = !S.b && !S.sel;
   $('fl').innerHTML = fs.map(f => `<button data-f="${f}" aria-label="${FL(f)}" aria-pressed="${S.f === f}">${f < 0 ? 'UG' : f || 'EG'}</button>`).join('');
   $('clr').hidden = !S.q;
+  // Suche und Details brauchen mehr Platz, sonst gehört er der Karte
+  document.body.classList.toggle('mid', !!(S.q || S.sel));
   $('pan').innerHTML = S.sel ? detail(S.sel) : list();
   if (top) $('pan').scrollTop = 0;
   paint();
@@ -217,7 +219,9 @@ function start3D() {
     const sel = S.sel && S.sel.z, ps = parts.filter(p => p.b !== 'x' && (!S.b || p.b === S.b) && (S.f === null || p.f === S.f));
     sc.updateMatrixWorld();
     const bb = new THREE.Box3(); ps.forEach(p => bb.expandByObject(p.o)); bb.getCenter(g.t);
-    g.yaw = { h1: -1.15, h2: -.62, ccb: .5 }[S.b] ?? HOME.yaw; g.pitch = S.f !== null ? .92 : S.b ? .62 : HOME.pitch;
+    // Bei hoher Karte (Handy) steiler und diagonal, damit das Gelände die Fläche füllt
+    const tall = cam.aspect < 1.3, home = tall ? { yaw: -2.4, pitch: .9 } : HOME;
+    g.yaw = { h1: tall ? -2.45 : -1.15, h2: -.62, ccb: .5 }[S.b] ?? home.yaw; g.pitch = S.f !== null ? .92 : S.b ? (tall ? .8 : .62) : home.pitch;
     const pts = []; ps.forEach(p => { const a = p.m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) pts.push(new THREE.Vector3().fromBufferAttribute(a, i).setY(a.getY(i) + p.y)); });
     const fit = () => { let lo = 30, hi = 900; for (let i = 0; i < 18; i++) { const d = (lo + hi) / 2; place({ ...g, d }); const ok = pts.every(p => { const v = p.clone().project(cam); return Math.abs(v.x) < (S.b ? .74 : .92) && v.y < .84 && v.y > -.9; }); ok ? hi = d : lo = d; } return hi; };
     // Bildmitte nachführen, damit das Modell den Platz ausfüllt

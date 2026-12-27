@@ -8,7 +8,8 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.45 Outfit,"Avenir Next",system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) minmax(0,42%) auto;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Outfit,"Avenir Next",system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) minmax(0,27%) auto;-webkit-tap-highlight-color:transparent}
+body.mid{grid-template-rows:auto minmax(0,1fr) minmax(0,42%) auto}
 body.big{grid-template-rows:auto minmax(0,1fr) minmax(0,64%) auto}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;touch-action:manipulation}
@@ -84,14 +85,14 @@ dialog div button{height:44px;padding:0 14px;border-radius:12px;background:var(-
 .ev{padding:12px 0;border-bottom:1px solid var(--line)}.ev:last-child{border-bottom:0}.ev .row{display:flex;align-items:center;gap:8px}.evt{flex:1}.evn{font-weight:600}.evw{font-size:14px;color:var(--mute)}.evc{font-size:15px;color:var(--ok);font-weight:500;font-variant-numeric:tabular-nums}.ev.past .evn,.ev.past .evc{color:var(--mute)}
 .ib{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--mute)}.ib.on{background:var(--cream);color:var(--deep)}
 .nt{width:100%;margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;background:var(--bg);color:var(--ink);resize:vertical;min-height:76px;display:block}.nn{margin:6px 0 0;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}.empty{color:var(--mute);padding:14px 0}
-@media(min-width:760px){body,body.big{grid-template:auto minmax(0,1fr) auto/minmax(320px,380px) minmax(0,1fr)}#nav{grid-row:3;grid-column:1/-1}#cd{grid-column:1/-1}.mcd header{grid-template-columns:1fr}header{grid-column:1/-1;grid-template-columns:auto minmax(200px,340px);align-items:center}.top{gap:20px}.chips{grid-column:1/-1}#side{grid-row:2;grid-column:1;margin:0;border-radius:0 22px 0 0;box-shadow:none}#view{grid-row:2;grid-column:2}#up{display:none}#bl{grid-template-columns:repeat(4,minmax(0,1fr));padding-right:10px}}
-@media(max-width:759px){.big #fl,.big #rst{display:none}}
+@media(min-width:760px){body,body.mid,body.big{grid-template:auto minmax(0,1fr) auto/minmax(320px,380px) minmax(0,1fr)}#nav{grid-row:3;grid-column:1/-1}#cd{grid-column:1/-1}.mcd header{grid-template-columns:1fr}header{grid-column:1/-1;grid-template-columns:auto minmax(200px,340px);align-items:center}.top{gap:20px}.chips{grid-column:1/-1}#side{grid-row:2;grid-column:1;margin:0;border-radius:0 22px 0 0;box-shadow:none}#view{grid-row:2;grid-column:2}#up{display:none}#bl{grid-template-columns:repeat(4,minmax(0,1fr));padding-right:10px}}
+@media(max-width:759px){body:not(.mcd) header{grid-template-columns:minmax(0,1fr) auto;align-items:center}body:not(.mcd) .top{display:contents}body:not(.mcd) h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}body:not(.mcd) .find{order:-1}.chips{grid-column:1/-1}.big #fl,.big #rst{display:none}}
 @media(max-height:600px) and (max-width:759px){.chips{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header>
 <div class="top"><h1>PraiseCamp 2026</h1><span id="clock"></span></div>
-<div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></svg><input id="q" type="search" placeholder="Ort oder Seminar suchen" aria-label="Ort oder Seminar suchen" autocomplete="off"><button id="clr" aria-label="Suche leeren" hidden>×</button></div>
+<div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></svg><input id="q" type="search" placeholder="Ort oder Seminar" aria-label="Ort oder Seminar suchen" autocomplete="off"><button id="clr" aria-label="Suche leeren" hidden>×</button></div>
 <div class="chips" id="cat" role="group" aria-label="Nach Art filtern"></div>
 </header>
 <main id="view"><canvas id="c" tabindex="0" aria-label="3D-Modell der Hallen. Mit den Pfeiltasten drehen, mit Plus und Minus zoomen. Alle Orte stehen auch in der Liste."></canvas><div id="lab" aria-hidden="true"></div><div id="fl" role="group" aria-label="Stockwerk" hidden></div><button id="rst" hidden>Ganzes Gelände</button><div id="msg">3D-Modell wird geladen …</div></main>
