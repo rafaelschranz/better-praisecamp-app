@@ -331,7 +331,7 @@ const ESC = [
 const REST = [['h2', 0, H2.A], ['h2', 0, H2.C], ['h2', 0, H2.D], ['h2', 1, H2.A], ['h2', 2, H2.B], ['h2', 2, H2.C]];
 const RING = [box(65.4, 42.7, 106, 83.7), box(76.3, 53.7, 95.2, 72.9)], NORTH = box(35.6, 9.4, 60.9, 84.2), SOUTH = box(35.6, 101, 60.9, 125.3), UPPER = [box(35.6, 9.4, 60.9, 125.3), HOLE];
 const PLATE = [['h1', 0, [NORTH]], ['h1', 0, [SOUTH]], ['h1', 1, UPPER], ['h1', 2, [box(35.6, 64.6, 60.9, 125.3), HOLE]], ['h2', 0, RING], ['h2', 1, RING], ['h2', 2, RING], ...[-1, 0, 1, 2, 3].map(f => ['ccb', f, [CCB]])];
-const GAP = 14, TH = 1.3, REST_H = 7.8; // REST_H: Höhe der Zwischenpodeste
+const GAP = 14, TH = 1.3, REST_H = 7.8; // REST_H: Höhe der Zwischenpodeste in Halle 1. Eben dazu liegt das 1. OG von Halle 2, ihre Stockwerke sind niedriger.
 
 function start3D() {
   const cv = $('c'), view = $('view'), lab = $('lab');
@@ -346,13 +346,13 @@ function start3D() {
   sc.add(new THREE.HemisphereLight(0xfff6e0, 0x3c6b52, .62));
   const sun = new THREE.DirectionalLight(0xfff0d0, .62); sun.position.set(-20, 190, 10); sun.target.position.set(54, 0, 70); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .25; Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 40, far: 330 }); sc.add(sun, sun.target);
-  const yOf = f => f * GAP, tint = (h, w = 0, to = '#fff3d6') => new THREE.Color(h).lerp(new THREE.Color(to), w).convertSRGBToLinear();
+  const yOf = (f, b) => f * (b === 'h2' ? REST_H : GAP), tint = (h, w = 0, to = '#fff3d6') => new THREE.Color(h).lerp(new THREE.Color(to), w).convertSRGBToLinear();
   const shape = ([o, ...h]) => { const s = new THREE.Shape(o.map(p => new THREE.Vector2(p[0], -p[1]))); h.forEach(q => s.holes.push(new THREE.Path(q.map(p => new THREE.Vector2(p[0], -p[1]))))); return s; };
   const parts = [];
   function add(rings, b, f, hex, zone, lift = 0, th = TH) {
     const v = Math.min(.28, th / 3), g = new THREE.ExtrudeGeometry(shape(rings), { depth: th - 2 * v, bevelEnabled: true, bevelThickness: v, bevelSize: v, bevelOffset: -v, bevelSegments: 2 }); g.translate(0, 0, v); g.rotateX(-Math.PI / 2);
     const o = new THREE.Group(), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: tint(hex), transparent: true }));
-    m.receiveShadow = true; m.userData = { zone, b, f }; o.add(m); o.position.y = yOf(f) + lift; sc.add(o);
+    m.receiveShadow = true; m.userData = { zone, b, f }; o.add(m); o.position.y = yOf(f, b) + lift; sc.add(o);
     parts.push({ o, m, b, f, zone, hex, y: o.position.y, up: 0, upTo: 0, op: 1, to: 1 });
   }
   const catOf = id => P.find(p => p.z === id).cat;
@@ -382,7 +382,7 @@ function start3D() {
   const br = (r, f) => add([r], 'x', f, '#3d6650', null);
   br([[28.5, 108.6], [35.9, 107.2], [35.9, 110.2], [28.5, 111.7]], 1);
   { // Vom Podest zwischen EG und 1. OG in Halle 2, 1. OG
-    const a = [58.6, REST_H], b = [65.8, GAP], s = new THREE.Shape([[a[0], a[1]], [b[0], b[1]], [b[0], b[1] - .9], [a[0], a[1] - .9]].map(p => new THREE.Vector2(...p)));
+    const a = [58.6, REST_H], b = [65.8, REST_H], s = new THREE.Shape([[a[0], a[1]], [b[0], b[1]], [b[0], b[1] - .9], [a[0], a[1] - .9]].map(p => new THREE.Vector2(...p)));
     const g = new THREE.ExtrudeGeometry(s, { depth: 2.2, bevelEnabled: false }), o = new THREE.Group(), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: tint('#e4eee7'), transparent: true })); g.translate(0, 0, 65.2);
     m.userData = { b: 'x', f: 0 }; o.add(m); o.position.y = TH; sc.add(o); parts.push({ o, m, b: 'x', f: 0, e: 'way', zone: null, hex: '#e4eee7', y: TH, up: 0, upTo: 0, op: 0, to: 0 });
   }
@@ -396,28 +396,28 @@ function start3D() {
   }
   const L = [];
   const label = (t, cls, x, y, z, o) => { const s = document.createElement('span'); s.className = cls; if (o.z) { s.style.setProperty('--c', CAT[catOf(o.z.id)][1]); s.innerHTML = ico(catOf(o.z.id)) + '<em></em>'; s.lastChild.textContent = t; } else s.textContent = t; lab.append(s); L.push({ s, t, v: new THREE.Vector3(x, y, z), ...o }); };
-  label('Halle 1', 'b', 48, 2 * GAP + 9, 94, { k: 'b', b: 'h1' }); label('Halle 2', 'b', 86, 2 * GAP + 9, 63, { k: 'b', b: 'h2' }); label('CCB', 'b', 16, 3 * GAP + 9, 117, { k: 'b', b: 'ccb' });
+  label('Halle 1', 'b', 48, 2 * GAP + 9, 94, { k: 'b', b: 'h1' }); label('Halle 2', 'b', 86, 2 * REST_H + 9, 63, { k: 'b', b: 'h2' }); label('CCB', 'b', 16, 3 * GAP + 9, 117, { k: 'b', b: 'ccb' });
   label('Riehenring', 's', 32.6, 0, 22, { k: 's' }); label('Messeplatz', 's', 86, 0, 97, { k: 's' }); label('Clarastrasse', 's', 12, 0, 92, { k: 's' });
   const cen = id => { let a = [1e9, 1e9, -1e9, -1e9]; SHAPE[id][0].forEach(p => { a = [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[2], p[0]), Math.max(a[3], p[1])]; }); return [(a[0] + a[2]) / 2, (a[1] + a[3]) / 2]; };
   const SPOT = { h2b: [71, 63], h21: [79, 48.5], h2d: [100.5, 63], h22: [92, 78], maenner: [48, 88], frauen: [48, 78], foyer2: [22, 120.5], foyer3: [16, 118.4], nord: [42, 80], galerie: [55, 79], sued: [42, 106] };
   const SHORT = { h1c: 'Shop & Parkour', nord: 'Infodesk', galerie: 'Staff Café', sued: 'Sanität', event: 'Sport', h1c1: 'Teehaus & Cafés', h2b: 'Duschen & Archery', h21: 'Ministry', h2d: 'Staff Unterkunft', h22: 'Hope Space & MoveNow', ccbeg: 'Rooms', h41: 'Halle 4.1', u4: 'Halle 4.U', foyer2: 'Urban Lounge', foyer3: 'Speeddating', essen: 'Essen', piazza: 'Piazza', plenum: 'Plenum', maenner: 'Schlafen Männer', frauen: 'Schlafen Frauen' };
-  for (const z of Object.values(Z)) { const [x, y] = SPOT[z.id] || cen(z.id); label(SHORT[z.id] || z.name, '', x, yOf(z.f) + TH + 1 + (z.id === 'galerie' ? 4.2 : 0), y, { k: 'z', z }); }
+  for (const z of Object.values(Z)) { const [x, y] = SPOT[z.id] || cen(z.id); label(SHORT[z.id] || z.name, '', x, yOf(z.f, z.b) + TH + 1 + (z.id === 'galerie' ? 4.2 : 0), y, { k: 'z', z }); }
 
   for (const [b, f, foot, mid, one, two] of ESC) for (const [on, to, ys] of [[f, f + 1, one], [f + 1, f, two]])
     label((to > on ? '↑ ' : '↓ ') + (to < 0 ? 'UG' : to || 'EG'), 'e', (foot + mid) / 2, yOf(on) + TH + 1, ys.reduce((a, y) => a + y, 0) / ys.length, { k: 'e', b, f: on });
 
-  label('→ Halle 2', 'e', 58, TH + 1, 66.3, { k: 'e', b: 'h1', f: 0 }); label('→ Halle 1', 'e', 67, yOf(1) + TH + 1, 66.3, { k: 'e', b: 'h2', f: 1 });
+  label('→ Halle 2', 'e', 58, TH + 1, 66.3, { k: 'e', b: 'h1', f: 0 }); label('→ Halle 1', 'e', 67, yOf(1, 'h2') + TH + 1, 66.3, { k: 'e', b: 'h2', f: 1 });
 
   // Eigener Standort: Punkt und Genauigkeitskreis, immer über dem Modell sichtbar
   const flat = (r0, col, op, n) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, 1, 64), new THREE.MeshBasicMaterial({ color: tint(col), transparent: true, opacity: op, depthTest: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.renderOrder = n; return m; };
   const me = new THREE.Group(), dot = document.createElement('span'); me.add(flat(0, '#4aa3ff', .24, 8), flat(.97, '#bcdcff', .9, 9)); me.visible = false; sc.add(me);
   dot.className = 'me'; dot.style.visibility = 'hidden'; lab.append(dot);
-  showMe = s => { me.visible = !!s; dot.style.visibility = s ? 'visible' : 'hidden'; if (s) { me.position.set(s.x, yOf(s.f) + TH + .3, s.y); me.scale.set(s.r, 1, s.r); } kick(); };
+  showMe = s => { me.visible = !!s; dot.style.visibility = s ? 'visible' : 'hidden'; if (s) { me.position.set(s.x, yOf(s.f, s.b) + TH + .3, s.y); me.scale.set(s.r, 1, s.r); } kick(); };
   const tint2D = tintMe; tintMe = c => { tint2D(c); me.children[0].material.color = tint(c || '#4aa3ff'); me.children[1].material.color = tint(c || '#bcdcff'); kick(); };
   // Leute aus der Gruppe: Farbpunkt am genauen Ort, der Name erscheint beim Antippen
   let pals = [], named = new Set();
   namePal = id => { named = new Set([id]); kick(); };
-  showPals = a => { pals.forEach(p => p.s.remove()); pals = a.map(p => { const s = document.createElement('span'); s.className = 'pal'; s.style.setProperty('--c', p.color); s.innerHTML = '<em></em>'; lab.append(s); return { ...p, s, v: new THREE.Vector3(p.x, yOf(p.f) + TH + .3, p.y) }; }); kick(); };
+  showPals = a => { pals.forEach(p => p.s.remove()); pals = a.map(p => { const s = document.createElement('span'); s.className = 'pal'; s.style.setProperty('--c', p.color); s.innerHTML = '<em></em>'; lab.append(s); return { ...p, s, v: new THREE.Vector3(p.x, yOf(p.f, p.b) + TH + .3, p.y) }; }); kick(); };
   queueMicrotask(() => { tintMe(meColor); if (lastMe) showMe(lastMe); showPals(lastPals); });
 
   const HOME = { yaw: -2.05, pitch: .74 };
@@ -449,7 +449,7 @@ function start3D() {
       g.t.addScaledVector(new THREE.Vector3(e[0], e[1], e[2]), cx * s * cam.aspect).addScaledVector(new THREE.Vector3(e[4], e[5], e[6]), cy * s);
     }
     g.d = fit();
-    if (sel) { const [x, y] = SPOT[sel] || cen(sel); g.t.lerp(new THREE.Vector3(x, yOf(S.f), y), .55); g.d *= .82; }
+    if (sel) { const [x, y] = SPOT[sel] || cen(sel); g.t.lerp(new THREE.Vector3(x, yOf(S.f, S.b), y), .55); g.d *= .82; }
     g.yaw = c.yaw + Math.atan2(Math.sin(g.yaw - c.yaw), Math.cos(g.yaw - c.yaw));
     cut(); place(c); kick();
   };

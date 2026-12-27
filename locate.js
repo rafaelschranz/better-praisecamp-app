@@ -99,7 +99,7 @@ let LOC;
     if (M.b && M.sure && h === null && !Number.isInteger(x.floor) && Date.now() - M.picked > 12e5) M.sure = false;
     const pos = M.b ? nearest(x.p, FOOT[M.b]).p : x.p;
     M.pos = pos;
-    showMe({ x: pos[0], y: pos[1], f: M.b && M.f !== null ? M.f : 0, r: Math.min(x.acc, 150) / GEO.m });
+    showMe({ x: pos[0], y: pos[1], b: M.b, f: M.b && M.f !== null ? M.f : 0, r: Math.min(x.acc, 150) / GEO.m });
     if (was[0] === M.b && was[1] === M.f) return;
     if (M.f !== null) save();
     // Zeigt die Karte gerade deinen bisherigen Stock, geht sie mit
