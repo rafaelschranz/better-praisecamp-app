@@ -1,4 +1,4 @@
-// Bereich "Programm": läuft jetzt, als Nächstes, Restzeit des Lagers und Programm mit Notizen.
+// Bereich "Programm": was gerade läuft, dazu das Programm nach Tagen. Antippen zeigt Ort, Angebote und Notiz.
 // Funktionsweise nach dem Countdown auf praisecamp.wnw.li.
 (() => {
   const el = id => document.getElementById(id), TZ = 'Europe/Zurich', KEY = 'better-praisecamp-notes';
@@ -6,9 +6,8 @@
   const at = s => +new Date(s + ':00+01:00');
   const EV = COUNTDOWN_EVENTS.map(e => ({ ...e, a: at(e.s), b: e.e ? at(e.e) : 0 })).sort((x, y) => x.a - y.a);
   const START = EV[0].a, END = (EV.find(e => e.ende) || EV[EV.length - 1]).a;
-  const NOTE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 4h14v16H5zM8.500 9h7M8.500 13h7M8.500 17h4"/></svg>';
   // Notizen: { id: { n: Text, t: Titel, s: Beginn } }
-  let notes = {}, open = {}, wide = {}, past = -1;
+  let notes = {}, open = '', state = '', chosen = 0, over = false;
   try { notes = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(notes)); } catch {} };
 
@@ -17,8 +16,11 @@
   const left = ms => { const p = parts(ms); return p.d ? `${p.d} T ${p.h} Std ${p.m} Min` : p.h ? `${p.h} Std ${p.m} Min` : `${p.m} Min ${p.s} Sek`; };
   const time = t => new Date(t).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
   const day = t => new Date(t).toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
-  const when = e => `${day(e.a)}, ${e.ca ? 'ca. ' : ''}${time(e.a)}${e.b ? '–' + time(e.b) : ''} Uhr${e.p ? ' · ' + e.p : ''}`;
-  const blocks = ms => { const p = parts(ms); return `<div><b>${p.d}</b><span>Tage</span></div><div><b>${two(p.h)}</b><span>Std</span></div><div><b>${two(p.m)}</b><span>Min</span></div><div><b>${two(p.s)}</b><span>Sek</span></div>`; };
+  // Uhr im Kopf: unter einem Tag läuft sie sekundengenau
+  const clock = ms => { const p = parts(ms); return p.d ? `${p.d} T ${p.h} Std` : p.h ? `${p.h}:${two(p.m)}:${two(p.s)}` : `${p.m}:${two(p.s)}`; };
+  // Was nach Mitternacht läuft, gehört noch zum Abend davor
+  const name = e => e.t.replace("SPEAKER'S HEART", 'Speaker’s Heart').replace(/ \((Zeit|Beginn) nicht angegeben\)/, '');
+  const DAY1 = +new Date('2026-12-27T00:00+01:00'), dayOf = t => Math.max(0, Math.min(5, Math.floor((t - 5 * 36e5 - DAY1) / 864e5)));
   // Ort auf der Karte: fest nach Titel, sonst alle passenden Angebote aus dem Programm in data.js
   const SPOTS = [[/^(Plenum|PraiseCamp Opener|Silvesterprogramm|Konzert SOFYKA)/, 'plenum'], [/^Konzert Simon Miles|^Tageseinstieg|^Leitertag/, 'san-francisco'], [/^(Frühstück|Mittagessen|Abendessen)/, 'mahlzeiten'], [/^SPEAKER/, 'speaker-s-heart'], [/^Ü18 Lounge/, 'ue18-lounge'], [/^Morgensport/, 'sport'], [/^Staff Celebration/, 'staff-celebration'], [/^(Strasseneinsatz|Jesus-Marsch)/, 'treffpunkt-strasseneinsaetze-jesus-marsch']];
   const MANY = { 'Morgen Worship': x => x[5] === 'Morgen Worship', 'Selection Night': x => x[5].startsWith('Selection Night'), Konzerte: x => x[3].startsWith('Konzert') };
@@ -31,56 +33,49 @@
     if (!e.all.length && PLAN.CHOICE.test(e.t)) e.pick = PLAN.add(e.s.startsWith('2027') ? 32 : +e.s.slice(8, 10), e.s.slice(11), e.e.slice(11), e.t, e.at?.slug);
   }
   const PIN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.500-7-11.500a7 7 0 0 1 14 0C19 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>';
-  const spot = e => e.at ? `<button class="pin" data-go="${e.at.slug}">${PIN}<span>${safe(e.at.name)} · ${BLD[Z[e.at.z].b]}, ${FL(Z[e.at.z].f)}</span></button>` : e.all.length ? `<button class="pin" data-all="${e.id}" aria-expanded="${!!wide[e.id]}">${PIN}<span>${e.all.length} Angebote, wo gehst du hin?</span></button>` : '';
+  const site = p => `${BLD[Z[p.z].b]}, ${FL(Z[p.z].f)}`;
   const key = x => PLAN.id(x[0], x[1], x[3]);
-  // Kurz unter dem Programmpunkt: wer schon etwas gewählt hat
-  const going = e => e.pick ? `<div class="gg">${PLAN.tick(e.pick)}<span>${PLAN.crowd(e.pick) || 'Ich gehe hin'}${PLAN.clash(e.pick)}</span></div>` : wide[e.id] ? '' : e.all.map(x => [x, PLAN.crowd(key(x))]).filter(y => y[1]).map(([x, c]) => `<div class="gs"><b>${safe(x[3])}</b>${c}</div>`).join('');
-  const offers = e => wide[e.id] && e.all.length ? `<div class="of">${e.all.map(x => { const z = Z[x[4]]; const k = key(x); return `<div class="or"><button data-go="${placeOf(x).slug}"><b>${safe(x[3])}</b><small>${x[1]} · ${safe(z.name)} · ${BLD[z.b]}, ${FL(z.f)}</small>${PLAN.crowd(k)}${PLAN.clash(k)}</button>${PLAN.tick(k)}</div>`; }).join('')}</div>` : '';
-  const gone = n => EV.filter(e => (e.b || e.a) <= n).length;
+  // Zugeklappt: wer aus der Gruppe was gewählt hat
+  const going = e => (e.pick ? [[e.pick, '']] : e.all.map(x => [key(x), x[3]])).map(([k, t]) => PLAN.crowd(k, t)).join('');
+  const offer = (e, k, t, x) => { const p = x ? placeOf(x) : e.at; return `<div class="or">${p ? `<button data-go="${p.slug}">` : '<div>'}<b>${safe(t)}</b>${p ? `<small>${PIN}${x && x[1] !== time(e.a) ? x[1] + ' · ' : ''}${safe(x ? Z[x[4]].name : p.name)}, ${site(p)}</small>` : ''}${PLAN.crowd(k)}${PLAN.clash(k)}${p ? '</button>' : '</div>'}${PLAN.tick(k)}</div>`; };
   const typing = () => document.activeElement?.tagName === 'TEXTAREA';
 
-  let hero = '';
+  const running = now => EV.filter(e => e.b && now >= e.a && now < e.b);
   function tick() {
-    const now = Date.now();
-    if (gone(now) !== past && !typing()) { render(); return; }
-    const run = EV.find(e => e.b && now >= e.a && now < e.b), next = EV.find(e => e.a > now);
-    let h;
-    if (run) h = `<small>Läuft jetzt</small><h3>${safe(run.t)}</h3><div class="w">${safe(when(run))}</div>${spot(run)}${going(run)}<div class="blk"></div>${offers(run)}<div class="w end">bis zum Ende</div>${next ? `<div class="nx">Danach: ${safe(next.t)} · ${safe(when(next))}</div>` : ''}`;
-    else if (next) h = `<small>${now < START ? 'Erster Programmpunkt' : 'Als Nächstes'}</small><h3>${safe(next.t)}</h3><div class="w">${safe(when(next))}</div>${spot(next)}${going(next)}<div class="blk"></div>${offers(next)}`;
-    else h = '<small>Programm</small><h3>Alle Programmpunkte sind vorbei.</h3>';
-    // Nur die Ziffern jede Sekunde neu, damit ein Tippen auf den Ort nicht verloren geht
-    if (hero !== h) { hero = h; el('cdHero').innerHTML = `<div class="hero">${h}</div>`; }
-    const bl = el('cdHero').querySelector('.blk'); if (bl) bl.innerHTML = blocks(run ? run.b - now : next.a - now);
-    el('cdCamp').innerHTML = now < START ? '' : now < END ? `<div class="camp">Noch bis zum Lagerende<b>${left(END - now)}</b><div class="cb"><i style="width:${((now - START) / (END - START) * 100).toFixed(1)}%"></i></div></div>` : '<div class="camp"><b>Das Lager ist beendet.</b></div>';
-    document.querySelectorAll('#cdNext .ev,#cdDone .ev').forEach(li => {
-      const a = +li.dataset.s, b = +li.dataset.b || 0;
-      li.querySelector('.evc').textContent = b && now >= a && now < b ? 'läuft, noch ' + left(b - now) : a > now ? 'in ' + left(a - now) : 'vorbei';
-      li.classList.toggle('past', (b || a) <= now);
-    });
+    const now = Date.now(), run = running(now), next = EV.find(e => e.a > now), key = EV.filter(e => (e.b || e.a) <= now).length + '|' + run.map(e => e.id);
+    if (key !== state && !typing()) { state = key; render(); return; }
+    const t = el('cdHero').querySelector('.tm'); if (t && (run[0] || next)) t.textContent = clock(run[0] ? run[0].b - now : next.a - now);
   }
-  function row(e) {
-    const n = notes[e.id]?.n || '';
-    return `<li class="ev" data-id="${e.id}" data-s="${e.a}" data-b="${e.b}"><div class="row"><div class="evt"><div class="evn">${safe(e.t)}</div><div class="evw">${safe(when(e))}</div><div class="evc"></div>${spot(e)}${going(e)}</div><button class="ib${n ? ' on' : ''}" aria-label="Notiz zu ${safe(e.t)}" aria-expanded="${!!open[e.id]}">${NOTE}</button></div>${offers(e)}${open[e.id] ? `<textarea class="nt" rows="3" aria-label="Notiz zu ${safe(e.t)}" placeholder="Notiz zu diesem Programmpunkt …">${safe(n)}</textarea>` : n ? `<p class="nn">${safe(n)}</p>` : ''}</li>`;
+  function head(now) {
+    const run = running(now)[0], next = EV.find(e => e.a > now), e = run || next;
+    if (!e) return '<div class="hero"><span><small>Programm</small><b>Alle Programmpunkte sind vorbei.</b></span></div>';
+    return `<button class="hero" data-jump="${e.id}"><span><small>${run ? 'Läuft jetzt' : now < START ? 'Erster Programmpunkt' : 'Als Nächstes'}</small><b>${safe(name(e))}</b></span><span class="tr"><small>${run ? 'noch' : 'in'}</small><b class="tm">${clock(run ? run.b - now : next.a - now)}</b></span>${run && next ? `<span class="nx">Danach ${time(next.a)} ${safe(name(next))}</span>` : ''}</button>`;
+  }
+  function row(e, now) {
+    const n = notes[e.id]?.n || '', on = open === e.id, live = e.b && now >= e.a && now < e.b;
+    const sub = e.all.length ? `${e.all.length} Angebote` : e.at ? site(e.at) : '';
+    return `<li class="ev${(e.b || e.a) <= now ? ' past' : ''}${live ? ' live' : ''}" data-id="${e.id}"><button class="er" data-open="${e.id}" aria-expanded="${on}"><time>${e.ca ? 'offen' : time(e.a)}</time><span><b>${safe(name(e))}</b>${[live ? 'Läuft' : '', e.b ? 'bis ' + time(e.b) : '', sub].filter(Boolean).length ? `<small>${[live ? 'Läuft' : '', e.b ? 'bis ' + time(e.b) : '', sub].filter(Boolean).join(' · ')}</small>` : ''}${on ? '' : going(e)}${!on && n ? `<small class="nn">${safe(n)}</small>` : ''}</span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${on ? 'M4 13l6-6 6 6' : 'M4 7l6 6 6-6'}"/></svg></button>${on ? `<div class="bd">${e.all.length ? e.all.map(x => offer(e, key(x), x[3], x)).join('') : e.pick ? offer(e, e.pick, 'Ich gehe hin') : e.at ? `<button class="pin" data-go="${e.at.slug}">${PIN}<span>${safe(e.at.name)} auf der Karte</span></button>` : ''}<textarea class="nt" rows="1" aria-label="Notiz zu ${safe(e.t)}" placeholder="Notiz">${safe(n)}</textarea></div>` : ''}</li>`;
   }
   function render() {
-    const now = Date.now(), up = EV.filter(e => (e.b || e.a) > now), done = EV.filter(e => (e.b || e.a) <= now).reverse();
-    past = done.length;
-    el('cdNext').innerHTML = up.map(row).join('') || '<li class="empty">Keine weiteren Programmpunkte.</li>';
-    el('cdDone').innerHTML = done.map(row).join('');
-    el('cdPast').hidden = !done.length; el('cdCount').textContent = `Vergangen (${done.length})`;
+    const now = Date.now(), today = dayOf(now), d = chosen || today + 1, all = EV.filter(e => dayOf(e.a) === d - 1), done = d - 1 === today ? all.filter(e => (e.b || e.a) <= now) : [];
+    el('cdDays').innerHTML = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr'].map((t, i) => `<button data-day="${i + 1}" aria-pressed="${i + 1 === d}" aria-label="${day(DAY1 + i * 864e5 + 432e5)}">${t}<small>${i < 5 ? 27 + i : 1}</small></button>`).join('');
+    el('cdHero').innerHTML = d - 1 === today ? head(now) : '';
+    el('cdNext').innerHTML = (done.length ? `<li><button class="ov" data-over aria-expanded="${over}">${over ? 'Vergangenes ausblenden' : `${done.length} vergangene anzeigen`}</button></li>` : '') + all.filter(e => over || !done.includes(e)).map(e => row(e, now)).join('');
+    el('cdEnd').textContent = now >= START && now < END ? `Noch ${left(END - now)} bis zum Lagerende.` : '';
     // Notizen zu Punkten, die es im Programm nicht mehr gibt
     const old = Object.keys(notes).filter(id => !EV.some(e => e.id === id));
     el('cdOld').innerHTML = old.length ? `<h2>Frühere Notizen</h2><ul>${old.map(id => `<li class="ev" data-id="${safe(id)}"><div class="evn">${safe(notes[id].t || 'Früherer Programmpunkt')}</div>${notes[id].s ? `<div class="evw">${safe(day(at(notes[id].s)))}</div>` : ''}<textarea class="nt" rows="3" aria-label="Notiz">${safe(notes[id].n)}</textarea></li>`).join('')}</ul>` : '';
-    tick();
   }
+  // Einen Programmpunkt aufklappen und ins Bild holen
+  function jump(id) { const e = EV.find(e => e.id === id); chosen = dayOf(e.a) + 1; if ((e.b || e.a) <= Date.now()) over = true; open = id; render(); document.querySelector(`#cdNext [data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' }); }
   el('cd').addEventListener('click', e => {
-    const go = e.target.closest('[data-go]'), all = e.target.closest('[data-all]'), pick = e.target.closest('[data-pick]') || e.target.closest('.gg')?.querySelector('[data-pick]');
-    if (pick) { const k = pick.dataset.pick, box = pick.closest('.hero') ? '.hero' : '#cd .ev'; PLAN.toggle(k); document.querySelector(`${box} [data-pick="${k}"]`)?.focus({ preventScroll: true }); return; }
-    if (go) { select(P.find(p => p.slug === go.dataset.go)); return; }
-    if (all) { const id = all.dataset.all, box = all.closest('.ev') ? '#cd .ev' : '.hero'; wide[id] = !wide[id]; render(); document.querySelector(`${box} [data-all="${id}"]`)?.focus({ preventScroll: true }); return; }
-    const li = e.target.closest('.ev'); if (!li || !e.target.closest('button')) return;
-    const id = li.dataset.id; open[id] = !open[id]; render();
-    document.querySelector(`#cd [data-id="${id}"] ${open[id] ? 'textarea' : 'button'}`)?.focus();
+    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+    if (d.pick) { PLAN.toggle(d.pick); document.querySelector(`#cd [data-pick="${d.pick}"]`)?.focus({ preventScroll: true }); }
+    else if (d.go) select(P.find(p => p.slug === d.go));
+    else if (d.day) { chosen = +d.day === dayOf(Date.now()) + 1 ? 0 : +d.day; open = ''; over = false; render(); el('cd').scrollTop = 0; }
+    else if (d.jump) jump(d.jump);
+    else if (d.open) { open = open === d.open ? '' : d.open; render(); document.querySelector(`#cd [data-open="${d.open}"]`)?.focus({ preventScroll: true }); }
+    else if ('over' in d) { over = !over; render(); }
   });
   el('cd').addEventListener('input', e => {
     const id = e.target.closest('.ev')?.dataset.id; if (!id) return;
@@ -95,7 +90,7 @@
   el('cd').addEventListener('scroll', () => { if (!el('cd').hidden) top = el('cd').scrollTop; }, { passive: true });
   function show() {
     clearInterval(timer); if (S.view !== 'programm') return;
-    const y = top; render(); el('cd').scrollTop = y; timer = setInterval(tick, 1000);
+    const y = top; state = ''; tick(); el('cd').scrollTop = y; timer = setInterval(tick, 1000);
   }
   addEventListener('view', show);
   if (S.view === 'programm') { view('programm'); hash('', true); }

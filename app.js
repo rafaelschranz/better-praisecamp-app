@@ -22,7 +22,8 @@ const DAY = { 27: 'Sonntag, 27.12.', 28: 'Montag, 28.12.', 29: 'Dienstag, 29.12.
 const Z = Object.fromEntries(ZONES.map(([id, b, f, name, plans]) => [id, { id, b, f, name, plans }]));
 const P = PLACES.map(([name, z, cat, hours, text]) => ({ name, z, cat, hours, text, slug: name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }));
 const where = z => `${BLD[z.b]}, ${FL(z.f)}, ${z.name}`.replace(', EG, Erdgeschoss', ', Erdgeschoss');
-const S = { view: 'karte', from: '', b: '', f: null, cat: '', q: '', sel: null, pals: false };
+const SAVER = 'better-praisecamp-save';
+const S = { view: 'karte', saver: (() => { try { return localStorage.getItem(SAVER) !== '0'; } catch { return true; } })(), from: '', b: '', f: null, cat: '', q: '', sel: null, pals: false };
 for (const [d, a, b] of P.find(p => p.slug === 'mahlzeiten').hours) EVENTS.push([d, a, b, a < '10' ? 'Frühstück' : a < '15' ? 'Mittagessen' : 'Abendessen', 'essen', '']);
 EVENTS.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
 const min = t => +t.slice(0, 2) * 60 + +t.slice(3);
@@ -72,7 +73,7 @@ function cards() {
 }
 function list() {
   const h = hits(), n = now(), order = ['h1', 'h2', 'ccb'];
-  let o = S.q || S.cat || S.b ? '' : cards();
+  let o = S.q || S.cat || S.b || S.f !== null ? '' : cards();
   if (S.q || S.cat) o = h.length ? `<div class="gr">${h.map(row).join('')}</div>` : '';
   else for (const b of order) for (const f of [-1, 0, 1, 2, 3]) {
     const g = h.filter(p => Z[p.z].b === b && Z[p.z].f === f);
@@ -110,19 +111,20 @@ let lastPals = [], showPals = a => { lastPals = a; }, people = () => '', namePal
 function draw(top = true) {
   $('cat').innerHTML = Object.entries(CAT).map(([k, [t, c]]) => `<button data-c="${k}" style="--c:${c}" aria-pressed="${S.cat === k}">${ico(k)}${esc(t)}</button>`).join('');
   $('bl').innerHTML = [['', 'Alle'], ...Object.entries(BLD)].map(([k, t]) => `<button data-b="${k}" aria-pressed="${S.b === k}">${t}</button>`).join('');
-  const fs = S.b ? [...new Set(ZONES.filter(z => z[1] === S.b).map(z => z[2]))].sort((a, b) => b - a) : [];
-  $('fl').hidden = !fs.length; $('rst').hidden = !S.b && !S.sel;
+  // Ohne Halle gilt der Stock für das ganze Gelände
+  const fs = [...new Set(ZONES.filter(z => !S.b || z[1] === S.b).map(z => z[2]))].sort((a, b) => a - b);
+  $('fl').hidden = !!S.q; $('rst').hidden = !S.b && !S.sel;
   $('fl').innerHTML = fs.map(f => `<button data-f="${f}" aria-label="${FL(f)}" aria-pressed="${S.f === f}">${f < 0 ? 'UG' : f || 'EG'}</button>`).join('');
-  $('clr').hidden = !S.q;
+  $('clr').hidden = !S.q; $('cat').hidden = !S.filter && !S.cat; $('flt').setAttribute('aria-expanded', !$('cat').hidden); $('flt').classList.toggle('on', !!S.cat);
   // Suche und Details brauchen mehr Platz, sonst gehört er der Karte
   document.body.classList.toggle('mid', !!(S.q || S.sel));
   $('pan').innerHTML = S.sel ? detail(S.sel) : S.pals ? people() : list();
   if (top) $('pan').scrollTop = 0;
   paint();
 }
-// Navigation: drei Bereiche (Karte, Programm, Gruppe), dazu jeder Ort mit eigener Adresse.
+// Navigation: vier Bereiche (Karte, Programm, Gruppe, Einstellungen), dazu jeder Ort mit eigener Adresse.
 // Jeder Schritt kommt in den Verlauf, damit "Zurück" vom Handy dorthin führt, wo du warst.
-const VIEWS = ['karte', 'programm', 'gruppe'], FORMER = { countdown: 'programm', freunde: 'gruppe' };
+const VIEWS = ['karte', 'programm', 'gruppe', 'einstellungen'], FORMER = { countdown: 'programm', freunde: 'gruppe' };
 function hash(s, swap) {
   s ||= S.view === 'karte' ? '' : S.view; if (location.hash === (s ? '#' + s : '')) return;
   try { history[swap ? 'replaceState' : 'pushState']({ from: S.from }, '', s ? '#' + s : location.pathname + location.search); } catch {}
@@ -132,10 +134,11 @@ function shut() { if (S.sel && before) [S.b, S.f] = before; S.sel = before = nul
 function view(v) {
   openUp(); const come = S.view !== v; S.view = v; S.pals = v === 'gruppe';
   if (S.pals) { shut(); if (come) { S.b = ''; S.f = null; } S.cat = ''; S.q = $('q').value = ''; }
-  document.body.classList.toggle('mcd', v === 'programm'); document.body.classList.toggle('fr', S.pals); $('cd').hidden = v !== 'programm';
+  const full = v === 'programm' || v === 'einstellungen'; // ohne Karte
+  document.body.classList.toggle('mcd', full); $('set').hidden = v !== 'einstellungen'; document.querySelector('h1').textContent = v === 'einstellungen' ? 'Einstellungen' : v === 'programm' ? 'Programm' : 'PraiseCamp 2026'; document.body.classList.toggle('fr', S.pals); $('cd').hidden = v !== 'programm';
   $('side').setAttribute('aria-label', S.pals ? 'Gruppe' : 'Orte');
   document.querySelectorAll('#nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-  if (v !== 'programm') { draw(); frame(); }
+  if (!full) { draw(); frame(); }
   dispatchEvent(new Event('view'));
 }
 function route() { // Adresse im Verlauf oder in einem Link öffnen
@@ -187,8 +190,7 @@ const openUp = () => { if (!level()) size(1); };
     for (const e of inner) e.style.opacity = near < 1 ? near : '';
     side.classList.toggle('mv', moving); document.body.dataset.shut = !moving && !level() ? '1' : '';
     under = T - 16;
-    const o = clamp((free - 130) / 50);
-    for (const id of ['rst', 'loc', 'fl']) { const e = $(id).style; e.transform = `translateY(${id === 'fl' ? `calc(-50% - ${under / 2}px)` : -under + 'px'})`; e.opacity = o; e.visibility = o ? '' : 'hidden'; }
+    for (const id of ['rst', 'loc', 'fl']) { const e = $(id).style, o = clamp((free - 130) / 50); e.transform = id === 'rst' ? '' : `translateY(${-under}px)`; e.opacity = o; e.visibility = o ? '' : 'hidden'; }
     cover();
   }
   function step(t) {
@@ -272,6 +274,7 @@ $('fl').onclick = e => { const b = e.target.closest('button'); if (!b) return; c
 $('q').oninput = e => { openUp(); S.q = e.target.value; S.sel = null; if (S.q) { S.b = ''; S.f = null; } draw(); frame(); };
 $('clr').onclick = () => { S.q = $('q').value = ''; draw(); $('q').focus(); };
 $('rst').onclick = reset;
+$('flt').onclick = () => { S.filter = $('cat').hidden; if (!S.filter && S.cat) { S.cat = ''; frame(); } draw(); };
 $('pan').onclick = e => {
   const t = e.target.closest('[data-p],[data-back],[data-img],[data-z]'); if (!t) return;
   if (t.dataset.p) select(P.find(p => p.slug === t.dataset.p));
@@ -285,7 +288,7 @@ $('dc').onclick = () => $('dlg').close();
 $('nav').onclick = e => {
   const v = e.target.closest('button')?.dataset.v; if (!v) return;
   // Nochmals auf den gleichen Bereich: zurück an den Anfang
-  if (v === S.view) { if (v === 'programm') $('cd').scrollTo({ top: 0, behavior: 'smooth' }); else { S.cat = ''; S.q = $('q').value = ''; reset(); } return; }
+  if (v === S.view) { if (v === 'programm' || v === 'einstellungen') $(v === 'programm' ? 'cd' : 'set').scrollTo({ top: 0, behavior: 'smooth' }); else { S.cat = ''; S.q = $('q').value = ''; reset(); } return; }
   S.from = ''; view(v); hash(S.sel && v === 'karte' ? S.sel.slug : '');
 };
 addEventListener('popstate', route);
@@ -391,7 +394,7 @@ function start3D() {
 
   // Kamera so weit weg, dass alle gezeigten Teile ins Bild passen
   frame = () => {
-    const sel = S.sel && S.sel.z, ps = parts.filter(p => p.b !== 'x' && (!S.b || p.b === S.b) && (S.f === null || p.f === S.f));
+    const sel = S.sel && S.sel.z, ps = parts.filter(p => p.b !== 'x' && (!S.b || (p.b === S.b && (S.f === null || p.f === S.f))));
     own = false; cam.clearViewOffset();
     const pts = memo[S.b + S.f] ||= (() => {
       const m = new Map(); ps.forEach(p => { const a = p.m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(a, i); v.y += p.y; m.set([v.x, v.y, v.z].map(n => Math.round(n)).join(), v); } }); return [...m.values()];
@@ -399,13 +402,13 @@ function start3D() {
     new THREE.Box3().setFromPoints(pts).getCenter(g.t);
     // Bei hoher Karte (Handy) steiler und diagonal, damit das Gelände die Fläche füllt
     const tall = cam.aspect < 1.3, home = tall ? { yaw: -2.4, pitch: .9 } : HOME;
-    g.yaw = { h1: tall ? -2.45 : -1.15, h2: -.62, ccb: .5 }[S.b] ?? home.yaw; g.pitch = S.f !== null ? .92 : S.b ? (tall ? .8 : .62) : home.pitch;
-    const fit = () => { let lo = 30, hi = 900; for (let i = 0; i < 18; i++) { const d = (lo + hi) / 2; place({ ...g, d }); const ok = pts.every(p => { const v = tmp.copy(p).project(cam); return Math.abs(v.x) < (S.b ? .74 : .92) && v.y < .84 && v.y > -.9; }); ok ? hi = d : lo = d; } return hi; };
+    g.yaw = { h1: tall ? -2.45 : -1.15, h2: -.62, ccb: .5 }[S.b] ?? home.yaw; g.pitch = S.f !== null && S.b ? .92 : S.b ? (tall ? .8 : .62) : home.pitch;
+    const fit = () => { let lo = 30, hi = 900; for (let i = 0; i < 18; i++) { const d = (lo + hi) / 2; place({ ...g, d }); const ok = pts.every(p => { const v = tmp.copy(p).project(cam); return Math.abs(v.x) < (S.b ? .86 : .92) && v.y < .84 && v.y > -.9; }); ok ? hi = d : lo = d; } return hi; };
     // Bildmitte nachführen, damit das Modell den Platz ausfüllt
     for (let i = 0; i < 3; i++) {
       g.d = fit(); place(g);
       let a = [9, 9, -9, -9]; for (const p of pts) { const v = tmp.copy(p).project(cam); a = [Math.min(a[0], v.x), Math.min(a[1], v.y), Math.max(a[2], v.x), Math.max(a[3], v.y)]; }
-      const s = g.d * Math.tan(cam.fov * Math.PI / 360), e = cam.matrixWorld.elements, cx = (a[0] + a[2]) / 2 + (S.b ? .08 : 0), cy = (a[1] + a[3]) / 2;
+      const s = g.d * Math.tan(cam.fov * Math.PI / 360), e = cam.matrixWorld.elements, cx = (a[0] + a[2]) / 2, cy = (a[1] + a[3]) / 2;
       g.t.addScaledVector(new THREE.Vector3(e[0], e[1], e[2]), cx * s * cam.aspect).addScaledVector(new THREE.Vector3(e[4], e[5], e[6]), cy * s);
     }
     g.d = fit();
@@ -416,7 +419,7 @@ function start3D() {
   paint = () => {
     const q = S.q || S.cat ? new Set(hits().map(p => p.z)) : null;
     for (const p of parts) {
-      const out = S.b && p.b !== S.b, above = S.b && S.f !== null && p.b === S.b && p.f > S.f, below = S.f !== null && p.b === S.b && p.f < S.f;
+      const out = S.b && p.b !== S.b, mine = !S.b || p.b === S.b, above = S.f !== null && mine && p.f > S.f, below = S.f !== null && mine && p.f < S.f;
       let o = out ? .09 : above ? .02 : below ? .12 : p.b === 'x' ? .5 : 1;
       if (q && !S.sel && !out) o = q.has(p.zone) ? 1 : .13;
       p.to = o;
@@ -427,7 +430,7 @@ function start3D() {
       p.m.material.color.copy(tint(hex, w, dark));
     }
     for (const l of L) {
-      if (l.k === 'z') { l.show = S.sel ? l.z.b === S.b && l.z.f === S.f : q ? q.has(l.z.id) : S.b ? l.z.b === S.b && (S.f === null || l.z.f === S.f) : true; l.s.classList.toggle('mini', !S.b && !q); l.s.classList.toggle('on', !!S.sel && S.sel.z === l.z.id); l.pr = S.sel && S.sel.z === l.z.id ? 2 : 1; const x = l.pr === 2 ? S.sel.name : l.t; const em = l.s.lastChild; if (em.textContent !== x) { em.textContent = x; l.w = 0; } const mini = !S.b && !q; if (l.mini !== mini) { l.mini = mini; l.w = 0; } }
+      if (l.k === 'z') { l.show = S.sel ? l.z.b === S.b && l.z.f === S.f : q ? q.has(l.z.id) : (!S.b || l.z.b === S.b) && (S.f === null || l.z.f === S.f); l.s.classList.toggle('mini', !S.b && S.f === null && !q); l.s.classList.toggle('on', !!S.sel && S.sel.z === l.z.id); l.pr = S.sel && S.sel.z === l.z.id ? 2 : 1; const x = l.pr === 2 ? S.sel.name : l.t; const em = l.s.lastChild; if (em.textContent !== x) { em.textContent = x; l.w = 0; } const mini = !S.b && S.f === null && !q; if (l.mini !== mini) { l.mini = mini; l.w = 0; } }
       else l.show = l.k === 'b' ? !S.b : S.f === null && !q && !S.b;
       if (l.k === 'b') l.pr = 3; if (l.k === 's') l.pr = 0;
     }
@@ -438,7 +441,7 @@ function start3D() {
     let late = false;
     if (me.visible) { const v = me.position.clone().project(cam); dot.style.transform = `translate(${((v.x + 1) / 2 * W - 11).toFixed(1)}px,${((1 - v.y) / 2 * F - 11).toFixed(1)}px)`; }
     // Platz für die Knöpfe freihalten
-    const used = S.b ? [[12, H - 70, 150], [12, H - 52, 150]] : [], right = S.b ? 74 : 4, taken = [], dots = [];
+    const used = [[12, H - 70, 250], [12, H - 52, 250]], right = 4, taken = [], dots = [];
     if (me.visible) { const v = me.position.clone().project(cam); dots.push([(v.x + 1) / 2 * W, (1 - v.y) / 2 * F]); }
     for (const p of pals) {
       const v = p.v.clone().project(cam), here = (!S.b || p.b === S.b) && (S.f === null || p.f === S.f), t = here && S.f !== null ? p.name : `${p.name} · ${p.at}`, em = p.s.lastChild;
@@ -482,7 +485,7 @@ function start3D() {
   let then = 0, slow = 0, ratio = Math.min(devicePixelRatio || 1, 2);
   const vel = { yaw: 0, pitch: 0, x: 0, z: 0 };
   function tick(now) {
-    raf = 0; if (S.view === 'programm') return; // Karte nicht zu sehen
+    raf = 0; if (S.view !== 'karte' && S.view !== 'gruppe') return; // Karte nicht zu sehen
     const gap = now - then, dt = Math.max(1, Math.min(50, gap)) / 1000, run = gap < 120; then = now;
     // Kommt das Handy nicht nach, etwas weniger fein zeichnen
     if (run && ratio > 1.25) { slow = Math.max(0, slow + (gap > 40 ? 1 : -.5)); if (slow > 12) { slow = 0; ratio = Math.max(1.25, ratio - .4); gl.setPixelRatio(ratio); } }
@@ -567,7 +570,7 @@ function start3D() {
     ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam);
     const h = ray.intersectObjects(parts.filter(p => p.to > .3 && p.b !== 'x' && (p.zone || !S.b)).map(p => p.m))[0]; if (!h) return;
     const u = h.object.userData;
-    if (u.zone && (S.b || S.q || S.cat)) select((S.cat || S.q) && hits().find(p => p.z === u.zone) || P.find(p => p.z === u.zone));
+    if (u.zone && (S.b || S.f !== null || S.q || S.cat)) select((S.cat || S.q) && hits().find(p => p.z === u.zone) || P.find(p => p.z === u.zone));
     else if (!S.b) { S.b = u.b; draw(); frame(); }
   };
   cv.onpointerup = cv.onpointercancel = end;

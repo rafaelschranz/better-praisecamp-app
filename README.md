@@ -27,6 +27,10 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 - OwnTracks verschlüsselt mit einem eigenen Schlüssel (NaCl secretbox), den nur die Gruppe kennt. Der Server behält die letzten drei Meldungen, solange die Person ihren Standort zeigt, und verwirft sonst alles.
 - Sparmodus: Wer eine Minute am gleichen Ort bleibt, wird nur noch etwa ein Viertel der Zeit gemessen. Im Programm und ohne Berührung fragt die App seltener nach neuen Standorten. Im Hintergrund misst sie nicht.
 
+## Einstellungen
+
+Standort, Profil, Gruppe (Admin, verlassen) und App (Akku sparen, neuste Version laden) stehen in einem eigenen Bereich.
+
 ## Programm und Countdown
 
 - Was gerade läuft oder als Nächstes kommt, mit Restzeit bis auf die Sekunde

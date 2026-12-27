@@ -20,14 +20,14 @@ const PLAN = (() => {
   const who = k => [...(mine.has(k) ? [{ name: 'Du', color: me?.color || '#2f8fff' }] : []), ...friends.filter(f => f.p.has(k))];
   const names = a => { const n = a.map(x => x.name), l = n.length > 4 ? [...n.slice(0, 3), `${n.length - 3} weitere`] : n; return l.length > 1 ? l.slice(0, -1).join(', ') + ' und ' + l.at(-1) : l[0]; };
   // Farbpunkte und Namen
-  const crowd = k => { const a = who(k); return a.length ? `<span class="gw"><span class="dots" aria-hidden="true">${a.slice(0, 6).map(x => `<i style="--c:${x.color}"></i>`).join('')}</span><span>${esc(names(a))}</span></span>` : ''; };
+  const crowd = (k, t) => { const a = who(k); return a.length ? `<span class="gw"><span class="dots" aria-hidden="true">${a.slice(0, 6).map(x => `<i style="--c:${x.color}"></i>`).join('')}</span><span>${esc(names(a))}${t ? `<small> · ${esc(t)}</small>` : ''}</span></span>` : ''; };
   // Was du zur gleichen Zeit auch noch gewählt hast
   const clash = k => { const x = ITEMS.get(k); if (!x || !mine.has(k)) return ''; const [a, b] = span(x), o = [...mine].map(i => ITEMS.get(i)).find(y => y && y !== x && y.d === x.d && span(y)[0] < b && a < span(y)[1]); return o ? `<span class="cl2">Gleichzeitig gewählt: ${esc(o.t)}</span>` : ''; };
   const tick = k => { const on = mine.has(k); return `<button class="go" data-pick="${k}" aria-pressed="${on}" aria-label="${on ? 'Du gehst hin' : 'Ich gehe hin'}: ${esc(ITEMS.get(k).t)}"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${on ? 'M4 10.500l4 4 8-9' : 'M10 4v12M4 10h12'}"/></svg></button>`; };
   // Übersicht für den Bereich "Gruppe"
   function list() {
     const a = [...ITEMS.values()].filter(x => open(x) && who(x.k).length).sort((x, y) => x.d - y.d || x.a.localeCompare(y.a) || who(y.k).length - who(x.k).length);
-    return `<h2>Wer geht wohin</h2>${a.length ? `<div class="gr">${a.map(x => `<button class="p wh" ${x.slug ? `data-p="${x.slug}"` : 'data-g="prog"'}><time>${SHORT[x.d]}<br>${x.a}</time><span><b>${esc(x.t)}</b>${crowd(x.k)}</span></button>`).join('')}</div>` : '<p class="tx">Noch hat niemand etwas ausgewählt.</p>'}<button class="bt q" data-g="prog">Im Programm auswählen</button>`;
+    return `<h2>Wer geht wohin</h2>${a.length ? `<div class="gr">${a.map(x => `<button class="p wh" ${x.slug ? `data-p="${x.slug}"` : 'data-g="prog"'}><time>${SHORT[x.d]}<br>${x.a}</time><span><b>${esc(x.t)}</b>${crowd(x.k)}</span></button>`).join('')}</div>` : ''}<button class="bt q" data-g="prog">Im Programm auswählen</button>`;
   }
   return {
     id, add, CHOICE, who, crowd, clash, tick, list,

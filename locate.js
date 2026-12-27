@@ -143,7 +143,7 @@ let LOC;
       if (none && !late) settled('late', M.b + M.t, 8200);
     }
     document.body.classList.toggle('lm', open);
-    const html = `${o}<button class="cl" data-stop="1" aria-label="Standort ausschalten">×</button>`;
+    const html = o + (M.err || open ? `<button class="cl" ${open ? 'data-ok' : 'data-stop'}="1" aria-label="${open ? 'Fertig' : 'Standort ausschalten'}">×</button>` : ''); // ganz ausschalten: in den Einstellungen
     if ($('me').dataset.h !== html) { $('me').innerHTML = html; $('me').dataset.h = html; }
   }
   function go() { S.sel = null; S.cat = ''; S.q = $('q').value = ''; S.b = M.b; S.f = M.f; hash(''); draw(); frame(); }
@@ -154,7 +154,7 @@ let LOC;
   const rest = until => { if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; nap = until; };
   const wake = () => { if (!M.on || !nap) return; nap = 0; woke = Date.now(); listen(!M.fix); };
   function pace() {
-    if (!M.on || M.err) return;
+    if (!M.on || M.err || (!S.saver && !nap)) return;
     const t = Date.now(), away = S.view === 'programm';
     if (nap) { if (t >= nap) wake(); return; }
     if (!M.fix) return;
@@ -213,13 +213,14 @@ let LOC;
     return { g, b: hit?.b || '', f: n, x: q[0], y: q[1], a: Math.round(acc) };
   }
   // Für group.js: Zustand lesen, einschalten, nach einer Pause neu messen
-  LOC = { shared: false, start, card, at, plane(b, l, f) { (group[b] ||= {})[l] = f; }, learn(o) { if (M.on && !M.cal && Number.isFinite(o)) { M.off = o; M.grp = true; } }, get on() { return M.on; }, get auto() { try { return localStorage.getItem(AUTO); } catch { return null; } }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation) { M.fresh = false; nap = 0; woke = Date.now(); listen(!M.fix); } },
+  LOC = { shared: false, start, stop, card, edit() { wake(); M.edit = true; M.quiet = false; card(); }, get b() { return M.b; }, get far() { return isFar(); }, at, plane(b, l, f) { (group[b] ||= {})[l] = f; }, learn(o) { if (M.on && !M.cal && Number.isFinite(o)) { M.off = o; M.grp = true; } }, get on() { return M.on; }, get auto() { try { return localStorage.getItem(AUTO); } catch { return null; } }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation) { M.fresh = false; nap = 0; woke = Date.now(); listen(!M.fix); } },
     get now() { return M.on && M.fix && M.fresh ? (isFar() ? { far: 1 } : { b: M.b, f: M.f, x: +M.pos[0].toFixed(1), y: +M.pos[1].toFixed(1), a: Math.round(M.fix.acc), ...(own[M.b]?.[M.fix.floor] === M.f && M.f !== null && { l: M.fix.floor }), ...(M.cal && { o: +M.off.toFixed(1), k: 1 }) }) : null; } };
   $('loc').onclick = () => M.on ? stop() : start();
   $('me').onclick = e => {
     if (e.target.closest('[data-again]')) { M.err = ''; card(); listen(!M.fix); return; }
     const d = e.target.closest('button')?.dataset; if (!d) return;
     if (d.stop) { stop(); return; }
+    if (d.ok) { M.edit = false; M.quiet = true; card(); return; }
     if (!d.again) wake(); // zum Abgleichen braucht es eine frische Höhe
     if (d.ed) { M.edit = true; M.quiet = false; }
     if (d.mb && d.mb !== M.b) { calm('b'); calm('f'); Object.assign(M, { b: d.mb, f: null, lock: true, pend: false, t: Date.now(), edit: true }); }

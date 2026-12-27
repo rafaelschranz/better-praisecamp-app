@@ -150,7 +150,7 @@
   // Sparmodus: Im Programm und eine Minute nach der letzten Berührung reicht es, seltener nachzufragen.
   // Der eigene Eintrag geht alle 90 Sekunden hinaus, die Antwort darauf bringt den Stand der Gruppe mit.
   let touched = Date.now();
-  const every = () => S.view === 'programm' || Date.now() - touched > 60000 ? 100000 : 15000;
+  const every = () => S.saver && (S.view === 'programm' || Date.now() - touched > 60000) ? 100000 : 15000;
   const awake = () => { touched = Date.now(); if (G && touched - got > 15000 && S.view !== 'programm') sync(); };
   addEventListener('pointerdown', awake, { capture: true, passive: true }); addEventListener('view', () => { touched = Date.now(); if (G && touched - got > 15000) sync(true); });
   async function sync(now) {
@@ -195,7 +195,15 @@
     spread();
     const o = others(), old30 = e => Date.now() - shift - e.t > 18e5, key = JSON.stringify(o.map(([id, e]) => [id, e.d, old30(e) && age(e.t)]));
     if (key !== old) { old = key; showPals(o.filter(([, e]) => !e.d.far).map(([id, e]) => [id, e.d, old30(e) ? ' · ' + age(e.t) : '']).map(([id, d, since]) => ({ id, name: d.n + since, color: color(id, d.h), at: d.b ? (d.f === null ? BLD[d.b] : FL(d.f)) : 'draussen', b: d.b, f: d.f ?? 0, x: d.x, y: d.y }))); }
-    if (S.pals && !S.sel && !(document.activeElement?.tagName === 'INPUT' && $('pan').contains(document.activeElement))) { const h = people(); if ($('pan').dataset.h !== h) { const y = $('pan').scrollTop, f = document.activeElement?.dataset?.g; $('pan').innerHTML = h; $('pan').dataset.h = h; $('pan').scrollTop = y; if (f) document.querySelector(`#pan [data-g="${f}"]`)?.focus({ preventScroll: true }); } }
+    if (S.pals && !S.sel) fill($('pan'), $('pan'), people);
+    if (S.view === 'einstellungen') fill($('sp'), $('set'), settings);
+  }
+  // Nur neu zeichnen, wenn sich etwas geändert hat und niemand gerade tippt
+  function fill(box, scroll, make) {
+    if (document.activeElement?.tagName === 'INPUT' && box.contains(document.activeElement)) return;
+    const h = make(); if (box.dataset.h === h) return;
+    const y = scroll.scrollTop, f = document.activeElement?.dataset?.g; const o = [...box.querySelectorAll('details')].map(d => d.open); box.innerHTML = h; box.dataset.h = h; box.querySelectorAll('details').forEach((d, i) => { d.open = !!o[i]; }); scroll.scrollTop = y;
+    if (f) box.querySelector(`[data-g="${f}"]`)?.focus({ preventScroll: true });
   }
   function admin() {
     const b = `<button class="sw" data-g="adm" aria-expanded="${pw !== null}"><span><b>Admin</b><small>${boss() ? 'Du bist Admin dieser Gruppe' : adm ? 'Mit dem Passwort Admin werden' : 'Diese Gruppe hat noch keinen Admin'}</small></span></button>`;
@@ -228,7 +236,7 @@
     save(); show(); sync();
   }
   const NOTE = () => '<p class="note">Nur wer den Link hat, sieht euch. Name, Ort und Auswahl im Programm werden auf dem Gerät verschlüsselt. Gesendet wird, solange die App offen ist' + (G?.w ? ' oder OwnTracks läuft' : '') + '. Danach bleibt dein letzter Standort mit Zeitangabe sichtbar, bis du das Zeigen ausschaltest oder die Gruppe verlässt, höchstens 7 Tage.</p>';
-  const HOME = APP ? '' : '<p class="note">Als App aufs Handy: im Browser auf Teilen tippen und «Zum Home-Bildschirm» wählen. Die App hat einen eigenen Speicher, darum dort der Gruppe nochmals beitreten und den Einladungslink einfügen.</p>';
+  const HOME = APP ? '' : '<p class="note">Im Browser auf Teilen tippen und «Zum Home-Bildschirm» wählen. Die App hat einen eigenen Speicher, darum dort der Gruppe nochmals beitreten und den Einladungslink einfügen.</p>';
   // Eine Website darf im Hintergrund keinen Standort lesen. Wer will, lässt das OwnTracks machen.
   function more() {
     const s = track ? `OwnTracks hat ${age(track)} gesendet` : G.w ? 'Von OwnTracks ist noch nichts angekommen' : 'Mit der Gratis-App OwnTracks';
@@ -249,18 +257,30 @@
     const gone = out && !G && !invite ? '<p class="tx" role="status"><b>Du wurdest aus der Gruppe entfernt.</b></p>' : '';
     if (invite) return form('Einladung in eine Gruppe', G ? 'Wenn du beitrittst, verlässt du deine bisherige Gruppe.' : 'Tritt bei und seht auf der Karte, wer wo ist.', 'Beitreten');
     if (!G) return gone + form('Sehen, wer wo ist', 'Erstelle eine Gruppe und schick den Link deinen Freunden.', 'Gruppe erstellen');
-    const on = live(), o = others(), until = !on ? '' : G.until === ALWAYS ? ', bis du es ausschaltest' : ', bis ' + new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' }).format(G.until) + ' Uhr';
-    const info = !on ? 'Zurzeit sieht dich niemand' : LOC.err ? 'Kein Zugriff auf den Standort' : !LOC.now ? 'Standort wird gesucht …' : `Sichtbar als ${G.name}${until}`;
-    const sw = `<button class="sw" role="switch" aria-checked="${on}" data-g="share"><span><b>Meinen Standort zeigen</b><small>${esc(info)}</small></span><u></u></button>`;
+    const on = live(), o = others(), sw = on ? '' : share(); // Ist der Standort sichtbar, steht der Schalter nur noch in den Einstellungen
     const tw = twin(o), dup = tw ? `<p class="tx">«${esc(tw[1].d.n)}» heisst wie du. Bist du das aus einem anderen Tab oder Browser?</p><button class="bt q" data-g="twin">Das bin ich, nur hier zeigen</button>` : '';
     const only = boss() ? planOnly() : [];
     const them = o.length || only.length ? `<h2>Deine Gruppe</h2><div class="gr">${[...o, ...(manage || !o.length ? only : [])].map(([id, e]) => `<button class="p pp" ${manage ? `data-g="kick" data-k="${id}"` : `data-g="${id}"`} style="--c:${color(id, e.d.h)}"${(e.d.far || e.d.plan) && !manage ? ' disabled' : ''}><i>${esc([...e.d.n][0].toUpperCase())}</i><span><b>${esc(e.d.n)}</b><small>${e.d.plan ? 'zeigt keinen Standort' : esc(place(e.d))}</small></span><span class="st${manage ? ' rm' : ''}">${!manage ? age(e.t) : ask === id ? 'Wirklich entfernen?' : 'Entfernen'}</span></button>`).join('')}</div>${boss() ? `<button class="bt q" data-g="manage">${manage ? 'Fertig' : 'Personen entfernen'}</button>` : ''}${dup}` : `<p class="tx">${got ? 'Noch zeigt niemand sonst den Standort.' : 'Deine Freunde werden geladen …'}</p>`;
-    // Solange du nicht zeigst, steht der Schalter zuoberst, danach die Leute
-    return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && o.length ? them + PLAN.list() + '<br>' + sw + mine() + more() : sw + mine() + (on ? more() : '') + them + PLAN.list()}
-<div class="bts"><button class="bt" data-g="invite">Freunde einladen</button><button class="bt q" data-g="leave">${sure ? 'Wirklich verlassen?' : 'Gruppe verlassen'}</button></div>${got ? admin() : ''}${boss() ? '<p class="note">Wer entfernt wurde, kann mit dem Einladungslink wieder beitreten. Willst du das verhindern, erstelle eine neue Gruppe.</p>' : ''}${NOTE()}${HOME}`;
+    return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && LOC.err ? '<p class="tx" role="status">Dein Standort fehlt der Gruppe. Mehr dazu in den Einstellungen.</p>' : ''}${sw}${them}${PLAN.list()}
+<div class="bts"><button class="bt" data-g="invite">Freunde einladen</button></div>${manage ? '<p class="note">Wer entfernt wurde, kann mit dem Einladungslink wieder beitreten. Willst du das verhindern, erstelle eine neue Gruppe.</p>' : ''}`;
   };
+  const flip = (g, on, t, x) => `<button class="sw" role="switch" aria-checked="${on}" data-g="${g}"><span><b>${t}</b><small>${esc(x)}</small></span><u></u></button>`;
+  function share() {
+    const on = live(), until = !on ? '' : G.until === ALWAYS ? ', bis du es ausschaltest' : ', bis ' + new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' }).format(G.until) + ' Uhr';
+    return flip('share', on, 'Der Gruppe zeigen, wo ich bin', !on ? 'Zurzeit sieht dich niemand' : LOC.err ? 'Kein Zugriff auf den Standort' : !LOC.now ? 'Standort wird gesucht …' : `Sichtbar als ${G.name}${until}`);
+  }
+  // Bereich "Einstellungen": alles, was man einmal einstellt, an einem Ort
+  function settings() {
+    const fold = (t, x) => x && `<details><summary class="sw"><b>${t}</b></summary>${x}</details>`;
+    const here = !LOC.on ? 'Aus' : LOC.err ? 'Kein Zugriff' : !LOC.now ? 'Standort wird gesucht …' : place(LOC.now), row = (g, t, x) => `<button class="sw" data-g="${g}"><span><b>${t}</b><small>${x}</small></span></button>`;
+    return `<h2>Standort</h2><div class="bx">${flip('loc', LOC.on, 'Mein Standort auf der Karte', here)}${LOC.on && LOC.err ? `<p class="tx">${LOC.err}</p><button class="bt q" data-g="again">Nochmals versuchen</button>` : ''}${LOC.on && LOC.now?.b ? row('floor', 'Halle oder Stock stimmt nicht', 'Auf der Karte korrigieren') : ''}${G ? share() + (live() ? more() : '') : ''}</div>
+${G ? `<h2>Profil</h2><div class="bx">${mine()}</div>` : ''}
+<h2>Gruppe</h2><div class="bx">${G ? `${got ? admin() : state ? `<p class="tx" role="status">${state}</p>` : ''}${row('leave', sure ? 'Wirklich verlassen?' : 'Gruppe verlassen', sure ? 'Nochmals tippen' : 'Die anderen sehen dich dann nicht mehr')}` : row('join', 'Du bist in keiner Gruppe', 'Gruppe erstellen oder beitreten')}</div>
+<h2>App</h2><div class="bx">${flip('saver', S.saver, 'Akku sparen', S.saver ? 'Misst und lädt seltener, wenn sich nichts bewegt' : 'Misst und lädt immer, braucht mehr Akku')}${row('fresh', 'Neuste Version laden', 'Öffnet die App neu')}${fold('Als App aufs Handy', HOME)}${G ? fold('Wer sieht meinen Standort?', NOTE()) : ''}</div>`;
+  }
 
-  $('pan').addEventListener('submit', async e => {
+  for (const box of [$('pan'), $('sp')]) {
+  box.addEventListener('submit', async e => {
     if (e.target.id === 'lf') {
       e.preventDefault(); const c = codeOf($('gl').value);
       if (c) { invite = c; $('gl').blur(); draw(); } else $('ge').hidden = false;
@@ -278,12 +298,19 @@
     if (G?.pid) leave((await derive(G.code)).room, G.pid);
     planLast = ''; G = { code, name, h: G?.h, id: b64(rnd(16)), until: 0, a, p: first && secret ? 1 : undefined }; pw = null; pwErr = ''; edit = manage = out = false; adm = ''; draft = null; invite = ''; seen.clear(); help = false; track = got = sent = 0; last = ''; sure = false; save(); draw(); sync(true);
   });
-  $('pan').addEventListener('input', e => { if (e.target.id === 'nn') draft = e.target.value; if (e.target.id === 'np') pw = e.target.value; });
-  $('pan').addEventListener('click', async e => {
+  box.addEventListener('input', e => { if (e.target.id === 'nn') draft = e.target.value; if (e.target.id === 'np') pw = e.target.value; });
+  box.addEventListener('click', async e => {
     const b = e.target.closest('[data-g]'), g = b?.dataset.g; if (!g) return;
     if (g !== 'leave') sure = false;
     if (g !== 'kick') ask = '';
-    if (g === 'prog') { S.from = ''; view('programm'); hash(''); }
+    const to = v => { S.from = ''; view(v); hash(''); };
+    if (g === 'loc') { LOC.on ? LOC.stop() : LOC.start(); show(); }
+    else if (g === 'again') { LOC.renew(); show(); }
+    else if (g === 'floor') { const l = LOC.now; S.sel = null; if (l) { S.b = l.b; S.f = l.f; } to('karte'); LOC.edit(); }
+    else if (g === 'join') to('gruppe');
+    else if (g === 'saver') { S.saver = !S.saver; try { localStorage.setItem(SAVER, S.saver ? '1' : '0'); } catch {} if (!S.saver) LOC.renew(); show(); }
+    else if (g === 'fresh') { b.querySelector('small').textContent = 'Wird geladen …'; await Promise.race([navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {}), new Promise(ok => setTimeout(ok, 4000))]); location.reload(); }
+    else if (g === 'prog') { S.from = ''; view('programm'); hash(''); }
     else if (g === 'no') { invite = ''; draw(); }
     else if (g === 'manage') { manage = !manage; show(); }
     else if (g === 'kick') { if (ask === b.dataset.k) await kick(ask); else { ask = b.dataset.k; show(); } }
@@ -308,11 +335,14 @@
       sure = false; if (live()) await hide(); if (G.pid) leave((await derive(G.code)).room, G.pid); planLast = ''; G = null; forget(); edit = manage = false; pw = null; tint(); seen.clear(); LOC.card(); save(); show(); sync();
     } else { const d = seen.get(g)?.d; if (d) { S.b = d.b; S.f = d.b ? d.f : null; draw(); frame(); namePal(g); } }
   });
+  }
 
   // Standort ausgeschaltet heisst auch: nicht mehr zeigen
   addEventListener('plan', () => { if (G) sync(); show(); });
   let was = false;
-  addEventListener('loc', () => { if (was && !LOC.on && live()) hide().then(() => { show(); sync(); }); was = LOC.on; if (G) { show(); sync(); } });
+  addEventListener('loc', () => { if (was && !LOC.on && live()) hide().then(() => { show(); sync(); }); was = LOC.on; show(); if (G) sync(); });
+  // Beim Wechsel des Bereichs alles Aufgeklappte wieder schliessen
+  addEventListener('view', () => { edit = manage = help = sure = false; draft = pw = null; pwErr = ask = ''; show(); });
   // Mehrere Tabs teilen sich eine Gruppe. Was in einem geändert wird, gilt auch in den anderen.
   function adopt() {
     const id = G?.id, on = live(); load();
@@ -332,7 +362,7 @@
     S.from = ''; view('gruppe'); hash('', true);
   }
   addEventListener('hashchange', open); open(); tint();
-  if (S.pals || S.view === 'gruppe') { view('gruppe'); hash('', true); }
+  if (S.view === 'gruppe' || S.view === 'einstellungen') { view(S.view); hash('', true); }
   // Beim Öffnen von selbst suchen, wenn du den Standort schon einmal erlaubt und nicht ausgeschaltet hast
   if (live()) LOC.shared = true;
   if (live() || LOC.auto === '1') LOC.start(true);
