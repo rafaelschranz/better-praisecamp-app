@@ -322,7 +322,8 @@ const SHAPE = {
 // Rolltreppen im Norden von Halle 1: Gebäude, unterer Stock, Fuss (x), Zwischenpodest (x), y vom ersten und vom zweiten Lauf je Bahn.
 // Zuerst hoch zum Podest, dort wenden und zurück in den nächsten Stock. Nach Fotos, die Lage ist ungefähr.
 const ESC = [
-  ['h1', 0, 48.4, 56.6, [66.9, 65.7], [64.2, 63]], // vom Podest geht es auch hinüber in Halle 2
+  ['h1', 0, 46.6, 39.4, [66.9, 65.7], [64.2, 63]],
+  ['h1', 0, 49.8, 57, [66.9, 65.7], [64.2, 63]], // vom Podest geht es auch hinüber in Halle 2
   ['h1', 1, 46.6, 39.4, [67.8], [66.2]],
   ['h1', 1, 49.8, 57, [67.8], [66.2]]
 ];
