@@ -142,12 +142,13 @@ const openUp = () => { if (!level()) size(1); };
   function measure() {
     const all = document.body.clientHeight; navH = nav.offsetHeight;
     const max = all - head.offsetHeight - 10, part = c.contains('mid') || c.contains('lm') ? .42 : c.contains('fr') ? .38 : .27;
-    stops = [38 + parseFloat(getComputedStyle(nav).paddingBottom), Math.min(max, navH + 16 + part * all), max];
-    side.style.paddingBottom = navH + 'px';
+    // Geschlossen nur so hoch, dass der Griff über dem Strich des iPhones liegt
+    stops = [30 + Math.max(0, parseFloat(getComputedStyle(nav).paddingBottom) - 6) * .4, Math.min(max, navH + 16 + part * all), max];
   }
   // Beim Bewegen nur verschieben, die Höhe ändert sich erst in Ruhe
   function put(moving) {
     const [lo, mid, max] = stops, near = clamp((T - lo) / 60), free = $('view').clientHeight - T + 16;
+    side.style.paddingBottom = (moving ? navH : Math.min(navH, T - 24)) + 'px'; // sonst drückt der Abstand die geschlossene Leiste auf
     side.style.height = (moving ? max : T) + 'px'; side.style.transform = moving ? `translate3d(0,${max - T}px,0)` : '';
     nav.style.transform = T < mid ? `translate3d(0,${clamp((mid - T) / (mid - lo)) * navH}px,0)` : '';
     for (const e of inner) e.style.opacity = near < 1 ? near : '';
