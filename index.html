@@ -139,6 +139,6 @@ if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWo
 // Kommst du zur App zurück und gibt es eine neue Fassung, lädt sie sich selbst neu (pro Fassung einmal, nie beim Tippen)
 { let last=Date.now();const mark=t=>[...t.matchAll(/\.js\?v=(\w+)/g)].map(m=>m[1]).join(),mine=mark([...document.scripts].map(x=>x.src).join(' '));
 document.addEventListener('visibilitychange',async()=>{ if(document.hidden||Date.now()-last<60000)return;last=Date.now();
-try{const v=mark(await(await fetch('./?neu='+last,{cache:'no-store'})).text());if(!v||v===mine||sessionStorage.neu===v||document.activeElement?.matches('input,textarea')||document.getElementById('dlg').open)return;sessionStorage.neu=v;await(await navigator.serviceWorker?.getRegistration())?.update();setTimeout(()=>location.reload(),800)}catch{} }) }
+try{const v=mark(await(await fetch('./?neu='+last,{cache:'no-store'})).text());if(!v||v===mine||sessionStorage.neu===v||document.activeElement?.matches('input,textarea')||document.getElementById('dlg').open)return;sessionStorage.neu=v;await Promise.race([navigator.serviceWorker?.getRegistration().then(r=>r?.update()).catch(()=>{}),new Promise(ok=>setTimeout(ok,4000))]);setTimeout(()=>location.reload(),800)}catch{} }) }
 </script>
 </body></html>
