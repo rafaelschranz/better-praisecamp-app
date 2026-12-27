@@ -93,8 +93,9 @@ ${days.length ? `<h3>Öffnungszeiten</h3><dl class="hr">${days.map(x => `<dt cla
 ${evs.length ? `<h3>Programm in diesem Bereich</h3>${evs.map(e => (d !== e[0] ? (d = e[0], `<h2>${DAY[d]}</h2>`) : '') + evRow(e, n)).join('')}` : ''}
 ${others.length ? `<h3>Auch hier</h3><div class="also">${others.map(x => `<button data-p="${x.slug}" style="--c:${CAT[x.cat][1]}">${ico(x.cat)}${esc(x.name)}</button>`).join('')}</div>` : ''}`;
 }
-const UP = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l6-6 6 6"/></svg>';
 let paint = () => {}, frame = () => {};
+// So viele Pixel der Karte deckt der untere Bereich zu; das 3D-Modell passt sich dem Rest an
+let under = 0, cover = () => {};
 // Eigener Standort auf der Karte; bis das 3D-Modell geladen ist, wird er nur gemerkt
 let lastMe = null, showMe = o => { lastMe = o; };
 // Farbe des eigenen Punkts, leer heisst Blau
@@ -103,7 +104,7 @@ let meColor = '', tintMe = c => { meColor = c; document.documentElement.style.se
 let lastPals = [], showPals = a => { lastPals = a; }, people = () => '', namePal = () => {}, openView = () => {};
 function draw(top = true) {
   $('cat').innerHTML = Object.entries(CAT).map(([k, [t, c]]) => `<button data-c="${k}" style="--c:${c}" aria-pressed="${S.cat === k}">${ico(k)}${esc(t)}</button>`).join('');
-  $('bl').innerHTML = [['', 'Alle'], ...Object.entries(BLD)].map(([k, t]) => `<button data-b="${k}" aria-pressed="${S.b === k}">${t}</button>`).join('') + `<button id="dn" class="ar" aria-label="Bereich verkleinern oder einklappen">${UP}</button><button id="up" class="ar" aria-label="Bereich vergrössern">${UP}</button>`;
+  $('bl').innerHTML = [['', 'Alle'], ...Object.entries(BLD)].map(([k, t]) => `<button data-b="${k}" aria-pressed="${S.b === k}">${t}</button>`).join('');
   const fs = S.b ? [...new Set(ZONES.filter(z => z[1] === S.b).map(z => z[2]))].sort((a, b) => b - a) : [];
   $('fl').hidden = !fs.length; $('rst').hidden = !S.b && !S.sel;
   $('fl').innerHTML = fs.map(f => `<button data-f="${f}" aria-label="${FL(f)}" aria-pressed="${S.f === f}">${f < 0 ? 'UG' : f || 'EG'}</button>`).join('');
@@ -120,21 +121,119 @@ function reset() { S.sel = null; S.b = ''; S.f = null; hash(''); draw(); frame()
 
 $('cat').onclick = e => { const b = e.target.closest('button'); if (!b) return; openUp(); const x = $('cat').scrollLeft; S.cat = S.cat === b.dataset.c ? '' : b.dataset.c; S.sel = null; S.b = ''; S.f = null; hash(''); draw(); $('cat').scrollLeft = x; frame(); };
 // Unterer Bereich in drei Stufen: ganz eingeklappt (samt Navigation), normal, gross
-function size(d) {
-  const c = document.body.classList, n = Math.max(0, Math.min(2, (c.contains('min') ? 0 : c.contains('big') ? 2 : 1) + d)), low = document.activeElement?.closest('#side,#nav,#grip');
+const level = () => { const c = document.body.classList; return c.contains('min') ? 0 : c.contains('big') ? 2 : 1; };
+let settle = () => {};
+function size(n) {
+  const c = document.body.classList, low = document.activeElement?.closest('#side,#nav');
   c.toggle('min', n === 0); c.toggle('big', n === 2);
   $('grip').setAttribute('aria-expanded', n > 0);
-  if (low) $(n ? 'up' : 'grip').focus({ preventScroll: true });
+  $('grip').setAttribute('aria-label', n ? 'Liste verkleinern' : 'Liste und Navigation einblenden');
+  if (low && !n) $('grip').focus({ preventScroll: true });
+  settle();
 }
-const openUp = () => { if (document.body.classList.contains('min')) size(1); };
-$('grip').onclick = () => size(1);
-// Wischen auf der Leiste geht auch
-for (const el of [$('bl'), $('grip')]) {
-  let y = null;
-  el.addEventListener('touchstart', e => { y = e.touches[0].clientY; }, { passive: true });
-  el.addEventListener('touchend', e => { const d = y === null ? 0 : e.changedTouches[0].clientY - y; y = null; if (Math.abs(d) > 30) { e.preventDefault(); size(d < 0 ? 1 : -1); } });
+const openUp = () => { if (!level()) size(1); };
+
+// Ziehen mit dem Finger: Der Bereich folgt direkt und federt beim Loslassen auf die nächste Stufe
+{
+  const side = $('side'), nav = $('nav'), pan = $('pan'), grip = $('grip'), head = document.querySelector('header'), c = document.body.classList;
+  const phone = matchMedia('(max-width:759px)'), calm = matchMedia('(prefers-reduced-motion: reduce)'), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+  const inner = [$('bl'), $('me'), pan];
+  let T = 0, v = 0, raf = 0, last = 0, hold = null, stops = [0, 0, 0], navH = 0, block = 0, was = false;
+  function measure() {
+    const all = document.body.clientHeight; navH = nav.offsetHeight;
+    const max = all - head.offsetHeight - 10, part = c.contains('mid') || c.contains('lm') ? .42 : c.contains('fr') ? .38 : .27;
+    stops = [38 + parseFloat(getComputedStyle(nav).paddingBottom), Math.min(max, navH + 16 + part * all), max];
+    side.style.paddingBottom = navH + 'px';
+  }
+  // Beim Bewegen nur verschieben, die Höhe ändert sich erst in Ruhe
+  function put(moving) {
+    const [lo, mid, max] = stops, near = clamp((T - lo) / 60), free = $('view').clientHeight - T + 16;
+    side.style.height = (moving ? max : T) + 'px'; side.style.transform = moving ? `translate3d(0,${max - T}px,0)` : '';
+    nav.style.transform = T < mid ? `translate3d(0,${clamp((mid - T) / (mid - lo)) * navH}px,0)` : '';
+    for (const e of inner) e.style.opacity = near < 1 ? near : '';
+    side.classList.toggle('mv', moving); document.body.dataset.shut = !moving && !level() ? '1' : '';
+    under = T - 16;
+    const o = clamp((free - 130) / 50);
+    for (const id of ['rst', 'loc', 'fl']) { const e = $(id).style; e.transform = `translateY(${id === 'fl' ? `calc(-50% - ${under / 2}px)` : -under + 'px'})`; e.opacity = o; e.visibility = o ? '' : 'hidden'; }
+    cover();
+  }
+  function step(t) {
+    raf = 0;
+    if (hold) { put(true); return; }
+    const goal = stops[level()], w = 19, dt = clamp((t - last) / 1000, .001, .032), x = T - goal, j = (v + w * x) * dt, e = Math.exp(-w * dt); last = t;
+    T = goal + (x + j) * e; v = (v - w * j) * e;
+    if (Math.abs(T - goal) < .4 && Math.abs(v) < 12) { T = goal; v = 0; put(false); return; }
+    put(true); raf = requestAnimationFrame(step);
+  }
+  const next = () => { if (!raf) raf = requestAnimationFrame(step); };
+  settle = jump => {
+    if (!phone.matches) {
+      cancelAnimationFrame(raf); raf = 0; hold = null; T = under = 0; document.body.dataset.shut = '';
+      for (const e of [side, nav, ...inner, $('rst'), $('loc'), $('fl')]) for (const k of ['height', 'transform', 'opacity', 'visibility', 'paddingBottom']) e.style[k] = '';
+      cover(); return;
+    }
+    if (hold) return;
+    measure(); const cd = c.contains('mcd');
+    if (jump === true || !T || calm.matches || cd || was) { cancelAnimationFrame(raf); raf = 0; v = 0; T = stops[level()]; was = cd; put(false); return; }
+    if (T !== stops[level()] || v) { if (!raf) last = performance.now() - 16; next(); }
+  };
+  // Zeiten kommen aus den Ereignissen selbst, damit ein langsames Bild den Schwung nicht verfälscht
+  const grab = (y, now) => { cancelAnimationFrame(raf); raf = 0; v = 0; measure(); hold = { y, T, p: [[now, y]] }; };
+  function pull(y, now, list) {
+    const [lo, , max] = stops, raw = hold.T - (y - hold.y);
+    hold.p = hold.p.filter(p => now - p[0] < 90); hold.p.push([now, y]);
+    T = raw > max ? max + (list ? 0 : Math.min(14, (raw - max) * .2)) : raw < lo ? lo - Math.min(10, (lo - raw) * .2) : raw;
+    // Ganz oben angekommen, scrollt dieselbe Bewegung die Liste weiter
+    if (list) pan.scrollTop = Math.max(0, raw - max);
+    next();
+  }
+  function drop(now) {
+    if (!hold) return;
+    const p = hold.p.filter(p => now - p[0] < 90), a = p[0], b = p[p.length - 1], from = hold.T; hold = null;
+    v = p.length > 1 && b[0] > a[0] ? clamp((a[1] - b[1]) / (b[0] - a[0]) * 1000, -3500, 3500) : 0;
+    // Schwung zählt mit: ein kurzer Wisch oder ein Viertel des Wegs reicht für die nächste Stufe
+    const far = T + v * .16, d = far - from, near = stops.reduce((m, x, i) => Math.abs(x - far) < Math.abs(stops[m] - far) ? i : m, 0);
+    const step = d > 0 ? stops.findIndex(x => x > from + 1) : [2, 1, 0].find(i => stops[i] < from - 1) ?? -1;
+    const go = step >= 0 && Math.abs(d) > .25 * Math.abs(stops[step] - from);
+    size(!go ? near : d > 0 ? Math.max(near, step) : Math.min(near, step));
+  }
+  // Griff, Hallen und Standortkarte: direkt ziehen
+  let at = null;
+  side.addEventListener('pointerdown', e => { if (phone.matches && e.isPrimary && !e.button && !pan.contains(e.target)) at = e.clientY; });
+  side.addEventListener('pointermove', e => {
+    if (at === null || !e.isPrimary) return;
+    if (!hold) { if (Math.abs(e.clientY - at) < 5) return; side.setPointerCapture(e.pointerId); grab(e.clientY, e.timeStamp); }
+    pull(e.clientY, e.timeStamp);
+  });
+  for (const t of ['pointerup', 'pointercancel']) side.addEventListener(t, e => { if (at === null || !e.isPrimary) return; at = null; if (hold) { block = performance.now(); drop(e.timeStamp); } });
+  addEventListener('pointerup', () => { if (!hold) at = null; });
+  side.addEventListener('click', e => { if (performance.now() - block < 80) { e.stopPropagation(); e.preventDefault(); } }, true);
+  // Liste: am Anfang der Liste zieht der Finger den Bereich, sonst scrollt sie
+  // (Der leere Zuhörer sorgt dafür, dass der Browser vor dem Scrollen nachfragt.)
+  pan.addEventListener('touchmove', () => {}, { passive: false });
+  pan.addEventListener('touchstart', e => {
+    if (!phone.matches || hold || e.touches.length > 1 || e.target.closest('input,textarea,select')) return;
+    const el = e.target, { clientX: x0, clientY: y0 } = e.touches[0]; let mode = '';
+    const move = e => {
+      const { clientX: x, clientY: y } = e.touches[0], dx = x - x0, dy = y - y0;
+      if (!mode) {
+        if (!dx && !dy) return;
+        mode = e.cancelable && Math.abs(dy) > Math.abs(dx) && (dy > 0 ? pan.scrollTop <= 0 : T < stops[2] - 1 && pan.scrollTop <= 0) ? 'pull' : 'scroll';
+        if (mode === 'pull') grab(y, e.timeStamp);
+      }
+      if (mode === 'pull') { if (e.cancelable) e.preventDefault(); pull(y, e.timeStamp, true); }
+    };
+    // Am Element selbst, weil die Liste während des Ziehens neu gezeichnet werden kann
+    const end = e => { el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end); if (mode === 'pull') drop(e.timeStamp); };
+    el.addEventListener('touchmove', move, { passive: false }); el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
+  }, { passive: true });
+  grip.onclick = () => size(level() === 1 ? 0 : 1);
+  grip.onkeydown = e => { const d = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); size(clamp(level() + d, 0, 2)); } };
+  new MutationObserver(() => settle()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  const ro = new ResizeObserver(() => settle(true)); [document.body, nav, head].forEach(e => ro.observe(e));
+  phone.addEventListener('change', () => settle(true));
 }
-$('bl').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id) { size(b.id === 'up' ? 1 : -1); return; } S.b = b.dataset.b; S.f = null; S.sel = null; S.q = $('q').value = ''; hash(''); draw(); frame(); };
+$('bl').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.b = b.dataset.b; S.f = null; S.sel = null; S.q = $('q').value = ''; hash(''); draw(); frame(); };
 $('fl').onclick = e => { const b = e.target.closest('button'); if (!b) return; const f = +b.dataset.f; S.f = S.f === f && !S.sel ? null : f; S.sel = null; S.q = $('q').value = ''; hash(''); draw(); frame(); };
 $('q').oninput = e => { openUp(); S.q = e.target.value; S.sel = null; if (S.q) { S.b = ''; S.f = null; } draw(); frame(); };
 $('clr').onclick = () => { S.q = $('q').value = ''; draw(); $('q').focus(); };
@@ -184,11 +283,12 @@ const GAP = 14, TH = 1.3;
 function start3D() {
   const cv = $('c'), view = $('view'), lab = $('lab');
   let gl;
-  try { gl = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); }
+  try { gl = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' }); }
   catch { $('msg').textContent = 'Dein Browser zeigt kein 3D an. Die Liste und die Lagepläne funktionieren trotzdem.'; return; }
   $('msg').hidden = true;
   gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-  gl.outputEncoding = THREE.sRGBEncoding; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
+  gl.outputEncoding = THREE.sRGBEncoding; gl.shadowMap.enabled = true; gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = true; // Schatten nur neu rechnen, wenn sich Hallen bewegen
+  gl.shadowMap.type = THREE.PCFSoftShadowMap;
   const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 1, 1500);
   sc.add(new THREE.HemisphereLight(0xfff6e0, 0x3c6b52, .62));
   const sun = new THREE.DirectionalLight(0xfff0d0, .62); sun.position.set(-20, 190, 10); sun.target.position.set(54, 0, 70); sun.castShadow = true;
@@ -242,30 +342,34 @@ function start3D() {
   const c = { yaw: HOME.yaw, pitch: HOME.pitch, d: 300, t: new THREE.Vector3(52, 10, 72) }, g = { ...c, t: c.t.clone() };
   const place = o => { cam.position.set(o.t.x + o.d * Math.cos(o.pitch) * Math.sin(o.yaw), o.t.y + o.d * Math.sin(o.pitch), o.t.z + o.d * Math.cos(o.pitch) * Math.cos(o.yaw)); cam.lookAt(o.t); cam.updateMatrixWorld(); };
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let W = 1, H = 1, raf = 0;
+  // H ist die sichtbare Höhe, F die ganze Fläche samt dem Teil unter dem unteren Bereich
+  let W = 1, H = 1, F = 1, raf = 0, own = false;
+  const cut = () => cam.setViewOffset(W, H, 0, 0, W, F), memo = {}, tmp = new THREE.Vector3();
   const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
 
   // Kamera so weit weg, dass alle gezeigten Teile ins Bild passen
   frame = () => {
     const sel = S.sel && S.sel.z, ps = parts.filter(p => p.b !== 'x' && (!S.b || p.b === S.b) && (S.f === null || p.f === S.f));
-    sc.updateMatrixWorld();
-    const bb = new THREE.Box3(); ps.forEach(p => bb.expandByObject(p.o)); bb.getCenter(g.t);
+    own = false; cam.clearViewOffset();
+    const pts = memo[S.b + S.f] ||= (() => {
+      const m = new Map(); ps.forEach(p => { const a = p.m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(a, i); v.y += p.y; m.set([v.x, v.y, v.z].map(n => Math.round(n)).join(), v); } }); return [...m.values()];
+    })();
+    new THREE.Box3().setFromPoints(pts).getCenter(g.t);
     // Bei hoher Karte (Handy) steiler und diagonal, damit das Gelände die Fläche füllt
     const tall = cam.aspect < 1.3, home = tall ? { yaw: -2.4, pitch: .9 } : HOME;
     g.yaw = { h1: tall ? -2.45 : -1.15, h2: -.62, ccb: .5 }[S.b] ?? home.yaw; g.pitch = S.f !== null ? .92 : S.b ? (tall ? .8 : .62) : home.pitch;
-    const pts = []; ps.forEach(p => { const a = p.m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) pts.push(new THREE.Vector3().fromBufferAttribute(a, i).setY(a.getY(i) + p.y)); });
-    const fit = () => { let lo = 30, hi = 900; for (let i = 0; i < 18; i++) { const d = (lo + hi) / 2; place({ ...g, d }); const ok = pts.every(p => { const v = p.clone().project(cam); return Math.abs(v.x) < (S.b ? .74 : .92) && v.y < .84 && v.y > -.9; }); ok ? hi = d : lo = d; } return hi; };
+    const fit = () => { let lo = 30, hi = 900; for (let i = 0; i < 18; i++) { const d = (lo + hi) / 2; place({ ...g, d }); const ok = pts.every(p => { const v = tmp.copy(p).project(cam); return Math.abs(v.x) < (S.b ? .74 : .92) && v.y < .84 && v.y > -.9; }); ok ? hi = d : lo = d; } return hi; };
     // Bildmitte nachführen, damit das Modell den Platz ausfüllt
     for (let i = 0; i < 3; i++) {
       g.d = fit(); place(g);
-      let a = [9, 9, -9, -9]; for (const p of pts) { const v = p.clone().project(cam); a = [Math.min(a[0], v.x), Math.min(a[1], v.y), Math.max(a[2], v.x), Math.max(a[3], v.y)]; }
+      let a = [9, 9, -9, -9]; for (const p of pts) { const v = tmp.copy(p).project(cam); a = [Math.min(a[0], v.x), Math.min(a[1], v.y), Math.max(a[2], v.x), Math.max(a[3], v.y)]; }
       const s = g.d * Math.tan(cam.fov * Math.PI / 360), e = cam.matrixWorld.elements, cx = (a[0] + a[2]) / 2 + (S.b ? .08 : 0), cy = (a[1] + a[3]) / 2;
       g.t.addScaledVector(new THREE.Vector3(e[0], e[1], e[2]), cx * s * cam.aspect).addScaledVector(new THREE.Vector3(e[4], e[5], e[6]), cy * s);
     }
     g.d = fit();
     if (sel) { const [x, y] = SPOT[sel] || cen(sel); g.t.lerp(new THREE.Vector3(x, yOf(S.f), y), .55); g.d *= .82; }
     g.yaw = c.yaw + Math.atan2(Math.sin(g.yaw - c.yaw), Math.cos(g.yaw - c.yaw));
-    place(c); kick();
+    cut(); place(c); kick();
   };
   paint = () => {
     const q = S.q || S.cat ? new Set(hits().map(p => p.z)) : null;
@@ -289,14 +393,14 @@ function start3D() {
     kick();
   };
   function labels() {
-    if (me.visible) { const v = me.position.clone().project(cam); dot.style.transform = `translate(${((v.x + 1) / 2 * W - 11).toFixed(1)}px,${((1 - v.y) / 2 * H - 11).toFixed(1)}px)`; }
+    if (me.visible) { const v = me.position.clone().project(cam); dot.style.transform = `translate(${((v.x + 1) / 2 * W - 11).toFixed(1)}px,${((1 - v.y) / 2 * F - 11).toFixed(1)}px)`; }
     // Platz für die Knöpfe freihalten
     const used = S.b ? [[12, H - 70, 150], [12, H - 52, 150]] : [], right = S.b ? 74 : 4, taken = [], dots = [];
-    if (me.visible) { const v = me.position.clone().project(cam); dots.push([(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]); }
+    if (me.visible) { const v = me.position.clone().project(cam); dots.push([(v.x + 1) / 2 * W, (1 - v.y) / 2 * F]); }
     for (const p of pals) {
       const v = p.v.clone().project(cam), here = (!S.b || p.b === S.b) && (S.f === null || p.f === S.f), t = here && S.f !== null ? p.name : `${p.name} · ${p.at}`, em = p.s.lastChild;
       if (em.textContent !== t) { em.textContent = t; p.w = 0; }
-      let x = (v.x + 1) / 2 * W; const y = (1 - v.y) / 2 * H, on = named.has(p.id);
+      let x = (v.x + 1) / 2 * W; const y = (1 - v.y) / 2 * F, on = named.has(p.id);
       // Stehen mehrere genau aufeinander, rücken die Punkte etwas zur Seite
       while (dots.some(d => Math.hypot(d[0] - x, d[1] - y) < 10)) x += 12;
       dots.push([x, y]); p.x2 = x; p.y2 = y;
@@ -315,7 +419,7 @@ function start3D() {
       let vis = l.show;
       if (vis) {
         const v = l.v.clone().project(cam), w = l.w || (l.w = l.s.offsetWidth), h = 26;
-        const x = Math.max(4, Math.min(W - w - right, (v.x + 1) / 2 * W - w / 2)), y0 = (1 - v.y) / 2 * H - h / 2;
+        const x = Math.max(4, Math.min(W - w - right, (v.x + 1) / 2 * W - w / 2)), y0 = (1 - v.y) / 2 * F - h / 2;
         // Bei Überlappung etwas nach oben oder unten ausweichen, solange nur ein Stock gezeigt wird
         const y = (S.f !== null ? [0, 28, -28, 56, -56] : [0]).map(o => y0 + o).find(y => y > 0 && y < H - h && !used.some(r => x < r[0] + r[2] + 2 && r[0] < x + w + 2 && y < r[1] + h && r[1] < y + h));
         vis = y !== undefined;
@@ -324,40 +428,82 @@ function start3D() {
       l.s.style.visibility = vis ? 'visible' : 'hidden';
     }
   }
-  function tick() {
+  // Zeit statt Bilder zählen, damit es bei 30, 60 und 120 Bildern pro Sekunde gleich läuft
+  let then = 0, slow = 0, ratio = Math.min(devicePixelRatio || 1, 2);
+  const vel = { yaw: 0, pitch: 0, x: 0, z: 0 };
+  function tick(now) {
     raf = 0;
-    const k = calm ? 1 : .16; let mv = 0;
-    for (const a of ['yaw', 'pitch', 'd']) { const e = g[a] - c[a]; c[a] += e * k; mv += Math.abs(e); }
-    mv += c.t.distanceTo(g.t); c.t.lerp(g.t, k);
-    for (const p of parts) {
-      const e = p.to - p.op, u = p.upTo - p.up; p.op += e * k; p.up += u * k; mv += Math.abs(e) + Math.abs(u); p.o.position.y = p.y + p.up;
-      p.m.material.opacity = p.op; p.m.material.depthWrite = p.m.castShadow = p.op > .5; p.o.visible = p.op > .035;
-
+    const gap = now - then, dt = Math.max(1, Math.min(50, gap)) / 1000, run = gap < 120; then = now;
+    // Kommt das Handy nicht nach, etwas weniger fein zeichnen
+    if (run && ratio > 1.25) { slow = Math.max(0, slow + (gap > 40 ? 1 : -.5)); if (slow > 12) { slow = 0; ratio = Math.max(1.25, ratio - .4); gl.setPixelRatio(ratio); } }
+    // Nach dem Loslassen gleitet die Karte aus
+    if (!pt.size) {
+      const f = Math.exp(-dt * 5);
+      if (Math.abs(vel.yaw) + Math.abs(vel.pitch) + (Math.abs(vel.x) + Math.abs(vel.z)) * .01 > .02) { g.yaw += vel.yaw * dt; g.pitch += vel.pitch * dt; g.t.x += vel.x * dt; g.t.z += vel.z * dt; lim(); for (const a in vel) vel[a] *= f; }
+      else still();
     }
+    // Unter dem Finger folgt die Kamera fast direkt, sonst weich
+    const k = calm ? 1 : 1 - Math.exp(-dt * 10), kc = calm ? 1 : own ? 1 - Math.exp(-dt * 38) : k; let mv = 0, sh = 0;
+    for (const a of ['yaw', 'pitch', 'd']) { const e = g[a] - c[a]; c[a] += e * kc; mv += Math.abs(e) * (a === 'd' ? 1 : 20); }
+    mv += c.t.distanceTo(g.t); c.t.lerp(g.t, kc);
+    for (const p of parts) {
+      const e = p.to - p.op, u = p.upTo - p.up; if (!e && !u && p.set) continue;
+      const m = Math.abs(e) + Math.abs(u); mv += m; sh += m; p.set = m < .004;
+      if (p.set) { p.op = p.to; p.up = p.upTo; } else { p.op += e * k; p.up += u * k; }
+      p.o.position.y = p.y + p.up; p.m.material.opacity = p.op; p.m.material.depthWrite = p.m.castShadow = p.op > .5; p.o.visible = p.op > .035;
+    }
+    if (sh) gl.shadowMap.needsUpdate = true;
     place(c); gl.render(sc, cam); labels();
-    if (mv > .02) kick();
+    if (mv > .02 || vel.yaw || vel.pitch || vel.x || vel.z) kick();
   }
-  const size = () => { W = view.clientWidth; H = view.clientHeight; if (!W || !H) return; gl.setSize(W, H, false); cv.style.width = W + 'px'; cv.style.height = H + 'px'; cam.aspect = W / H; cam.updateProjectionMatrix(); frame(); };
+  // Der untere Bereich verdeckt mehr oder weniger: Ausschnitt anpassen, ohne die Zeichenfläche neu anzulegen
+  cover = () => {
+    const h = Math.max(60, F - under); if (!W || F < 2 || Math.abs(h - H) < .1) return;
+    H = h; cut(); { const y = Math.max(0, F - H - 60); gl.setScissor(0, y, W, F - y); }
+    if (own) { kick(); return; }
+    const o = { ...g, t: g.t.clone() }; frame();
+    // Gleiche Blickrichtung: Abstand direkt mitnehmen, damit nichts nachschwingt
+    if (Math.abs(o.yaw - g.yaw) + Math.abs(o.pitch - g.pitch) < .001) { c.d *= g.d / o.d; c.t.add(g.t).sub(o.t); }
+  };
+  const size = () => { const w = view.clientWidth, f = view.clientHeight; if (!w || !f || (w === W && f === F)) return; W = w; F = f; H = Math.max(60, F - under); gl.setSize(W, F, false); gl.setScissorTest(true); { const y = Math.max(0, F - H - 60); gl.setScissor(0, y, W, F - y); } cv.style.width = W + 'px'; cv.style.height = F + 'px'; cut(); frame(); };
   const ro = new ResizeObserver(size); ro.observe(view);
   document.fonts?.ready.then(() => { L.forEach(l => l.w = 0); kick(); });
 
   // Drehen, zoomen, antippen
-  const pt = new Map(); let moved = 0, pin = 0;
-  const lim = () => { g.pitch = Math.max(.15, Math.min(1.5, g.pitch)); g.d = Math.max(35, Math.min(700, g.d)); };
-  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); pt.set(e.pointerId, [e.clientX, e.clientY]); if (pt.size === 1) moved = 0; pin = 0; };
+  const pt = new Map(); let moved = 0, two = null, seen = 0, fresh = false;
+  // Eine laufende Fahrt endet dort, wo der Finger sie anhält
+  const take = () => { own = true; if (!fresh) return; fresh = false; g.yaw = c.yaw; g.pitch = c.pitch; g.d = c.d; g.t.copy(c.t); };
+  const still = () => { vel.yaw = vel.pitch = vel.x = vel.z = 0; };
+  const lim = () => { g.pitch = Math.max(.15, Math.min(1.5, g.pitch)); g.d = Math.max(35, Math.min(700, g.d)); g.t.x = Math.max(-60, Math.min(170, g.t.x)); g.t.z = Math.max(-60, Math.min(200, g.t.z)); };
+  // Tempo der letzten Bewegungen, geglättet
+  const push = (o, now) => { const dt = Math.max(4, now - seen) / 1000, w = Math.min(1, dt * 25); seen = now; for (const a in vel) vel[a] += ((o[a] || 0) / dt - vel[a]) * w; };
+  // Zwei Finger: Mitte, Abstand und Winkel
+  const pair = () => { const [a, b] = [...pt.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, n: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
+  cv.onpointerdown = e => {
+    if (pt.size > 1) return;
+    cv.setPointerCapture(e.pointerId); pt.set(e.pointerId, [e.clientX, e.clientY]); if (pt.size === 1) { moved = 0; fresh = true; }
+    still(); seen = e.timeStamp; two = pt.size === 2 ? pair() : null;
+  };
   cv.onpointermove = e => {
     const o = pt.get(e.pointerId); if (!o) return;
-    const dx = e.clientX - o[0], dy = e.clientY - o[1]; pt.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy);
-    if (pt.size === 1) { if (moved > 6) { g.yaw -= dx * .008; g.pitch += dy * .006; } }
-    else {
-      const [a, b] = [...pt.values()], n = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pin) g.d *= pin / n; pin = n; moved = 99;
-      const s = g.d * .0006, r = new THREE.Vector3(Math.cos(g.yaw), 0, -Math.sin(g.yaw)), f = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw)); g.t.addScaledVector(r, -dx * s / 2).addScaledVector(f, -dy * s / 2);
+    const dx = e.clientX - o[0], dy = e.clientY - o[1]; if (!dx && !dy) return;
+    pt.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy);
+    if (pt.size === 1) {
+      if (moved <= 6) return;
+      take(); const p = g.pitch; g.yaw -= dx * .0075; g.pitch += dy * .006; lim(); push({ yaw: -dx * .0075, pitch: g.pitch - p }, e.timeStamp);
+    } else {
+      // Die Karte bleibt unter den Fingern: verschieben, zoomen und drehen zusammen
+      take(); const q = pair(), s = 2 * g.d * Math.tan(cam.fov * Math.PI / 360) / H, mx = (q.x - two.x) * s, my = (q.y - two.y) * s / Math.max(.45, Math.sin(g.pitch));
+      const x = -mx * Math.cos(g.yaw) - my * Math.sin(g.yaw), z = mx * Math.sin(g.yaw) - my * Math.cos(g.yaw);
+      moved = 99; g.t.x += x; g.t.z += z; g.d *= two.n / q.n; g.yaw += Math.atan2(Math.sin(q.a - two.a), Math.cos(q.a - two.a)); two = q; lim(); push({ x, z }, e.timeStamp);
     }
-    lim(); kick();
+    kick();
   };
   const ray = new THREE.Raycaster();
   const end = e => {
-    if (!pt.delete(e.pointerId)) return; pin = 0;
+    if (!pt.delete(e.pointerId)) return; two = null;
+    // Finger vor dem Loslassen angehalten oder zweiter Finger noch auf der Karte: nicht gleiten
+    if (calm || pt.size || moved <= 6 || e.timeStamp - seen > 60) still(); else kick();
     if (e.type !== 'pointerup' || moved > 6 || pt.size) return;
     const r = cv.getBoundingClientRect(), tx = e.clientX - r.left, ty = e.clientY - r.top;
     // Zuerst die Leute: Antippen zeigt den Namen, bei mehreren an derselben Stelle alle
@@ -373,8 +519,8 @@ function start3D() {
     else if (!S.b) { S.b = u.b; draw(); frame(); }
   };
   cv.onpointerup = cv.onpointercancel = end;
-  cv.addEventListener('wheel', e => { e.preventDefault(); g.d *= Math.exp(e.deltaY * .001); lim(); kick(); }, { passive: false });
-  cv.onkeydown = e => { const k = { ArrowLeft: ['yaw', .15], ArrowRight: ['yaw', -.15], ArrowUp: ['pitch', .1], ArrowDown: ['pitch', -.1] }[e.key]; if (k) g[k[0]] += k[1]; else if (e.key === '+') g.d *= .88; else if (e.key === '-') g.d *= 1.14; else return; e.preventDefault(); lim(); kick(); };
+  cv.addEventListener('wheel', e => { e.preventDefault(); own = true; g.d *= Math.exp(e.deltaY * .001); lim(); kick(); }, { passive: false });
+  cv.onkeydown = e => { const k = { ArrowLeft: ['yaw', .15], ArrowRight: ['yaw', -.15], ArrowUp: ['pitch', .1], ArrowDown: ['pitch', -.1] }[e.key]; if (k) g[k[0]] += k[1]; else if (e.key === '+') g.d *= .88; else if (e.key === '-') g.d *= 1.14; else return; own = true; e.preventDefault(); lim(); kick(); };
   paint(); size();
   Object.assign(c, { yaw: calm ? g.yaw : g.yaw - .5, pitch: g.pitch, d: g.d * (calm ? 1 : 1.15) }); c.t.copy(g.t); kick();
 }

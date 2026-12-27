@@ -10,7 +10,7 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 
 - Hallen, Stockwerke und Bereiche antippen, drehen und zoomen
 - Orte und Seminare suchen, nach Kategorie filtern
-- Unteren Bereich vergrössern oder ganz einklappen, damit die Karte mehr Platz hat
+- Unteren Bereich am Griff hochziehen oder ganz einklappen, damit die Karte mehr Platz hat
 - Öffnungszeiten und was gerade läuft oder als Nächstes kommt
 - Lagepläne zu jedem Bereich
 - "Wo bin ich?": ungefährer Standort mit Genauigkeitskreis, Halle und Stock erkennt die App selbst (Lage und gemessene Höhe), von Hand lässt es sich korrigieren. Wer den Standort einmal erlaubt hat, sieht ihn beim Öffnen sofort. Der Standort bleibt auf dem Gerät, ausser du zeigst ihn in einer Gruppe.
