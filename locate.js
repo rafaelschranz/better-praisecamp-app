@@ -189,7 +189,7 @@ let LOC;
     let n = hit && hit === cur ? f : null, g = 1;
     if (hit && h !== null) { // mit gemessener Höhe
       const v = h - (off ?? BIAS), m = floorAt(hit.b, v); g = 0;
-      if (n === null || (m !== n && Math.abs(v - LEVEL[hit.b][n]) > gap(hit.b, m, n) + 1.2)) n = m;
+      if (n === null || (m !== n && Math.abs(v - LEVEL[hit.b][n]) > Math.abs(LEVEL[hit.b][m] - LEVEL[hit.b][n]) / 2 + 1.2)) n = m;
     }
     return { g, b: hit?.b || '', f: n, x: q[0], y: q[1], a: Math.round(acc) };
   }

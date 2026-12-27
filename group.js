@@ -62,7 +62,7 @@
       const w = e.d?.w, list = w && boxes.get(w.i); if (!list?.length) continue;
       // Zu ungenaue überspringen
       for (const p of await spots(w, list).catch(() => [])) {
-        const a = p.t > e.t + 120000 && LOC.at(p.lat, p.lon, p.acc, e.d.b, e.d.f, p.alt, p.vac, e.d.o);
+        let a = null; try { a = p.t > e.t + 120000 && LOC.at(p.lat, p.lon, p.acc, e.d.b, e.d.f, p.alt, p.vac, e.d.o); } catch {} // ein einzelner Standort darf die Gruppe nicht aufhalten
         if (a) { e.d = { n: e.d.n, h: e.d.h, w, o: e.d.o, ...a }; e.t = p.t; break; }
       }
     }
