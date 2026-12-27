@@ -1,4 +1,4 @@
-// "Freunde": in einer Gruppe live sehen, wer wo ist.
+// "Gruppe": in einer Gruppe live sehen, wer wo ist.
 // Der Gruppencode steckt im Einladungslink hinter dem # und geht nie an den Server. Aus ihm entstehen
 // die Raumnummer und der Schlüssel, mit dem Name und Ort schon auf dem Gerät verschlüsselt werden.
 (() => {
@@ -189,7 +189,7 @@
     spread();
     const o = others(), old30 = e => Date.now() - shift - e.t > 18e5, key = JSON.stringify(o.map(([id, e]) => [id, e.d, old30(e) && age(e.t)]));
     if (key !== old) { old = key; showPals(o.filter(([, e]) => !e.d.far).map(([id, e]) => [id, e.d, old30(e) ? ' · ' + age(e.t) : '']).map(([id, d, since]) => ({ id, name: d.n + since, color: color(id, d.h), at: d.b ? (d.f === null ? BLD[d.b] : FL(d.f)) : 'draussen', b: d.b, f: d.f ?? 0, x: d.x, y: d.y }))); }
-    if (S.pals && !S.sel && !S.q && !S.cat && !(document.activeElement?.tagName === 'INPUT' && $('pan').contains(document.activeElement))) { const h = people(); if ($('pan').dataset.h !== h) { const y = $('pan').scrollTop, f = document.activeElement?.dataset?.g; $('pan').innerHTML = h; $('pan').dataset.h = h; $('pan').scrollTop = y; if (f) document.querySelector(`#pan [data-g="${f}"]`)?.focus({ preventScroll: true }); } }
+    if (S.pals && !S.sel && !(document.activeElement?.tagName === 'INPUT' && $('pan').contains(document.activeElement))) { const h = people(); if ($('pan').dataset.h !== h) { const y = $('pan').scrollTop, f = document.activeElement?.dataset?.g; $('pan').innerHTML = h; $('pan').dataset.h = h; $('pan').scrollTop = y; if (f) document.querySelector(`#pan [data-g="${f}"]`)?.focus({ preventScroll: true }); } }
   }
   function admin() {
     const b = `<button class="sw" data-g="adm" aria-expanded="${pw !== null}"><span><b>Admin</b><small>${boss() ? 'Du bist Admin dieser Gruppe' : adm ? 'Mit dem Passwort Admin werden' : 'Diese Gruppe hat noch keinen Admin'}</small></span></button>`;
@@ -277,7 +277,7 @@
     const b = e.target.closest('[data-g]'), g = b?.dataset.g; if (!g) return;
     if (g !== 'leave') sure = false;
     if (g !== 'kick') ask = '';
-    if (g === 'prog') { hash('countdown'); openView('countdown'); }
+    if (g === 'prog') { S.from = ''; view('programm'); hash(''); }
     else if (g === 'no') { invite = ''; draw(); }
     else if (g === 'manage') { manage = !manage; show(); }
     else if (g === 'kick') { if (ask === b.dataset.k) await kick(ask); else { ask = b.dataset.k; show(); } }
@@ -322,10 +322,11 @@
 
   function open() {
     const m = /^#gruppe=([\w-]{22})$/.exec(location.hash); if (!m) return;
-    hash('freunde'); if (m[1] !== G?.code) invite = m[1];
-    openView('freunde');
+    if (m[1] !== G?.code) invite = m[1];
+    S.from = ''; view('gruppe'); hash('', true);
   }
   addEventListener('hashchange', open); open(); tint();
+  if (S.pals || S.view === 'gruppe') { view('gruppe'); hash('', true); }
   // Beim Öffnen von selbst suchen, wenn du den Standort schon einmal erlaubt und nicht ausgeschaltet hast
   if (live()) LOC.shared = true;
   if (live() || LOC.auto === '1') LOC.start(true);

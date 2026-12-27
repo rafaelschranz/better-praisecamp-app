@@ -1,4 +1,4 @@
-// Countdown: läuft jetzt, als Nächstes, Restzeit des Lagers und Programm mit Notizen.
+// Bereich "Programm": läuft jetzt, als Nächstes, Restzeit des Lagers und Programm mit Notizen.
 // Funktionsweise nach dem Countdown auf praisecamp.wnw.li.
 (() => {
   const el = id => document.getElementById(id), TZ = 'Europe/Zurich', KEY = 'better-praisecamp-notes';
@@ -76,7 +76,7 @@
   el('cd').addEventListener('click', e => {
     const go = e.target.closest('[data-go]'), all = e.target.closest('[data-all]'), pick = e.target.closest('[data-pick]') || e.target.closest('.gg')?.querySelector('[data-pick]');
     if (pick) { const k = pick.dataset.pick, box = pick.closest('.hero') ? '.hero' : '#cd .ev'; PLAN.toggle(k); document.querySelector(`${box} [data-pick="${k}"]`)?.focus({ preventScroll: true }); return; }
-    if (go) { openView('plan'); select(P.find(p => p.slug === go.dataset.go)); return; }
+    if (go) { select(P.find(p => p.slug === go.dataset.go)); return; }
     if (all) { const id = all.dataset.all, box = all.closest('.ev') ? '#cd .ev' : '.hero'; wide[id] = !wide[id]; render(); document.querySelector(`${box} [data-all="${id}"]`)?.focus({ preventScroll: true }); return; }
     const li = e.target.closest('.ev'); if (!li || !e.target.closest('button')) return;
     const id = li.dataset.id; open[id] = !open[id]; render();
@@ -91,21 +91,12 @@
 
   addEventListener('plan', () => { if (!el('cd').hidden && !typing()) { const y = el('cd').scrollTop; render(); el('cd').scrollTop = y; } });
 
-  let timer;
-  function show(v) {
-    openUp(); const on = v === 'countdown'; clearInterval(timer);
-    document.body.classList.toggle('mcd', on); el('cd').hidden = !on;
-    document.querySelectorAll('#nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-    S.pals = v === 'freunde'; document.body.classList.toggle('fr', S.pals);
-    if (!on) { if (S.pals) S.sel = null; draw(); }
-    if (on) { render(); timer = setInterval(tick, 1000); }
+  let timer, top = 0;
+  el('cd').addEventListener('scroll', () => { if (!el('cd').hidden) top = el('cd').scrollTop; }, { passive: true });
+  function show() {
+    clearInterval(timer); if (S.view !== 'programm') return;
+    const y = top; render(); el('cd').scrollTop = y; timer = setInterval(tick, 1000);
   }
-  el('nav').onclick = e => {
-    const b = e.target.closest('button'); if (!b) return;
-    show(b.dataset.v);
-    try { history.replaceState(null, '', b.dataset.v !== 'plan' ? '#' + b.dataset.v : S.sel ? '#' + S.sel.slug : location.pathname + location.search); } catch {}
-  };
-  addEventListener('hashchange', () => show({ '#countdown': 'countdown', '#freunde': 'freunde' }[location.hash] || 'plan'));
-  if (['#countdown', '#freunde'].includes(location.hash)) show(location.hash.slice(1));
-  openView = show;
+  addEventListener('view', show);
+  if (S.view === 'programm') { view('programm'); hash('', true); }
 })();

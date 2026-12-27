@@ -5,7 +5,7 @@ if (!document.querySelector('#side #grip')) {
 }
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const CAT = { prog: ['Programm', '#f2a07b'], food: ['Essen & Kaffee', '#f3c969'], akt: ['Aktivitäten', '#7ccdb8'], gebet: ['Gebet & Gespräch', '#d79ac9'], schlaf: ['Schlafen & Duschen', '#8aa9e6'], hilfe: ['Hilfe', '#ee6c62'], staff: ['Staff', '#a9b697'] };
+const CAT = { prog: ['Bühnen & Räume', '#f2a07b'], food: ['Essen & Kaffee', '#f3c969'], akt: ['Aktivitäten', '#7ccdb8'], gebet: ['Gebet & Gespräch', '#d79ac9'], schlaf: ['Schlafen & Duschen', '#8aa9e6'], hilfe: ['Hilfe', '#ee6c62'], staff: ['Staff', '#a9b697'] };
 const ICON = {
   prog: '<path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
   food: '<path d="M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10.5h1.5a2.7 2.7 0 0 1 0 5.4H16M7.5 3v2.5M12 3v2.5"/>',
@@ -22,7 +22,7 @@ const DAY = { 27: 'Sonntag, 27.12.', 28: 'Montag, 28.12.', 29: 'Dienstag, 29.12.
 const Z = Object.fromEntries(ZONES.map(([id, b, f, name, plans]) => [id, { id, b, f, name, plans }]));
 const P = PLACES.map(([name, z, cat, hours, text]) => ({ name, z, cat, hours, text, slug: name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }));
 const where = z => `${BLD[z.b]}, ${FL(z.f)}, ${z.name}`.replace(', EG, Erdgeschoss', ', Erdgeschoss');
-const S = { b: '', f: null, cat: '', q: '', sel: null, pals: false };
+const S = { view: 'karte', from: '', b: '', f: null, cat: '', q: '', sel: null, pals: false };
 for (const [d, a, b] of P.find(p => p.slug === 'mahlzeiten').hours) EVENTS.push([d, a, b, a < '10' ? 'Frühstück' : a < '15' ? 'Mittagessen' : 'Abendessen', 'essen', '']);
 EVENTS.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
 const min = t => +t.slice(0, 2) * 60 + +t.slice(3);
@@ -91,7 +91,7 @@ function detail(p) {
   const only = { 'speaker-s-heart': /Speaker/, 'staff-celebration': /^$/, 'infodesk': /^$/, 'mahlzeiten': /^$/, 'security': /^$/, 'sport': /Morgensport/, 'parkour-zone': /Gott hat|Breaking|Parkour/i };
   const evs = p.slug in only ? ev.filter(e => only[p.slug].test(e[3] + e[5])) : ev;
   let d = 0;
-  return `<button class="bk" data-back>‹ Alle Orte</button><div class="hd" style="--c:${CAT[p.cat][1]}"><i>${ico(p.cat)}</i><div><h2 class="ti" tabindex="-1">${esc(p.name)}</h2><div class="wo">${esc(where(z))}</div></div></div>${s ? `<div class="pl${s.open ? ' o' : ''}">${s.open ? 'Jetzt ' + s.txt : s.txt === 'geschlossen' ? 'Geschlossen' : 'Öffnet ' + s.txt}</div>` : ''}
+  return `<button class="bk" data-back>‹ ${{ programm: 'Programm', gruppe: 'Gruppe', ort: 'Zurück' }[S.from] || 'Alle Orte'}</button><div class="hd" style="--c:${CAT[p.cat][1]}"><i>${ico(p.cat)}</i><div><h2 class="ti" tabindex="-1">${esc(p.name)}</h2><div class="wo">${esc(where(z))}</div></div></div>${s ? `<div class="pl${s.open ? ' o' : ''}">${s.open ? 'Jetzt ' + s.txt : s.txt === 'geschlossen' ? 'Geschlossen' : 'Öffnet ' + s.txt}</div>` : ''}
 <p class="tx">${esc(p.text)}</p>
 <div class="im">${z.plans.map(f => `<button data-img="${f}" class="${/^(CCB|Event)/.test(f) ? 'l' : ''}" aria-label="Lageplan vergrössern"><img src="plan/${f}.webp" loading="lazy" alt="Lageplan ${esc(where(z))}"></button>`).join('')}</div>
 ${days.length ? `<h3>Öffnungszeiten</h3><dl class="hr">${days.map(x => `<dt class="${x === n.day ? 't' : ''}">${DAY[x]}</dt><dd class="${x === n.day ? 't' : ''}">${p.hours.filter(h => h[0] === x).map(h => h[1] === '00:00' && h[2] === '24:00' ? 'rund um die Uhr' : h[1] + '–' + h[2]).join(', ')}</dd>`).join('')}</dl>` : ''}
@@ -105,8 +105,8 @@ let under = 0, cover = () => {};
 let lastMe = null, showMe = o => { lastMe = o; };
 // Farbe des eigenen Punkts, leer heisst Blau
 let meColor = '', tintMe = c => { meColor = c; document.documentElement.style.setProperty('--me', c || '#2f8fff'); };
-// Leute aus der Gruppe (group.js): Punkte auf der Karte und Liste im Bereich "Freunde"
-let lastPals = [], showPals = a => { lastPals = a; }, people = () => '', namePal = () => {}, openView = () => {};
+// Leute aus der Gruppe (group.js): Punkte auf der Karte und Liste im Bereich "Gruppe"
+let lastPals = [], showPals = a => { lastPals = a; }, people = () => '', namePal = () => {};
 function draw(top = true) {
   $('cat').innerHTML = Object.entries(CAT).map(([k, [t, c]]) => `<button data-c="${k}" style="--c:${c}" aria-pressed="${S.cat === k}">${ico(k)}${esc(t)}</button>`).join('');
   $('bl').innerHTML = [['', 'Alle'], ...Object.entries(BLD)].map(([k, t]) => `<button data-b="${k}" aria-pressed="${S.b === k}">${t}</button>`).join('');
@@ -116,12 +116,40 @@ function draw(top = true) {
   $('clr').hidden = !S.q;
   // Suche und Details brauchen mehr Platz, sonst gehört er der Karte
   document.body.classList.toggle('mid', !!(S.q || S.sel));
-  $('pan').innerHTML = S.sel ? detail(S.sel) : S.pals && !S.q && !S.cat ? people() : list();
+  $('pan').innerHTML = S.sel ? detail(S.sel) : S.pals ? people() : list();
   if (top) $('pan').scrollTop = 0;
   paint();
 }
-function hash(s) { s ||= S.pals ? 'freunde' : ''; try { history.replaceState(null, '', s ? '#' + s : location.pathname + location.search); } catch {} }
-function select(p) { openUp(); const z = Z[p.z]; S.sel = p; S.b = z.b; S.f = z.f; hash(p.slug); draw(); frame(); document.querySelector('.ti')?.focus({ preventScroll: true }); }
+// Navigation: drei Bereiche (Karte, Programm, Gruppe), dazu jeder Ort mit eigener Adresse.
+// Jeder Schritt kommt in den Verlauf, damit "Zurück" vom Handy dorthin führt, wo du warst.
+const VIEWS = ['karte', 'programm', 'gruppe'], FORMER = { countdown: 'programm', freunde: 'gruppe' };
+function hash(s, swap) {
+  s ||= S.view === 'karte' ? '' : S.view; if (location.hash === (s ? '#' + s : '')) return;
+  try { history[swap ? 'replaceState' : 'pushState']({ from: S.from }, '', s ? '#' + s : location.pathname + location.search); } catch {}
+}
+let before = null; // Ausschnitt der Karte, bevor ein Ort geöffnet wurde
+function shut() { if (S.sel && before) [S.b, S.f] = before; S.sel = before = null; }
+function view(v) {
+  openUp(); const come = S.view !== v; S.view = v; S.pals = v === 'gruppe';
+  if (S.pals) { shut(); if (come) { S.b = ''; S.f = null; } S.cat = ''; S.q = $('q').value = ''; }
+  document.body.classList.toggle('mcd', v === 'programm'); document.body.classList.toggle('fr', S.pals); $('cd').hidden = v !== 'programm';
+  $('side').setAttribute('aria-label', S.pals ? 'Gruppe' : 'Orte');
+  document.querySelectorAll('#nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if (v !== 'programm') { draw(); frame(); }
+  dispatchEvent(new Event('view'));
+}
+function route() { // Adresse im Verlauf oder in einem Link öffnen
+  const h = location.hash.slice(1); if (h.startsWith('gruppe=')) return; // Einladung, siehe group.js
+  if ($('dlg').open) $('dlg').close();
+  const p = P.find(p => p.slug === h), v = FORMER[h] || (VIEWS.includes(h) ? h : 'karte'); S.from = history.state?.from || '';
+  if (p) { if (S.sel !== p || S.view !== 'karte') select(p, S.from); return; }
+  shut(); view(v); hash('', true);
+}
+function select(p, from = S.view !== 'karte' ? S.view : S.sel ? 'ort' : 'liste') {
+  openUp(); const z = Z[p.z]; if (!S.sel) before = S.view === 'gruppe' ? ['', null] : [S.b, S.f]; S.sel = p; S.b = z.b; S.f = z.f; S.from = from;
+  if (S.view !== 'karte') view('karte'); else { draw(); frame(); }
+  hash(p.slug); document.querySelector('.ti')?.focus({ preventScroll: true });
+}
 function reset() { S.sel = null; S.b = ''; S.f = null; hash(''); draw(); frame(); }
 
 $('cat').onclick = e => { const b = e.target.closest('button'); if (!b) return; openUp(); const x = $('cat').scrollLeft; S.cat = S.cat === b.dataset.c ? '' : b.dataset.c; S.sel = null; S.b = ''; S.f = null; hash(''); draw(); $('cat').scrollLeft = x; frame(); };
@@ -249,12 +277,20 @@ $('pan').onclick = e => {
   if (t.dataset.p) select(P.find(p => p.slug === t.dataset.p));
   else if (t.dataset.z) select(P.find(p => p.z === t.dataset.z));
   else if (t.dataset.img) { const z = Z[S.sel.z]; $('di').src = `plan/${t.dataset.img}.webp`; $('di').alt = 'Lageplan ' + where(z); $('dt').textContent = where(z); $('zoom').className = t.className; $('dlg').showModal(); }
-  else { S.sel = null; hash(''); draw(); frame(); }
+  else if (S.from && history.state?.from === S.from) history.back();
+  else { shut(); hash(''); draw(); frame(); }
 };
 $('zoom').onclick = () => $('zoom').classList.toggle('z');
 $('dc').onclick = () => $('dlg').close();
-addEventListener('hashchange', () => { const p = P.find(p => '#' + p.slug === location.hash); if (p) select(p); });
-{ const p = P.find(p => '#' + p.slug === location.hash); if (p) { S.sel = p; S.b = Z[p.z].b; S.f = Z[p.z].f; } draw(); }
+$('nav').onclick = e => {
+  const v = e.target.closest('button')?.dataset.v; if (!v) return;
+  // Nochmals auf den gleichen Bereich: zurück an den Anfang
+  if (v === S.view) { if (v === 'programm') $('cd').scrollTo({ top: 0, behavior: 'smooth' }); else { S.cat = ''; S.q = $('q').value = ''; reset(); } return; }
+  S.from = ''; view(v); hash(S.sel && v === 'karte' ? S.sel.slug : '');
+};
+addEventListener('popstate', route);
+// Start: Programm und Gruppe zeichnen sich, sobald ihre Skripte geladen sind
+{ const h = location.hash.slice(1), p = P.find(p => p.slug === h); if (p) { S.sel = p; S.b = Z[p.z].b; S.f = Z[p.z].f; } else S.view = FORMER[h] || (VIEWS.includes(h) ? h : 'karte'); draw(); }
 
 /* ---------- 3D ---------- */
 // Koordinaten nach dem Übersichtsplan: x nach Osten, y nach Süden

@@ -90,7 +90,7 @@ dialog div button{height:44px;padding:0 14px;border-radius:12px;background:var(-
 #nav{display:flex;justify-content:center;gap:8px;background:var(--over);border-top:1px solid var(--line);padding:6px 16px calc(6px + env(safe-area-inset-bottom,0px));z-index:2;grid-row:3}
 #nav button{flex:1;max-width:220px;height:46px;border-radius:23px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:500;color:var(--mute)}
 #nav [aria-current]{background:var(--card);color:var(--cream);font-weight:600}
-.mcd .find,.mcd .chips,.mcd #view,.mcd #side{display:none}
+.fr .find,.fr .chips,.fr #bl,.mcd .find,.mcd .chips,.mcd #view,.mcd #side{display:none}
 #cd{grid-row:2;overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 24px}.in{max-width:600px;margin:0 auto}
 #cd h2,#cd summary{font-size:18px;font-weight:600;color:var(--cream);margin:22px 0 8px}#cd summary{cursor:pointer;min-height:44px;display:flex;align-items:center;margin:12px 0 0}#cd summary::after{content:'';width:8px;height:8px;margin-left:10px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px)}#cd [open]>summary::after{transform:rotate(225deg) translate(-2px,-2px)}
 #cd ul{list-style:none;margin:0;padding:2px 14px;background:var(--card);border-radius:18px}
@@ -105,7 +105,7 @@ dialog div button{height:44px;padding:0 14px;border-radius:12px;background:var(-
 .ev{padding:12px 0;border-bottom:1px solid var(--line)}.ev:last-child{border-bottom:0}.ev .row{display:flex;align-items:center;gap:8px}.evt{flex:1}.evn{font-weight:600}.evw{font-size:14px;color:var(--mute)}.evc{font-size:15px;color:var(--ok);font-weight:500;font-variant-numeric:tabular-nums}.ev.past .evn,.ev.past .evc{color:var(--mute)}
 .ib{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--mute)}.ib.on{background:var(--cream);color:var(--deep)}
 .nt{width:100%;margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;background:var(--bg);color:var(--ink);resize:vertical;min-height:76px;display:block}.nn{margin:6px 0 0;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}.empty{color:var(--mute);padding:14px 0}
-@media(min-width:760px){body{grid-template:auto minmax(0,1fr) auto/minmax(320px,380px) minmax(0,1fr)}#nav{grid-row:3;grid-column:1/-1}#cd{grid-column:1/-1}.mcd header{grid-template-columns:1fr}header{grid-column:1/-1;grid-row:1;grid-template-columns:auto minmax(200px,340px);align-items:center}.top{gap:20px}.chips{grid-column:1/-1}#grip{display:none}#side{grid-row:2;grid-column:1;align-self:stretch;border-radius:0 22px 0 0;box-shadow:none}#view{grid-row:2;grid-column:2}#bl{padding-top:8px}}
+@media(min-width:760px){body{grid-template:auto minmax(0,1fr) auto/minmax(320px,380px) minmax(0,1fr)}#nav{grid-row:3;grid-column:1/-1}#cd{grid-column:1/-1}.mcd header{grid-template-columns:1fr}header{grid-column:1/-1;grid-row:1;grid-template-columns:auto minmax(200px,340px);align-items:center}.top{gap:20px}.chips{grid-column:1/-1}#grip{display:none}#side{grid-row:2;grid-column:1;align-self:stretch;border-radius:0 22px 0 0;box-shadow:none}#view{grid-row:2;grid-column:2}#bl{padding-top:8px}.fr #pan{padding-top:16px}}
 @media(max-width:759px){body:not(.mcd) header{grid-template-columns:minmax(0,1fr)}body:not(.mcd) .top{display:contents}body:not(.mcd) h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}body:not(.mcd) .find{order:-1}.chips{grid-column:1/-1}}
 @media(max-height:600px) and (max-width:759px){.chips{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -120,24 +120,24 @@ dialog div button{height:44px;padding:0 14px;border-radius:12px;background:var(-
 <section id="side" aria-label="Orte"><button id="grip" aria-label="Liste verkleinern" aria-expanded="true"><i></i><i></i></button><div id="bl" role="group" aria-label="Gebäude"></div><div class="lc" id="me" role="status" hidden></div><div id="pan"></div></section>
 <section id="cd" aria-label="Programm" hidden><div class="in">
 <div id="cdHero"></div><div id="cdCamp"></div>
-<h2>Programm</h2><ul id="cdNext"></ul>
+<h2>Kommt noch</h2><ul id="cdNext"></ul>
 <details id="cdPast" hidden><summary id="cdCount"></summary><ul id="cdDone"></ul></details>
 <div id="cdOld"></div>
 <p class="note">Alle Zeiten in Schweizer Zeit, gerechnet nach der Uhr dieses Geräts. Deine Notizen bleiben nur auf diesem Gerät.</p>
 </div></section>
-<nav id="nav" aria-label="Bereiche"><button data-v="plan" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 12.500l9 5 9-5M3 17l9 5 9-5"/></svg>Hallenplan</button><button data-v="freunde"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 19.500c.5-3.500 3-5.500 6.500-5.500s6 2 6.500 5.500M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500c2 .8 3.200 2.500 3.500 5"/></svg>Freunde</button><button data-v="countdown"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.500 2M9.500 2h5"/></svg>Programm</button></nav>
+<nav id="nav" aria-label="Bereiche"><button data-v="karte" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 12.500l9 5 9-5M3 17l9 5 9-5"/></svg>Karte</button><button data-v="programm"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="5" width="17" height="15.500" rx="3"/><path d="M3.500 10h17M8 2.500V6M16 2.500V6"/></svg>Programm</button><button data-v="gruppe"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 19.500c.5-3.500 3-5.500 6.500-5.500s6 2 6.500 5.500M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 14.500c2 .8 3.200 2.500 3.500 5"/></svg>Gruppe</button></nav>
 <dialog id="dlg" aria-label="Lageplan"><div><span id="dt"></span><button id="dc">Schliessen</button></div><div id="zoom"><img id="di" alt=""></div></dialog>
 <script>
 // Bleibt das iPhone-Fenster trotzdem zu kurz, lieber den Streifen in Kauf nehmen als eine abgeschnittene Navigation
 if(navigator.standalone){const root=document.documentElement,check=()=>{if(document.activeElement?.matches('input,textarea'))return;root.classList.remove('short');root.classList.toggle('short',document.body.offsetHeight-innerHeight>4)};setTimeout(check,2500);addEventListener('orientationchange',()=>setTimeout(check,1500))}
 </script>
 <script src="data.js?v=d87c4a05"></script>
-<script src="app.js?v=4cab3a96"></script>
+<script src="app.js?v=63806743"></script>
 <script src="locate.js?v=86366435"></script>
 <script src="events.js?v=c5088c36"></script>
-<script src="plan.js?v=da476045"></script>
-<script src="countdown.js?v=bec4e559"></script>
-<script src="group.js?v=9de3e7d2"></script>
+<script src="plan.js?v=6efbdc2c"></script>
+<script src="countdown.js?v=6dfe22ec"></script>
+<script src="group.js?v=81991dfc"></script>
 <script>const T3=document.createElement('script');T3.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';T3.onload=()=>start3D();T3.onerror=()=>{document.getElementById('msg').textContent='Das 3D-Modell konnte nicht geladen werden. Die Liste und die Lagepläne funktionieren trotzdem.'};document.body.append(T3);
 if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(r=>setTimeout(()=>r.active?.postMessage({plans:[...new Set(ZONES.flatMap(z=>z[4]))].map(f=>`plan/${f}.webp`),libs:[T3.src,document.querySelector('link[rel=stylesheet]').href]}),5000))})</script>
 </body></html>
