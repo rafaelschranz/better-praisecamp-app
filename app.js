@@ -60,7 +60,7 @@ const row = p => {
   const s = status(p);
   return `<button class="p" data-p="${p.slug}" style="--c:${CAT[p.cat][1]}"><i>${ico(p.cat)}</i><span><b>${esc(p.name)}</b>${S.q || S.cat ? `<small>${esc(where(Z[p.z]))}</small>` : `<small>${esc(Z[p.z].name)}</small>`}</span>${s ? `<span class="st${s.open ? ' o' : ''}">${s.txt}</span>` : ''}</button>`;
 };
-const evRow = (e, n, z) => `<div class="e${evLive(e, n) ? ' n' : ''}"><time>${e[1]}${e[2] ? '–' + e[2] : ''}</time><span>${esc(e[3])}${evLive(e, n) && e[2] ? ' (läuft)' : ''}<small>${esc([z ? where(Z[e[4]]) : '', e[5]].filter(Boolean).join(' · '))}</small></span></div>`;
+const evRow = (e, n, z) => `<div class="e${evLive(e, n) ? ' n' : ''}"><time>${e[1]}${e[2] ? '–' + e[2] : ''}</time><span>${esc(e[3])}${evLive(e, n) && e[2] ? ' (läuft)' : ''}<small>${esc([z ? where(Z[e[4]]) : '', e[5]].filter(Boolean).join(' · '))}</small>${z ? '' : `<details class="ab"><summary>Mehr dazu</summary>${INFO.of(e)}</details>`}</span></div>`;
 
 // Der passendste Ort zu einem Programmpunkt
 const placeOf = e => { const a = P.filter(p => p.z === e[4]); return a.find(p => (e[3] + e[5]).includes(p.name)) || a[0]; };
