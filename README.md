@@ -4,12 +4,13 @@ Improved PraiseCamp 2026 App
 
 Hallenplan und Countdown für das PraiseCamp 2026 in der Messe Basel (27.12.2026 bis 1.1.2027). Fürs Handy gebaut.
 
-Live: https://better-praisecamp-app.vercel.app
+Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 
 ## Hallenplan
 
 - Hallen, Stockwerke und Bereiche antippen, drehen und zoomen
 - Orte und Seminare suchen, nach Kategorie filtern
+- Unteren Bereich vergrössern oder ganz einklappen, damit die Karte mehr Platz hat
 - Öffnungszeiten und was gerade läuft oder als Nächstes kommt
 - Lagepläne zu jedem Bereich
 - "Wo bin ich?": ungefährer Standort mit Genauigkeitskreis, Stock von Hand oder als Vorschlag über die Höhe. Der Standort bleibt auf dem Gerät, ausser du zeigst ihn in einer Gruppe.
@@ -60,4 +61,4 @@ Danach http://localhost:8000 öffnen. Die Gruppen brauchen zusätzlich die Funkt
 
 ## Quelle und Hinweise
 
-Dies ist ein inoffizielles Projekt. Programm, Orte und Lagepläne stammen aus der Camp-App auf https://app.praisecamp.ch/ (Stand 27.12.2026). Funktion und Programmpunkte des Countdowns folgen https://praisecamp.wnw.li/. Die Rechte daran liegen bei den jeweiligen Inhabern. Das 3D-Modell ist vereinfacht und nicht massstäblich. Bei Abweichungen gilt die Camp-App.
+Dies ist ein inoffizielles Projekt. Programm, Orte und Lagepläne stammen aus der Camp-App auf https://app.praisecamp.ch/ (Stand 27.12.2026). Funktion und Programmpunkte des Countdowns folgen der früheren Seite unter praisecamp.wnw.li (Stand 27.12.2026). Die Rechte daran liegen bei den jeweiligen Inhabern. Das 3D-Modell ist vereinfacht und nicht massstäblich. Bei Abweichungen gilt die Camp-App.

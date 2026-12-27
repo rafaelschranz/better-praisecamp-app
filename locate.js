@@ -87,7 +87,7 @@ let LOC;
   function stop() { if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; Object.assign(M, { on: false, fix: null, hint: null, err: '' }); showMe(null); card(); }
   function start() {
     Object.assign(M, { on: true, fix: null, b: '', f: null, base: null, hint: null, no: '', lock: false, edit: true, err: '' });
-    document.body.classList.remove('big');
+    document.body.classList.remove('big'); openUp();
     if (!navigator.geolocation) { M.err = 'Dein Browser gibt keinen Standort weiter.'; card(); return; }
     card();
     listen(true);

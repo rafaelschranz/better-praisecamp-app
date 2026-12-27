@@ -100,9 +100,8 @@ let lastMe = null, showMe = o => { lastMe = o; };
 // Leute aus der Gruppe (group.js): Punkte auf der Karte und Liste im Bereich "Freunde"
 let lastPals = [], showPals = a => { lastPals = a; }, people = () => '', openView = () => {};
 function draw(top = true) {
-  $('clock').textContent = 'Jetzt ' + now().txt;
   $('cat').innerHTML = Object.entries(CAT).map(([k, [t, c]]) => `<button data-c="${k}" style="--c:${c}" aria-pressed="${S.cat === k}">${ico(k)}${esc(t)}</button>`).join('');
-  $('bl').innerHTML = [['', 'Alle'], ...Object.entries(BLD)].map(([k, t]) => `<button data-b="${k}" aria-pressed="${S.b === k}">${t}</button>`).join('') + `<button id="up" aria-label="Liste vergrössern oder verkleinern">${UP}</button>`;
+  $('bl').innerHTML = [['', 'Alle'], ...Object.entries(BLD)].map(([k, t]) => `<button data-b="${k}" aria-pressed="${S.b === k}">${t}</button>`).join('') + `<button id="dn" class="ar" aria-label="Bereich verkleinern oder einklappen">${UP}</button><button id="up" class="ar" aria-label="Bereich vergrössern">${UP}</button>`;
   const fs = S.b ? [...new Set(ZONES.filter(z => z[1] === S.b).map(z => z[2]))].sort((a, b) => b - a) : [];
   $('fl').hidden = !fs.length; $('rst').hidden = !S.b && !S.sel;
   $('fl').innerHTML = fs.map(f => `<button data-f="${f}" aria-label="${FL(f)}" aria-pressed="${S.f === f}">${f < 0 ? 'UG' : f || 'EG'}</button>`).join('');
@@ -114,13 +113,28 @@ function draw(top = true) {
   paint();
 }
 function hash(s) { s ||= S.pals ? 'freunde' : ''; try { history.replaceState(null, '', s ? '#' + s : location.pathname + location.search); } catch {} }
-function select(p) { const z = Z[p.z]; S.sel = p; S.b = z.b; S.f = z.f; hash(p.slug); draw(); frame(); document.querySelector('.ti')?.focus({ preventScroll: true }); }
+function select(p) { openUp(); const z = Z[p.z]; S.sel = p; S.b = z.b; S.f = z.f; hash(p.slug); draw(); frame(); document.querySelector('.ti')?.focus({ preventScroll: true }); }
 function reset() { S.sel = null; S.b = ''; S.f = null; hash(''); draw(); frame(); }
 
-$('cat').onclick = e => { const b = e.target.closest('button'); if (!b) return; const x = $('cat').scrollLeft; S.cat = S.cat === b.dataset.c ? '' : b.dataset.c; S.sel = null; S.b = ''; S.f = null; hash(''); draw(); $('cat').scrollLeft = x; frame(); };
-$('bl').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'up') { document.body.classList.toggle('big'); return; } S.b = b.dataset.b; S.f = null; S.sel = null; S.q = $('q').value = ''; hash(''); draw(); frame(); };
+$('cat').onclick = e => { const b = e.target.closest('button'); if (!b) return; openUp(); const x = $('cat').scrollLeft; S.cat = S.cat === b.dataset.c ? '' : b.dataset.c; S.sel = null; S.b = ''; S.f = null; hash(''); draw(); $('cat').scrollLeft = x; frame(); };
+// Unterer Bereich in drei Stufen: ganz eingeklappt (samt Navigation), normal, gross
+function size(d) {
+  const c = document.body.classList, n = Math.max(0, Math.min(2, (c.contains('min') ? 0 : c.contains('big') ? 2 : 1) + d)), low = document.activeElement?.closest('#side,#nav,#grip');
+  c.toggle('min', n === 0); c.toggle('big', n === 2);
+  $('grip').setAttribute('aria-expanded', n > 0);
+  if (low) $(n ? 'up' : 'grip').focus({ preventScroll: true });
+}
+const openUp = () => { if (document.body.classList.contains('min')) size(1); };
+$('grip').onclick = () => size(1);
+// Wischen auf der Leiste geht auch
+for (const el of [$('bl'), $('grip')]) {
+  let y = null;
+  el.addEventListener('touchstart', e => { y = e.touches[0].clientY; }, { passive: true });
+  el.addEventListener('touchend', e => { const d = y === null ? 0 : e.changedTouches[0].clientY - y; y = null; if (Math.abs(d) > 30) { e.preventDefault(); size(d < 0 ? 1 : -1); } });
+}
+$('bl').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id) { size(b.id === 'up' ? 1 : -1); return; } S.b = b.dataset.b; S.f = null; S.sel = null; S.q = $('q').value = ''; hash(''); draw(); frame(); };
 $('fl').onclick = e => { const b = e.target.closest('button'); if (!b) return; const f = +b.dataset.f; S.f = S.f === f && !S.sel ? null : f; S.sel = null; S.q = $('q').value = ''; hash(''); draw(); frame(); };
-$('q').oninput = e => { S.q = e.target.value; S.sel = null; if (S.q) { S.b = ''; S.f = null; } draw(); frame(); };
+$('q').oninput = e => { openUp(); S.q = e.target.value; S.sel = null; if (S.q) { S.b = ''; S.f = null; } draw(); frame(); };
 $('clr').onclick = () => { S.q = $('q').value = ''; draw(); $('q').focus(); };
 $('rst').onclick = reset;
 $('pan').onclick = e => {
@@ -133,7 +147,6 @@ $('pan').onclick = e => {
 $('zoom').onclick = () => $('zoom').classList.toggle('z');
 $('dc').onclick = () => $('dlg').close();
 addEventListener('hashchange', () => { const p = P.find(p => '#' + p.slug === location.hash); if (p) select(p); });
-setInterval(() => { $('clock').textContent = 'Jetzt ' + now().txt; }, 15000);
 { const p = P.find(p => '#' + p.slug === location.hash); if (p) { S.sel = p; S.b = Z[p.z].b; S.f = Z[p.z].f; } draw(); }
 
 /* ---------- 3D ---------- */

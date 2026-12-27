@@ -85,7 +85,7 @@
 
   let timer;
   function show(v) {
-    const on = v === 'countdown'; clearInterval(timer);
+    openUp(); const on = v === 'countdown'; clearInterval(timer);
     document.body.classList.toggle('mcd', on); el('cd').hidden = !on;
     document.querySelectorAll('#nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
     S.pals = v === 'freunde'; document.body.classList.toggle('fr', S.pals);
