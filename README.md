@@ -18,6 +18,7 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 ## Freunde
 
 - Gruppe erstellen und per Link einladen, dann auf der Karte sehen, wer wo ist
+- Name und Farbe des eigenen Punkts lassen sich jederzeit ändern
 - Den eigenen Standort zeigt nur, wer ihn selbst einschaltet. Es bleibt an, bis man es ausschaltet.
 - Name und Ort werden auf dem Gerät mit dem Code aus dem Link verschlüsselt (AES-GCM). Der Server sieht den Code nie.
 - Kein Verlauf: Pro Person liegt nur der letzte Eintrag im Runtime Cache von Vercel, bis die Person ihn löscht, höchstens 7 Tage.

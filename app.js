@@ -97,6 +97,8 @@ const UP = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="
 let paint = () => {}, frame = () => {};
 // Eigener Standort auf der Karte; bis das 3D-Modell geladen ist, wird er nur gemerkt
 let lastMe = null, showMe = o => { lastMe = o; };
+// Farbe des eigenen Punkts, leer heisst Blau
+let meColor = '', tintMe = c => { meColor = c; document.documentElement.style.setProperty('--me', c || '#2f8fff'); };
 // Leute aus der Gruppe (group.js): Punkte auf der Karte und Liste im Bereich "Freunde"
 let lastPals = [], showPals = a => { lastPals = a; }, people = () => '', openView = () => {};
 function draw(top = true) {
@@ -229,10 +231,11 @@ function start3D() {
   const me = new THREE.Group(), dot = document.createElement('span'); me.add(flat(0, '#4aa3ff', .24, 8), flat(.97, '#bcdcff', .9, 9)); me.visible = false; sc.add(me);
   dot.className = 'me'; dot.style.visibility = 'hidden'; lab.append(dot);
   showMe = s => { me.visible = !!s; dot.style.visibility = s ? 'visible' : 'hidden'; if (s) { me.position.set(s.x, yOf(s.f) + TH + .3, s.y); me.scale.set(s.r, 1, s.r); } kick(); };
+  const tint2D = tintMe; tintMe = c => { tint2D(c); me.children[0].material.color = tint(c || '#4aa3ff'); me.children[1].material.color = tint(c || '#bcdcff'); kick(); };
   // Leute aus der Gruppe: Punkt mit Namen
   let pals = [];
   showPals = a => { pals.forEach(p => p.s.remove()); pals = a.map(p => { const s = document.createElement('span'); s.className = 'pal'; s.style.setProperty('--c', p.color); s.innerHTML = '<i></i><em></em>'; lab.append(s); return { ...p, s, v: new THREE.Vector3(p.x, yOf(p.f) + TH + .3, p.y) }; }); kick(); };
-  queueMicrotask(() => { if (lastMe) showMe(lastMe); showPals(lastPals); });
+  queueMicrotask(() => { tintMe(meColor); if (lastMe) showMe(lastMe); showPals(lastPals); });
 
   const HOME = { yaw: -2.05, pitch: .74 };
   const c = { yaw: HOME.yaw, pitch: HOME.pitch, d: 300, t: new THREE.Vector3(52, 10, 72) }, g = { ...c, t: c.t.clone() };

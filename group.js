@@ -4,9 +4,10 @@
 (() => {
   const KEY = 'better-praisecamp-group', ALWAYS = 9e15, API = 'api/group';
   const COLORS = ['#ff5c8a', '#c58bff', '#ff9a3d', '#ffe04d', '#4fe3c1', '#ff8fd0', '#a6e34f', '#7fd4ff'];
+  const PICK = [...COLORS, '#2f8fff'], NAMES = ['Pink', 'Violett', 'Orange', 'Gelb', 'Türkis', 'Rosa', 'Grün', 'Hellblau', 'Blau'];
   // G: Gruppe auf diesem Gerät. bye: Abmeldungen, die der Server noch nicht bestätigt hat.
   let G = null, bye = [], invite = '', keys = null, seen = new Map(), shift = 0, state = '', busy = false, sure = false;
-  let got = 0, sent = 0, last = '', help = false, track = 0; // track: wann OwnTracks zuletzt gesendet hat
+  let got = 0, sent = 0, last = '', help = false, edit = false, draft = null, track = 0; // track: wann OwnTracks zuletzt gesendet hat
   try { const s = JSON.parse(localStorage.getItem(KEY)); G = s?.g || null; bye = s?.bye || []; } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ g: G, bye })); } catch {} };
 
@@ -26,9 +27,10 @@
       const u = raw(c), d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12), additionalData: utf(id) }, k.key, u.slice(12))));
       const n = String(d.n || '').trim().slice(0, 20); if (!n) return null;
       const w = /^[\w-]{22}$/.test(d.w?.i) && /^[\w-]{32}$/.test(d.w?.k) ? { i: d.w.i, k: d.w.k } : undefined;
-      if (d.far) return { n, w, far: 1 };
+      const h = PICK[d.h] ? +d.h : undefined; // selbst gewählte Farbe
+      if (d.far) return { n, h, w, far: 1 };
       if (!Number.isFinite(d.x) || !Number.isFinite(d.y) || (d.b && !(d.b in BLD))) return null;
-      return { n, w, b: d.b || '', f: d.b && d.f in LEVEL[d.b] ? +d.f : null, x: Math.max(-20, Math.min(130, d.x)), y: Math.max(-20, Math.min(160, d.y)), a: Math.round(+d.a) || 0 };
+      return { n, h, w, b: d.b || '', f: d.b && d.f in LEVEL[d.b] ? +d.f : null, x: Math.max(-20, Math.min(130, d.x)), y: Math.max(-20, Math.min(160, d.y)), a: Math.round(+d.a) || 0 };
     } catch { return null; }
   }
 
@@ -50,7 +52,7 @@
       // Zu ungenaue überspringen
       for (const p of await spots(w, list).catch(() => [])) {
         const a = p.t > e.t + 120000 && LOC.at(p.lat, p.lon, p.acc, e.d.b, e.d.f);
-        if (a) { e.d = { n: e.d.n, w, ...a, g: 1 }; e.t = p.t; break; }
+        if (a) { e.d = { n: e.d.n, h: e.d.h, w, ...a, g: 1 }; e.t = p.t; break; }
       }
     }
   }
@@ -60,7 +62,8 @@
   const APP = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const codeOf = s => /#gruppe=([\w-]{22})(?![\w-])/.exec(s)?.[1] || '';
   const live = () => !!G && G.until > Date.now();
-  const color = id => COLORS[[...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
+  const auto = id => [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length;
+  const color = (id, h) => PICK[h ?? auto(id)];
   const place = d => d.far ? 'nicht auf dem Gelände' : !d.b ? 'draussen bei den Hallen' : `${BLD[d.b]}, ${d.f === null ? 'Stock unbekannt' : (d.g ? 'zuletzt ' : '') + FL(d.f)}`;
   const age = t => { const n = Math.max(0, Math.floor((Date.now() - shift - t) / 6e4)); return n < 1 ? 'gerade eben' : n < 60 ? `vor ${n} Min.` : n < 1440 ? `vor ${Math.floor(n / 60)} Std.` : n < 2880 ? 'vor 1 Tag' : `vor ${Math.floor(n / 1440)} Tagen`; };
   // Wer drei Minuten lang in keiner Antwort mehr vorkommt, ist weg
@@ -96,11 +99,11 @@
         if (keys?.code !== G.code) keys = await derive(G.code);
         const k = keys, me = G, p = live() ? LOC.now : null, t = Date.now();
         if (p) {
-          const o = last && JSON.parse(last), jump = !o || o.b !== p.b || o.f !== p.f || o.far !== p.far, move = !jump && !p.far && Math.hypot(o.x - p.x, o.y - p.y) * GEO.m > 10;
+          const o = last && JSON.parse(last), { name: n, h } = me, jump = !o || o.n !== n || o.h !== h || o.b !== p.b || o.f !== p.f || o.far !== p.far, move = !jump && !p.far && Math.hypot(o.x - p.x, o.y - p.y) * GEO.m > 10;
           if (jump || (move && t - sent > 20000) || t - sent > 90000) {
-            const a = await call(k.room, { i: me.id, k: me.until === ALWAYS ? 1 : 0, w: me.w?.i, c: await seal(k, me.id, { n: me.name, w: me.w, ...p }) });
+            const a = await call(k.room, { i: me.id, k: me.until === ALWAYS ? 1 : 0, w: me.w?.i, c: await seal(k, me.id, { n, h, w: me.w, ...p }) });
             // Während des Sendens ausgeschaltet: gleich wieder abmelden
-            if (G !== me || !live()) leave(k.room, me.id, me.w?.i); else { sent = t; last = JSON.stringify(p); }
+            if (G !== me || !live()) leave(k.room, me.id, me.w?.i); else { sent = t; last = JSON.stringify({ ...p, n, h }); }
             await take(k, a);
           }
         }
@@ -118,8 +121,8 @@
   let old = '';
   function show() {
     const o = others(), old30 = e => Date.now() - shift - e.t > 18e5, key = JSON.stringify(o.map(([id, e]) => [id, e.d, old30(e) && age(e.t)]));
-    if (key !== old) { old = key; showPals(o.filter(([, e]) => !e.d.far).map(([id, e]) => [id, e.d, old30(e) ? ' · ' + age(e.t) : '']).map(([id, d, since]) => ({ name: d.n + since, color: color(id), at: d.b ? (d.f === null ? BLD[d.b] : FL(d.f)) : 'draussen', b: d.b, f: d.f ?? 0, x: d.x, y: d.y }))); }
-    if (S.pals && !S.sel && !S.q && !S.cat && document.activeElement?.id !== 'gn' && document.activeElement?.id !== 'gl') { const h = people(); if ($('pan').dataset.h !== h) { const y = $('pan').scrollTop, f = document.activeElement?.dataset?.g; $('pan').innerHTML = h; $('pan').dataset.h = h; $('pan').scrollTop = y; if (f) document.querySelector(`#pan [data-g="${f}"]`)?.focus({ preventScroll: true }); } }
+    if (key !== old) { old = key; showPals(o.filter(([, e]) => !e.d.far).map(([id, e]) => [id, e.d, old30(e) ? ' · ' + age(e.t) : '']).map(([id, d, since]) => ({ name: d.n + since, color: color(id, d.h), at: d.b ? (d.f === null ? BLD[d.b] : FL(d.f)) : 'draussen', b: d.b, f: d.f ?? 0, x: d.x, y: d.y }))); }
+    if (S.pals && !S.sel && !S.q && !S.cat && document.activeElement?.id !== 'gn' && document.activeElement?.id !== 'nn' && document.activeElement?.id !== 'gl') { const h = people(); if ($('pan').dataset.h !== h) { const y = $('pan').scrollTop, f = document.activeElement?.dataset?.g; $('pan').innerHTML = h; $('pan').dataset.h = h; $('pan').scrollTop = y; if (f) document.querySelector(`#pan [data-g="${f}"]`)?.focus({ preventScroll: true }); } }
   }
   const NOTE = () => '<p class="note">Nur wer den Link hat, sieht euch. Name und Ort werden auf dem Gerät verschlüsselt. Gesendet wird, solange die App offen ist' + (G?.w ? ' oder OwnTracks läuft' : '') + '. Danach bleibt dein letzter Standort mit Zeitangabe sichtbar, bis du das Zeigen ausschaltest oder die Gruppe verlässt, höchstens 7 Tage.</p>';
   const HOME = APP ? '' : '<p class="note">Als App aufs Handy: im Browser auf Teilen tippen und «Zum Home-Bildschirm» wählen. Die App hat einen eigenen Speicher, darum dort der Gruppe nochmals beitreten und den Einladungslink einfügen.</p>';
@@ -130,6 +133,13 @@
     if (!help) return b;
     return `${b}<ol class="ol"><li>Lade OwnTracks fürs <a href="https://apps.apple.com/ch/app/owntracks/id692424691" target="_blank" rel="noopener">iPhone</a> oder für <a href="https://play.google.com/store/apps/details?id=org.owntracks.android" target="_blank" rel="noopener">Android</a>, öffne es und erlaube den Standort. Wähle «Immer», sobald das Handy danach fragt.</li><li>Tippe in OwnTracks oben links auf das «i», öffne die Einstellungen (Settings) und dort ganz unten «Remote Control». Schalte «Allow external configuration» ein.</li><li>Komm hierher zurück und tippe auf «Verbinden». OwnTracks fragt, ob es die Änderungen übernehmen soll.<br>${keys ? `<a class="bt" href="${esc(setup())}">Verbinden</a>` : ''}</li><li>Wähle in OwnTracks auf der Karte «Move» (deutsch «Bewegung»).</li><li>Schalte «Allow external configuration» wieder aus. Lass OwnTracks danach im Hintergrund offen und wisch es nicht weg.</li></ol><p class="tx">Das braucht mehr Akku. Unter 20 Prozent sendet OwnTracks nur noch selten. Den Stock kennt es nicht, angezeigt wird der zuletzt gewählte. Nach einem Gruppenwechsel musst du neu verbinden.</p>`;
   }
+  // Name und Farbe ändern. Die Farbe gilt sofort, der Name mit «Speichern».
+  function mine() {
+    const h = G.h ?? auto(G.id);
+    const b = `<button class="sw" data-g="edit" aria-expanded="${edit}"><span><b>Name und Farbe</b><small>${esc(G.name)}</small></span><s style="--c:${PICK[h]}"></s></button>`;
+    return !edit ? b : `${b}<form class="fm" id="nf"><div class="cl9" role="group" aria-label="Farbe">${PICK.map((c, i) => `<button type="button" data-g="c${i}" aria-label="${NAMES[i]}" aria-pressed="${i === h}" style="--c:${c}"></button>`).join('')}</div><label>Name<input id="nn" maxlength="20" autocomplete="given-name" required value="${esc(draft ?? G.name)}"></label><button class="bt">Speichern</button></form>`;
+  }
+  const tint = () => tintMe(G && PICK[G.h] || '');
   people = () => {
     $('pan').dataset.h = '';
     const form = (t, x, b) => `<h2 class="ti">${t}</h2><p class="tx">${x}</p><form class="fm" id="gf"><label>Dein Name<input id="gn" maxlength="20" autocomplete="given-name" required value="${esc(G?.name || '')}"></label><button class="bt">${b}</button>${invite ? '<button type="button" class="bt q" data-g="no">Nicht beitreten</button>' : ''}</form>${invite ? '' : '<h2>Schon eingeladen?</h2><form class="fm" id="lf"><label>Einladungslink einfügen<input id="gl" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><p class="tx" id="ge" role="alert" hidden>In diesem Text steckt kein gültiger Einladungslink.</p><button class="bt q">Weiter</button></form>'}${NOTE()}${HOME}`;
@@ -138,9 +148,9 @@
     const on = live(), o = others(), until = !on ? '' : G.until === ALWAYS ? ', bis du es ausschaltest' : ', bis ' + new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' }).format(G.until) + ' Uhr';
     const info = !on ? 'Zurzeit sieht dich niemand' : LOC.err ? 'Kein Zugriff auf den Standort' : !LOC.now ? 'Standort wird gesucht …' : `Sichtbar als ${G.name}${until}`;
     const sw = `<button class="sw" role="switch" aria-checked="${on}" data-g="share"><span><b>Meinen Standort zeigen</b><small>${esc(info)}</small></span><u></u></button>`;
-    const them = o.length ? `<h2>Deine Gruppe</h2><div class="gr">${o.map(([id, e]) => `<button class="p pp" data-g="${id}" style="--c:${color(id)}"${e.d.far ? ' disabled' : ''}><i>${esc([...e.d.n][0].toUpperCase())}</i><span><b>${esc(e.d.n)}</b><small>${esc(place(e.d))}</small></span><span class="st">${age(e.t)}</span></button>`).join('')}</div>` : '<p class="tx">Noch zeigt niemand sonst den Standort.</p>';
+    const them = o.length ? `<h2>Deine Gruppe</h2><div class="gr">${o.map(([id, e]) => `<button class="p pp" data-g="${id}" style="--c:${color(id, e.d.h)}"${e.d.far ? ' disabled' : ''}><i>${esc([...e.d.n][0].toUpperCase())}</i><span><b>${esc(e.d.n)}</b><small>${esc(place(e.d))}</small></span><span class="st">${age(e.t)}</span></button>`).join('')}</div>` : '<p class="tx">Noch zeigt niemand sonst den Standort.</p>';
     // Solange du nicht zeigst, steht der Schalter zuoberst, danach die Leute
-    return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && o.length ? them + '<br>' + sw + more() : sw + (on ? more() : '') + them}
+    return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && o.length ? them + '<br>' + sw + mine() + more() : sw + mine() + (on ? more() : '') + them}
 <div class="bts"><button class="bt" data-g="invite">Freunde einladen</button><button class="bt q" data-g="leave">${sure ? 'Wirklich verlassen?' : 'Gruppe verlassen'}</button></div>${NOTE()}${HOME}`;
   };
 
@@ -150,16 +160,23 @@
       if (c) { invite = c; $('gl').blur(); draw(); } else $('ge').hidden = false;
       return;
     }
+    if (e.target.id === 'nf') {
+      e.preventDefault(); const n = $('nn').value.trim().slice(0, 20); if (!n) return;
+      $('nn').blur(); G.name = n; draft = null; edit = false; save(); show(); sync(); return;
+    }
     if (e.target.id !== 'gf') return; e.preventDefault();
     const name = $('gn').value.trim().slice(0, 20); if (!name) return;
     $('gn').blur(); const code = invite || b64(rnd(16));
     if (G && live()) await hide();
-    G = { code, name, id: b64(rnd(16)), until: 0 }; invite = ''; seen.clear(); help = false; track = got = sent = 0; last = ''; sure = false; save(); draw(); sync(true);
+    G = { code, name, h: G?.h, id: b64(rnd(16)), until: 0 }; edit = false; draft = null; invite = ''; seen.clear(); help = false; track = got = sent = 0; last = ''; sure = false; save(); draw(); sync(true);
   });
+  $('pan').addEventListener('input', e => { if (e.target.id === 'nn') draft = e.target.value; });
   $('pan').addEventListener('click', async e => {
     const b = e.target.closest('[data-g]'), g = b?.dataset.g; if (!g) return;
     if (g !== 'leave') sure = false;
     if (g === 'no') { invite = ''; draw(); }
+    else if (g === 'edit') { edit = !edit; draft = null; show(); }
+    else if (/^c\d$/.test(g)) { G.h = +g[1]; $('nn')?.blur(); save(); tint(); show(); sync(); }
     else if (g === 'help') {
       help = !help;
       // Zuerst anmelden, sonst verwirft der Server, was OwnTracks schickt
@@ -174,7 +191,7 @@
       try { await navigator.clipboard.writeText(url); b.textContent = 'Link kopiert'; } catch { b.textContent = url; }
     } else if (g === 'leave') {
       if (!sure) { sure = true; show(); return; }
-      sure = false; if (live()) await hide(); G = null; seen.clear(); LOC.card(); save(); show(); sync();
+      sure = false; if (live()) await hide(); G = null; edit = false; tint(); seen.clear(); LOC.card(); save(); show(); sync();
     } else { const d = seen.get(g)?.d; if (d) { S.b = d.b; S.f = d.b ? d.f : null; draw(); frame(); } }
   });
 
@@ -192,7 +209,7 @@
     hash('freunde'); if (m[1] !== G?.code) invite = m[1];
     openView('freunde');
   }
-  addEventListener('hashchange', open); open();
+  addEventListener('hashchange', open); open(); tint();
   if (live()) { LOC.shared = true; LOC.start(); }
   if (G || bye.length) { sync(true); show(); }
 })();
