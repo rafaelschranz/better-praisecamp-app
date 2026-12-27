@@ -114,7 +114,7 @@
     if (g !== 'leave') sure = false;
     if (g === 'no') { invite = ''; draw(); }
     else if (g === 'share') {
-      if (live()) { await hide(); LOC.card(); } else { G.until = Date.now() + HOURS * 3600e3; LOC.shared = true; save(); if (LOC.on && !LOC.err) LOC.card(); else LOC.start(); }
+      if (live()) { await hide(); LOC.card(); } else { G.id = b64(rnd(16)); /* eine noch laufende Abmeldung gilt der alten Kennung */ G.until = Date.now() + HOURS * 3600e3; LOC.shared = true; save(); if (LOC.on && !LOC.err) LOC.card(); else LOC.start(); }
       show(); sync();
     } else if (g === 'invite') {
       const url = `${location.origin}${location.pathname}#gruppe=${G.code}`, text = 'Zeig mir am PraiseCamp, wo du bist:';
