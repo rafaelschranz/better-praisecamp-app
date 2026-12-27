@@ -32,7 +32,7 @@ h1{margin:0;font-size:24px;line-height:1.1;font-weight:700;color:var(--cream);le
 .chips{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:2px 16px;scrollbar-width:none}
 .chips button{flex:none;height:44px;padding:0 14px 0 11px;border-radius:22px;background:var(--card);display:flex;align-items:center;gap:8px;font-size:15px;transition:background .2s}.chips svg{width:18px;height:18px;color:var(--c)}
 .chips [aria-pressed=true]{background:var(--c);color:var(--deep);font-weight:600}.chips [aria-pressed=true] svg{color:var(--deep)}
-#view{position:relative;overflow:hidden;background:linear-gradient(var(--bg),#0f3020 55%,#0c2519)}
+#view{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(var(--bg),#0f3020 55%,#0c2519)}
 #view canvas{position:absolute;inset:0;display:block;touch-action:none;outline-offset:-3px}
 #lab{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #lab span{position:absolute;will-change:transform;left:0;top:0;white-space:nowrap;font-size:13px;font-weight:600;line-height:18px;height:26px;padding:4px 9px 4px 4px;border-radius:13px;background:#0a1d13e8;color:var(--ink);display:flex;gap:6px;align-items:center;box-shadow:0 2px 6px #0006}#lab em{font-style:normal}#lab svg{width:18px;height:18px;padding:3px;border-radius:50%;background:var(--c);color:var(--deep);stroke-width:2.600}#lab .mini{padding:0;background:none;width:20px;height:20px}#lab .mini em{display:none}#lab .mini svg{width:20px;height:20px}
@@ -130,10 +130,10 @@ if(navigator.standalone){const root=document.documentElement,check=()=>{if(docum
 </script>
 <script src="data.js?v=d87c4a05"></script>
 <script src="app.js?v=4cab3a96"></script>
-<script src="locate.js?v=6558699b"></script>
+<script src="locate.js?v=3b972614"></script>
 <script src="events.js?v=c5088c36"></script>
 <script src="countdown.js?v=2f2064a3"></script>
-<script src="group.js?v=176539d9"></script>
+<script src="group.js?v=45f02880"></script>
 <script>const T3=document.createElement('script');T3.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';T3.onload=()=>start3D();T3.onerror=()=>{document.getElementById('msg').textContent='Das 3D-Modell konnte nicht geladen werden. Die Liste und die Lagepläne funktionieren trotzdem.'};document.body.append(T3);
 if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(r=>setTimeout(()=>r.active?.postMessage({plans:[...new Set(ZONES.flatMap(z=>z[4]))].map(f=>`plan/${f}.webp`),libs:[T3.src,document.querySelector('link[rel=stylesheet]').href]}),5000))})</script>
 </body></html>

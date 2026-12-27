@@ -81,8 +81,19 @@
   const others = () => [...seen].filter(([id, e]) => e.d && id !== G?.id && got - e.s < 180000).sort((a, b) => a[1].d.n.localeCompare(b[1].d.n));
 
   async function call(room, body) {
-    const r = await fetch(body ? API : `${API}?r=${room}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ r: room, ...body }) } : { cache: 'no-store' });
+    // In vollen Hallen hängen Anfragen manchmal, nach zwölf Sekunden lieber neu versuchen
+    const stop = new AbortController(), id = setTimeout(() => stop.abort(), 12000), signal = stop.signal;
+    const r = await fetch(body ? API : `${API}?r=${room}`, body ? { signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ r: room, ...body }) } : { signal, cache: 'no-store' }).finally(() => clearTimeout(id));
     if (!r.ok) throw new Error(r.status); return r.json();
+  }
+  // Die letzte Antwort (verschlüsselt, wie sie kam) bleibt auf dem Gerät: Ohne Verbindung siehst du so den letzten Stand
+  const PAST = 'better-praisecamp-last', forget = () => { try { localStorage.removeItem(PAST); } catch {} };
+  async function recall(k) {
+    let a = null; try { a = JSON.parse(localStorage.getItem(PAST)); } catch {} if (a?.room !== k.room || !Array.isArray(a.m)) return;
+    const items = await Promise.all(a.m.map(async ([id, t, c]) => [id, { t, s: 1, d: c ? await unseal(k, id, c) : null }]));
+    await merge(items, new Map(a.m.filter(e => Array.isArray(e[3])).map(e => [e[0], e[3]])));
+    if (G?.code === k.code && !got) for (const [id, e] of items) if (!seen.has(id)) seen.set(id, e);
+    show();
   }
   async function take(k, a) {
     const items = await Promise.all(a.m.map(async ([id, t, c]) => [id, { t, d: c ? await unseal(k, id, c) : null }]));
@@ -94,13 +105,13 @@
     await merge(items, boxes);
     if (G?.code !== k.code) return; // inzwischen gewechselt oder verlassen
     shift = Date.now() - a.now;
-    got = Date.now();
+    got = Date.now(); try { localStorage.setItem(PAST, JSON.stringify({ room: k.room, m: a.m })); } catch {}
     for (const [id, e] of items) e.s = got;
     for (const [id, e] of items) if (!seen.has(id) || seen.get(id).t <= e.t) seen.set(id, e);
     adm = a.adm || ''; await known(G?.a);
     if (G?.code !== k.code) return;
     if (a.m.some(e => e[0] === G.id && e[3] === -1)) { // vom Admin entfernt
-      G = null; out = true; edit = manage = false; last = ''; LOC.shared = false; seen.clear(); tint(); save(); LOC.card(); draw(); return;
+      G = null; forget(); out = true; edit = manage = false; last = ''; LOC.shared = false; seen.clear(); tint(); save(); LOC.card(); draw(); return;
     }
     // Auf einem anderen Gerät übernommen: hier nicht mehr zeigen
     if (live() && a.m.some(e => e[0] === G.id && !e[2])) { G.until = 0; last = ''; LOC.shared = false; save(); LOC.card(); }
@@ -121,6 +132,7 @@
       }
       if (G) {
         if (keys?.code !== G.code) keys = await derive(G.code);
+        if (!got && !seen.size) await recall(keys);
         const k = keys, me = G, p = live() ? LOC.now : null, t = Date.now();
         if (p) {
           const o = last && JSON.parse(last), { name: n, h } = me, jump = !o || o.n !== n || o.h !== h || o.b !== p.b || o.f !== p.f || o.far !== p.far, move = !jump && !p.far && Math.hypot(o.x - p.x, o.y - p.y) * GEO.m > 10;
@@ -204,7 +216,7 @@
     const info = !on ? 'Zurzeit sieht dich niemand' : LOC.err ? 'Kein Zugriff auf den Standort' : !LOC.now ? 'Standort wird gesucht …' : `Sichtbar als ${G.name}${until}`;
     const sw = `<button class="sw" role="switch" aria-checked="${on}" data-g="share"><span><b>Meinen Standort zeigen</b><small>${esc(info)}</small></span><u></u></button>`;
     const tw = twin(o), dup = tw ? `<p class="tx">«${esc(tw[1].d.n)}» heisst wie du. Bist du das aus einem anderen Tab oder Browser?</p><button class="bt q" data-g="twin">Das bin ich, nur hier zeigen</button>` : '';
-    const them = o.length ? `<h2>Deine Gruppe</h2><div class="gr">${o.map(([id, e]) => `<button class="p pp" ${manage ? `data-g="kick" data-k="${id}"` : `data-g="${id}"`} style="--c:${color(id, e.d.h)}"${e.d.far && !manage ? ' disabled' : ''}><i>${esc([...e.d.n][0].toUpperCase())}</i><span><b>${esc(e.d.n)}</b><small>${esc(place(e.d))}</small></span><span class="st${manage ? ' rm' : ''}">${!manage ? age(e.t) : ask === id ? 'Wirklich entfernen?' : 'Entfernen'}</span></button>`).join('')}</div>${boss() ? `<button class="bt q" data-g="manage">${manage ? 'Fertig' : 'Personen entfernen'}</button>` : ''}${dup}` : '<p class="tx">Noch zeigt niemand sonst den Standort.</p>';
+    const them = o.length ? `<h2>Deine Gruppe</h2><div class="gr">${o.map(([id, e]) => `<button class="p pp" ${manage ? `data-g="kick" data-k="${id}"` : `data-g="${id}"`} style="--c:${color(id, e.d.h)}"${e.d.far && !manage ? ' disabled' : ''}><i>${esc([...e.d.n][0].toUpperCase())}</i><span><b>${esc(e.d.n)}</b><small>${esc(place(e.d))}</small></span><span class="st${manage ? ' rm' : ''}">${!manage ? age(e.t) : ask === id ? 'Wirklich entfernen?' : 'Entfernen'}</span></button>`).join('')}</div>${boss() ? `<button class="bt q" data-g="manage">${manage ? 'Fertig' : 'Personen entfernen'}</button>` : ''}${dup}` : `<p class="tx">${got ? 'Noch zeigt niemand sonst den Standort.' : 'Deine Freunde werden geladen …'}</p>`;
     // Solange du nicht zeigst, steht der Schalter zuoberst, danach die Leute
     return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && o.length ? them + '<br>' + sw + mine() + more() : sw + mine() + (on ? more() : '') + them}
 <div class="bts"><button class="bt" data-g="invite">Freunde einladen</button><button class="bt q" data-g="leave">${sure ? 'Wirklich verlassen?' : 'Gruppe verlassen'}</button></div>${got ? admin() : ''}${boss() ? '<p class="note">Wer entfernt wurde, kann mit dem Einladungslink wieder beitreten. Willst du das verhindern, erstelle eine neue Gruppe.</p>' : ''}${NOTE()}${HOME}`;
@@ -253,7 +265,7 @@
       try { await navigator.clipboard.writeText(url); b.textContent = 'Link kopiert'; } catch { b.textContent = url; }
     } else if (g === 'leave') {
       if (!sure) { sure = true; show(); return; }
-      sure = false; if (live()) await hide(); G = null; edit = manage = false; pw = null; tint(); seen.clear(); LOC.card(); save(); show(); sync();
+      sure = false; if (live()) await hide(); G = null; forget(); edit = manage = false; pw = null; tint(); seen.clear(); LOC.card(); save(); show(); sync();
     } else { const d = seen.get(g)?.d; if (d) { S.b = d.b; S.f = d.b ? d.f : null; draw(); frame(); namePal(g); } }
   });
 

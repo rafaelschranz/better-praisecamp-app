@@ -13,8 +13,15 @@ const TTL = 7 * 86400, SHORT = 3600, MAX = 100, ROOM = /^[0-9a-f]{64}$/, ID = /^
 const queue = new Map();
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 
+const mem = new Map();
+async function write(room, all) {
+  await getCache().set('group:' + room, all, { ttl: TTL, name: 'group' });
+  mem.delete(room); mem.set(room, { all: { ...all }, t: Date.now() }); if (mem.size > 200) mem.delete(mem.keys().next().value);
+}
 async function read(room) {
-  const now = Date.now(), all = (await getCache().get('group:' + room)) || {};
+  const now = Date.now(), m = mem.get(room), got = await getCache().get('group:' + room), all = { ...(got || m?.all) };
+  // Liest der Speicher noch einen alten Stand, gilt das Neuere, das hier eben geschrieben wurde
+  if (got && m) for (const [i, e] of Object.entries(m.all)) if (all[i] ? all[i].t < e.t : now - m.t < 5000) all[i] = e;
   return Object.fromEntries(Object.entries(all).filter(([, e]) => e.a || now - e.t < (e.x || (e.k && (e.c || e.w)) ? TTL : SHORT) * 1000));
 }
 // Der Speicher zeigt einen neuen Wert manchmal erst nach bis zu einer Sekunde. Der Admin liegt darum in einem
@@ -48,7 +55,7 @@ async function track(req, r, i) {
     const all = await read(r), e = all[i]; if (!e?.w) return;
     // OwnTracks schickt auch anderes als Standorte. Was es ist, sieht der Server nicht, darum bleiben die letzten drei.
     const t = Date.now(); all[i] = { ...e, t, o: [...e.o, [t, c]].slice(-KEEP) };
-    await getCache().set('group:' + r, all, { ttl: TTL, name: 'group' });
+    await write(r, all);
   });
   return json([]);
 }
@@ -76,10 +83,10 @@ export async function POST(req) {
     for (const [i] of Object.entries(all).filter(([, e]) => e.x).sort((a, b) => b[1].t - a[1].t).slice(200)) delete all[i];
     if (d.w && !d.c) { if (all[d.w]?.w) delete all[d.w]; }
     else if (d.w && !all[d.w] && Object.values(all).filter(e => e.w).length < MAX) all[d.w] = { t: Date.now(), c: '', k: 1, w: 1, o: [] };
-    await getCache().set('group:' + d.r, all, { ttl: TTL, name: 'group' });
+    await write(d.r, all);
     if (d.z) { // Entfernen muss halten: nachsehen, ob ein gleichzeitiger Eintrag es überschrieben hat
       await wait(LAG); const seen = await read(d.r);
-      if (!seen[d.i]?.z) { if (d.w) delete seen[d.w]; seen[d.i] = all[d.i]; await getCache().set('group:' + d.r, seen, { ttl: TTL, name: 'group' }); }
+      if (!seen[d.i]?.z) { if (d.w) delete seen[d.w]; seen[d.i] = all[d.i]; await write(d.r, seen); }
     }
     return answer(d.r, all);
   });
