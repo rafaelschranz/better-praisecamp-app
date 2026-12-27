@@ -33,10 +33,10 @@
       const n = String(d.n || '').trim().slice(0, 20); if (!n) return null;
       const w = /^[\w-]{22}$/.test(d.w?.i) && /^[\w-]{32}$/.test(d.w?.k) ? { i: d.w.i, k: d.w.k } : undefined;
       const h = PICK[d.h] ? +d.h : undefined; // selbst gewählte Farbe
-      const o = Math.abs(d.o) <= 15 ? +d.o : 0; // Abgleich der Höhe auf dem Gerät
+      const o = Math.abs(d.o) <= 15 && (d.q || d.o) ? +d.o : undefined, q = d.q && o !== undefined ? 1 : undefined; // Abgleich der Höhe auf dem Gerät
       if (d.far) return { n, h, w, o, far: 1 };
       if (!Number.isFinite(d.x) || !Number.isFinite(d.y) || (d.b && !(d.b in BLD))) return null;
-      return { n, h, w, o, b: d.b || '', f: d.b && d.f in LEVEL[d.b] ? +d.f : null, x: Math.max(-20, Math.min(130, d.x)), y: Math.max(-20, Math.min(160, d.y)), a: Math.round(+d.a) || 0 };
+      return { n, h, w, o, q, b: d.b || '', f: d.b && d.f in LEVEL[d.b] ? +d.f : null, x: Math.max(-20, Math.min(130, d.x)), y: Math.max(-20, Math.min(160, d.y)), a: Math.round(+d.a) || 0 };
     } catch { return null; }
   }
 
@@ -81,6 +81,9 @@
   }
   async function take(k, a) {
     const items = await Promise.all(a.m.map(async ([id, t, c]) => [id, { t, d: c ? await unseal(k, id, c) : null }]));
+    // Hat jemand den Stock von Hand bestätigt, gleichen die anderen ihre Höhe daran ab
+    const os = items.filter(([id, e]) => id !== G?.id && e.d?.q && a.now - e.t < 108e5).map(([, e]) => e.d.o).sort((x, y) => x - y);
+    if (os.length) LOC.learn(os[os.length >> 1]);
     const boxes = new Map(a.m.filter(e => Array.isArray(e[3])).map(e => [e[0], e[3]]));
     await merge(items, boxes);
     if (G?.code !== k.code) return; // inzwischen gewechselt oder verlassen

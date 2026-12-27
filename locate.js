@@ -2,11 +2,13 @@
 // Lage der Hallen: Drehung und Ursprung aus den amtlichen Adresskoordinaten (swisstopo), Massstab aus den Hallenmassen der Messe Basel (90 × 425 m).
 const GEO = { lat: 47.5640, lon: 7.6000, e: 9.13, n: -36.73, rot: -20.5 * Math.PI / 180, x: 48.3, y: 94.7, m: 3.685 };
 // Höhe der Stockwerke über dem Erdgeschoss in Metern, geschätzt aus den Raumhöhen der Messe Basel plus Decken
-const LEVEL = { h1: { 0: 0, 1: 12, 2: 21.5 }, h2: { 0: 0, 1: 6, 2: 12 }, ccb: { '-1': -7, 0: 0, 1: 6, 2: 11, 3: 17 } };
+const LEVEL = { h1: { 0: 0, 1: 12.5, 2: 22.5 }, h2: { 0: 0, 1: 6, 2: 12 }, ccb: { '-1': -7, 0: 0, 1: 6, 2: 11, 3: 17 } };
 
 // Gelände bei der Messe: 256,7 m ü. M. (swisstopo), dazu das Handy in der Hand auf gut einem Meter.
 // iPhones melden Meter über Meer, Android die Höhe über dem Ellipsoid. Der liegt in Basel rund 48 m tiefer.
 const GROUND = 257.9, GEOID = 48;
+// Im 1. OG von Halle 1 mass ein iPhone am 27.12.2026 mindestens 4 m zu hoch. Ohne Abgleich ziehen wir darum 3 m ab.
+const BIAS = 3;
 function heightOf(alt) { // Höhe über dem Erdgeschoss, null wenn sie nicht zum Gelände passt
   if (!Number.isFinite(alt)) return null;
   const h = (alt > 290 ? alt - GEOID : alt) - GROUND; return h > -20 && h < 40 ? h : null;
@@ -30,10 +32,10 @@ let LOC;
     q.forEach((a, i) => { const b = q[(i + 1) % q.length], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))), n = [a[0] + t * dx, a[1] + t * dy], d = Math.hypot(p[0] - n[0], p[1] - n[1]) * GEO.m; if (d < r.d) r = { p: n, d }; });
     return r;
   };
-  const M = { on: false, quiet: false, fix: null, b: '', f: null, sure: true, off: 0, pend: false, hs: [], wait: {}, t: 0, lock: false, edit: false, err: '' };
+  const M = { on: false, quiet: false, fix: null, b: '', f: null, sure: true, off: BIAS, cal: 0, grp: false, pend: false, hs: [], wait: {}, t: 0, lock: false, edit: false, err: '' };
   let watch = null;
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-  const save = () => store(KEY, JSON.stringify({ b: M.b, f: M.f, o: M.off, t: Date.now() }));
+  const save = () => store(KEY, JSON.stringify({ b: M.b, f: M.f, o: M.off, q: M.cal, t: Date.now() }));
   // Mittlere Höhe der letzten 15 Sekunden, einzelne Ausreisser zählen so nicht
   const height = () => { M.hs = M.hs.filter(x => Date.now() - x.t < 15000); const a = M.hs.map(x => x.h).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
   const gap = (b, f, g) => Math.abs(LEVEL[b][f] - LEVEL[b][g]) / 2;
@@ -42,6 +44,8 @@ let LOC;
     const w = M.wait[k]; if (w?.v === v) return Date.now() - w.t >= ms;
     clearTimeout(w?.id); M.wait[k] = { v, t: Date.now(), id: setTimeout(() => { if (M.on && M.fix) { update(); card(); } }, ms + 100) }; return false;
   }
+  // Sicher ist der Stock nur nach einem Abgleich, von dir oder von jemandem aus der Gruppe
+  const known = () => !!(M.cal || M.grp) && M.fix.altAcc <= 6;
   const calm = k => { clearTimeout(M.wait[k]?.id); delete M.wait[k]; };
 
   function update() {
@@ -56,14 +60,14 @@ let LOC;
     M.t ||= Date.now();
     // Stock: nach der Höhe
     const h = height();
-    if (!M.b) { if (h !== null && x.altAcc <= 8 && Math.abs(h) < 10 && !isFar()) M.off = h; } // draussen am Boden: Messfehler abgleichen
+    if (!M.b) { if (h !== null && x.altAcc <= 8 && Math.abs(h) < 10 && !isFar() && !M.cal && !M.grp) M.off = h; } // draussen am Boden: Messfehler abgleichen
     else if (Number.isInteger(x.floor) && x.floor in LEVEL[M.b] && !M.lock) { M.f = x.floor; M.sure = true; }
-    else if (h !== null && M.pend) { M.off = Math.max(-15, Math.min(15, M.hs.at(-1).h - LEVEL[M.b][M.f])); M.pend = false; save(); }
+    else if (h !== null && M.pend) { M.off = Math.max(-15, Math.min(15, M.hs.at(-1).h - LEVEL[M.b][M.f])); M.pend = false; M.cal = Date.now(); save(); }
     else if (h !== null) {
       const v = h - M.off, f = floorAt(M.b, v);
-      if (M.f === null) { M.f = f; M.sure = x.altAcc <= 4; }
-      else if (f !== M.f && Math.abs(v - LEVEL[M.b][M.f]) > gap(M.b, f, M.f) + 1.2) { if (settled('f', f, 6000)) { calm('f'); M.f = f; M.sure = x.altAcc <= 4; } }
-      else calm('f');
+      if (M.f === null) { M.f = f; M.sure = known(); }
+      else if (f !== M.f && Math.abs(v - LEVEL[M.b][M.f]) > gap(M.b, f, M.f) + 1.2) { if (settled('f', f, 6000)) { calm('f'); M.f = f; M.sure = known(); } }
+      else { calm('f'); if (f === M.f && known()) M.sure = true; }
     }
     const pos = M.b ? nearest(x.p, FOOT[M.b]).p : x.p;
     M.pos = pos;
@@ -94,7 +98,7 @@ let LOC;
       // Ohne Höhenmessung lässt sich der Stock nicht erkennen, dann stehen die Stöcke zur Wahl
       const none = !!M.b && M.f === null, late = Date.now() - M.t > 8000;
       open = M.edit || (none && late && !M.quiet);
-      o = `<p><b>${M.b ? BLD[M.b] + (none ? late ? ', Stock unbekannt' : ', Stock wird gesucht …' : `, ${M.sure ? '' : 'wohl '}${FL(M.f)}${area()}`) : 'Ausserhalb der Hallen'}</b><small>± ${Math.round(x.acc)} m, ${LOC.shared ? 'Gruppe sieht dich' : 'automatisch erkannt'}</small></p>`;
+      o = `<p><b>${M.b ? BLD[M.b] + (none ? late ? ', Stock unbekannt' : ', Stock wird gesucht …' : `, ${M.sure ? '' : 'wohl '}${FL(M.f)}${area()}`) : 'Ausserhalb der Hallen'}</b><small>± ${Math.round(x.acc)} m, ${LOC.shared ? 'Gruppe sieht dich' : 'automatisch erkannt'}${open && M.b && height() !== null ? `, Höhe ${Math.round(height())} m` : ''}</small></p>`;
       if (!open) o += chip('ed', 1, 'Ändern', false);
       else {
         o += `<div class="rw" role="group" aria-label="Halle">${Object.entries(BLD).map(([b, t]) => chip('mb', b, t, b === M.b)).join('')}</div>`;
@@ -107,7 +111,7 @@ let LOC;
     if ($('me').dataset.h !== html) { $('me').innerHTML = html; $('me').dataset.h = html; }
   }
   function go() { S.sel = null; S.cat = ''; S.q = $('q').value = ''; S.b = M.b; S.f = M.f; hash(''); draw(); frame(); }
-  const reset = on => { Object.keys(M.wait).forEach(calm); Object.assign(M, { on, fix: null, b: '', f: null, sure: true, off: 0, pend: false, hs: [], t: 0, lock: false, edit: false, err: '' }); };
+  const reset = on => { Object.keys(M.wait).forEach(calm); Object.assign(M, { on, fix: null, b: '', f: null, sure: true, off: BIAS, cal: 0, grp: false, pend: false, hs: [], t: 0, lock: false, edit: false, err: '' }); };
   function stop() { if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; reset(false); store(AUTO, '0'); showMe(null); card(); }
   function start(quiet) { // quiet: von selbst beim Öffnen, dann bleibt die Ansicht, wie sie ist
     reset(true); M.quiet = quiet === true;
@@ -126,7 +130,7 @@ let LOC;
         store(AUTO, '1');
         // Gemerkt für drei Stunden: Abgleich der Höhe und, falls die Höhe fehlt, der Stock
         let old = null; try { old = JSON.parse(localStorage.getItem(KEY)); } catch {}
-        if (old && Date.now() - old.t < 108e5) { if (Math.abs(old.o) <= 15) M.off = old.o; } else old = null;
+        if (old && Date.now() - old.t < 108e5) { if (Math.abs(old.o) <= 15 && (old.q || (old.q === undefined && old.o)) && Date.now() - (old.q || old.t) < 108e5) { M.off = old.o; M.cal = old.q || old.t; } } else old = null;
         update();
         if (old && old.b === M.b && M.b && M.f === null && old.f in LEVEL[M.b]) { M.f = old.f; M.sure = false; update(); }
         if (M.b && !M.quiet) go();
@@ -147,14 +151,14 @@ let LOC;
     const hit = cur && cur.d <= Math.max(15, acc * .6) ? cur : all[0].d <= Math.max(25, Math.min(acc, 80)) ? all[0] : null, q = hit ? hit.p : p, h = vac > 0 && vac <= 12 ? heightOf(alt) : null;
     let n = hit && hit === cur ? f : null, g = 1;
     if (hit && h !== null) { // mit gemessener Höhe
-      const v = h - (off || 0), m = floorAt(hit.b, v); g = 0;
+      const v = h - (off ?? BIAS), m = floorAt(hit.b, v); g = 0;
       if (n === null || (m !== n && Math.abs(v - LEVEL[hit.b][n]) > gap(hit.b, m, n) + 1.2)) n = m;
     }
     return { g, b: hit?.b || '', f: n, x: q[0], y: q[1], a: Math.round(acc) };
   }
   // Für group.js: Zustand lesen, einschalten, nach einer Pause neu messen
-  LOC = { shared: false, start, card, at, get on() { return M.on; }, get auto() { try { return localStorage.getItem(AUTO); } catch { return null; } }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation) { M.fresh = false; listen(false); } },
-    get now() { return M.on && M.fix && M.fresh ? (isFar() ? { far: 1 } : { b: M.b, f: M.f, x: +M.pos[0].toFixed(1), y: +M.pos[1].toFixed(1), a: Math.round(M.fix.acc), o: +M.off.toFixed(1) }) : null; } };
+  LOC = { shared: false, start, card, at, learn(o) { if (M.on && !M.cal && Number.isFinite(o)) { M.off = o; M.grp = true; } }, get on() { return M.on; }, get auto() { try { return localStorage.getItem(AUTO); } catch { return null; } }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation) { M.fresh = false; listen(false); } },
+    get now() { return M.on && M.fix && M.fresh ? (isFar() ? { far: 1 } : { b: M.b, f: M.f, x: +M.pos[0].toFixed(1), y: +M.pos[1].toFixed(1), a: Math.round(M.fix.acc), o: +M.off.toFixed(1), q: M.cal ? 1 : undefined }) : null; } };
   $('loc').onclick = () => M.on ? stop() : start();
   $('me').onclick = e => {
     const d = e.target.closest('button')?.dataset; if (!d) return;
