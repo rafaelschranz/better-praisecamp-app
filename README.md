@@ -26,7 +26,7 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 - Gesendet wird, solange die App offen ist. Für den Standort bei geschlossener App lässt sich OwnTracks verbinden (iPhone und Android).
 - OwnTracks verschlüsselt mit einem eigenen Schlüssel (NaCl secretbox), den nur die Gruppe kennt. Der Server behält die letzten drei Meldungen, solange die Person ihren Standort zeigt, und verwirft sonst alles.
 
-## Countdown
+## Programm und Countdown
 
 - Was gerade läuft oder als Nächstes kommt, mit Restzeit bis auf die Sekunde
 - Zeit bis zum Lagerende
