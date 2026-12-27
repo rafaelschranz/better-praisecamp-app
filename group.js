@@ -83,8 +83,8 @@
   async function call(room, body) {
     // In vollen Hallen hängen Anfragen manchmal, nach zwölf Sekunden lieber neu versuchen
     const stop = new AbortController(), id = setTimeout(() => stop.abort(), 12000), signal = stop.signal;
-    const r = await fetch(body ? API : `${API}?r=${room}`, body ? { signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ r: room, ...body }) } : { signal, cache: 'no-store' }).finally(() => clearTimeout(id));
-    if (!r.ok) throw new Error(r.status); return r.json();
+    const r = await fetch(body ? API : `${API}?r=${room}`, body ? { signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ r: room, ...body }) } : { signal, cache: 'no-store' }).then(async r => ({ ok: r.ok, status: r.status, data: r.ok ? await r.json() : null })).catch(e => { throw new Error(e.name === 'AbortError' ? 'langsam' : e.name === 'SyntaxError' ? 'antwort' : 'netz'); }).finally(() => clearTimeout(id));
+    if (!r.ok) throw new Error(r.status); return r.data;
   }
   // Die letzte Antwort (verschlüsselt, wie sie kam) bleibt auf dem Gerät: Ohne Verbindung siehst du so den letzten Stand
   const PAST = 'better-praisecamp-last', forget = () => { try { localStorage.removeItem(PAST); } catch {} };
@@ -121,12 +121,22 @@
     state = '';
   }
   // Alle paar Sekunden: abmelden, eigenen Standort senden oder die anderen abfragen
+  // Was genau nicht klappt. Ein einzelner Aussetzer ist in vollen Hallen normal und wird nicht gemeldet.
+  let fails = 0;
+  function trouble(e) {
+    const m = String(e.message);
+    if (m === '409') return 'Die Gruppe ist voll.';
+    if (document.hidden || ++fails < 2) return state;
+    const why = navigator.onLine === false ? 'Dein Handy hat gerade kein Internet.' : m === 'langsam' ? 'Das Netz ist gerade zu langsam, nach 12 Sekunden kam keine Antwort.' : m === 'netz' ? 'Das Handy erreicht den Server gerade nicht.' : /^\d{3}$/.test(m) ? `Der Server meldet Fehler ${m}.` : `Fehler in der App: ${m.slice(0, 80)}.`;
+    return `Keine Verbindung: ${why} ${got ? `Letzter Kontakt ${age(got - shift)}. ` : ''}Die App versucht es weiter.`;
+  }
   async function sync(now) {
     if (busy || document.hidden) return;
     busy = true;
     try {
       for (const x of [...bye]) {
-        const a = await call(x.room, { i: x.id, c: '', w: x.w && !(live() && G.w?.i === x.w) ? x.w : undefined }), mine = a.m.find(e => e[0] === x.id);
+        let a; try { a = await call(x.room, { i: x.id, c: '', w: x.w && !(live() && G.w?.i === x.w) ? x.w : undefined }); } catch (e) { if (!/^4\d\d$/.test(e.message)) throw e; /* wird nie klappen und darf den Rest nicht aufhalten */ bye = bye.filter(y => y !== x); save(); continue; }
+        const mine = a.m.find(e => e[0] === x.id);
         if (mine && !mine[2] && x.sent) { bye = bye.filter(y => y !== x); } else x.sent = 1;
         save();
       }
@@ -146,7 +156,8 @@
         if (now || Date.now() - got > 15000) await take(k, await call(k.room));
         if (G?.a && !adm && G.code === k.code) await take(k, await call(k.room, { a: G.a }));
       }
-    } catch (e) { state = e.message === '409' ? 'Die Gruppe ist voll.' : 'Keine Verbindung. Die App versucht es weiter.'; }
+      fails = 0;
+    } catch (e) { state = trouble(e); }
     busy = false; show();
   }
   function leave(room, id, w) { if (!bye.some(x => x.id === id && x.room === room)) bye.push({ room, id, w }); save(); }

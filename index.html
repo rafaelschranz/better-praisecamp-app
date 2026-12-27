@@ -133,7 +133,7 @@ if(navigator.standalone){const root=document.documentElement,check=()=>{if(docum
 <script src="locate.js?v=3b972614"></script>
 <script src="events.js?v=c5088c36"></script>
 <script src="countdown.js?v=2f2064a3"></script>
-<script src="group.js?v=45f02880"></script>
+<script src="group.js?v=482f6151"></script>
 <script>const T3=document.createElement('script');T3.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';T3.onload=()=>start3D();T3.onerror=()=>{document.getElementById('msg').textContent='Das 3D-Modell konnte nicht geladen werden. Die Liste und die Lagepläne funktionieren trotzdem.'};document.body.append(T3);
 if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(r=>setTimeout(()=>r.active?.postMessage({plans:[...new Set(ZONES.flatMap(z=>z[4]))].map(f=>`plan/${f}.webp`),libs:[T3.src,document.querySelector('link[rel=stylesheet]').href]}),5000))})</script>
 </body></html>
