@@ -5,7 +5,7 @@
 // damit ein vergessener Tab sie nicht wieder einträgt. Wer neu einschaltet, bekommt eine neue.
 // Wer OwnTracks verbindet, meldet mit w eine zweite Kennung an. Dort landen die Standorte aus dem Hintergrund,
 // mit einem eigenen Schlüssel verschlüsselt. Ohne Anmeldung verwirft der Server sie.
-// Admin ist, wer die Gruppe erstellt oder das Admin-Passwort kennt. Der Admin-Code entsteht auf dem Gerät aus dem Passwort. Der Server kennt nur den Hash des Admin-Codes (Eintrag _a) und prüft ihn beim Entfernen.
+// Admin ist, wer die Gruppe erstellt oder das Admin-Passwort kennt. Der Admin-Code entsteht auf dem Gerät aus dem Passwort. Der Server kennt nur den Hash des Admin-Codes und prüft ihn beim Entfernen.
 import { createHash } from 'node:crypto';
 import { getCache } from '@vercel/functions';
 
@@ -17,7 +17,17 @@ async function read(room) {
   const now = Date.now(), all = (await getCache().get('group:' + room)) || {};
   return Object.fromEntries(Object.entries(all).filter(([, e]) => e.a || now - e.t < (e.x || (e.k && (e.c || e.w)) ? TTL : SHORT) * 1000));
 }
-const answer = all => json({ now: Date.now(), adm: all._a?.a || '', m: Object.entries(all).filter(([, e]) => !e.a).map(([i, e]) => e.z ? [i, e.t, '', -1] : e.w ? [i, e.t, '', e.o] : [i, e.t, e.c]) });
+// Der Speicher zeigt einen neuen Wert manchmal erst nach bis zu einer Sekunde. Der Admin liegt darum in einem
+// eigenen Eintrag, damit ihn kein Standort überschreibt (früher _a in der Gruppe).
+const wait = ms => new Promise(ok => setTimeout(ok, ms)), LAG = 1200, admins = new Map();
+async function admin(room, all, fresh) {
+  const m = admins.get(room); if (!fresh && m && Date.now() - m.t < 30000) return m.a;
+  const a = (await getCache().get('admin:' + room))?.a || all._a?.a || '';
+  if (a) { admins.set(room, { a, t: Date.now() }); if (admins.size > 500) admins.delete(admins.keys().next().value); }
+  return a;
+}
+const setAdmin = async (room, a) => { await getCache().set('admin:' + room, { a }, { ttl: 60 * 86400, name: 'admin' }); admins.set(room, { a, t: Date.now() }); };
+const answer = async (room, all) => json({ now: Date.now(), adm: await admin(room, all), m: Object.entries(all).filter(([, e]) => !e.a).map(([i, e]) => e.z ? [i, e.t, '', -1] : e.w ? [i, e.t, '', e.o] : [i, e.t, e.c]) });
 
 // Schreibzugriffe auf dieselbe Gruppe nacheinander, damit sie sich nicht überschreiben
 function inTurn(room, job) {
@@ -28,7 +38,7 @@ function inTurn(room, job) {
 
 export async function GET(req) {
   const room = new URL(req.url).searchParams.get('r') || '';
-  return ROOM.test(room) ? answer(await read(room)) : json({ error: 'room' }, 400);
+  return ROOM.test(room) ? answer(room, await read(room)) : json({ error: 'room' }, 400);
 }
 
 // OwnTracks zeigt bei jeder Fehlermeldung ein Fenster, darum ist die Antwort immer eine leere Liste
@@ -49,16 +59,17 @@ export async function POST(req) {
   const hash = d && ID.test(d.a) ? createHash('sha256').update(d.a).digest('hex') : '';
   if (hash && d.i === undefined && ROOM.test(d.r)) return inTurn(d.r, async () => { // Admin werden, solange es keinen gibt, oder als Admin den Code wechseln (n)
     const all = await read(d.r), next = ID.test(d.n) ? createHash('sha256').update(d.n).digest('hex') : '';
-    if (d.n !== undefined && (!next || (all._a && all._a.a !== hash))) return json({ error: 'admin' }, 403);
-    if (!all._a || next) { all._a = { t: Date.now(), a: next || hash }; await getCache().set('group:' + d.r, all, { ttl: TTL, name: 'group' }); }
-    return answer(all);
+    let now = await admin(d.r, all, true); if (!now) { await wait(LAG); now = await admin(d.r, await read(d.r), true); }
+    if (d.n !== undefined && (!next || (now && now !== hash))) return json({ error: 'admin' }, 403);
+    if (!now || next) await setAdmin(d.r, next || hash);
+    return answer(d.r, all);
   });
   if (!d || typeof d.c !== 'string' || !ROOM.test(d.r) || !ID.test(d.i) || !TEXT.test(d.c) || (d.w !== undefined && (!ID.test(d.w) || d.w === d.i))) return json({ error: 'input' }, 400);
   return inTurn(d.r, async () => {
     const all = await read(d.r);
     if (!(d.i in all) && d.c && Object.values(all).filter(e => e.c).length >= MAX) return json({ error: 'full' }, 409);
-    if (d.z && (d.c || !hash || all._a?.a !== hash)) return json({ error: 'admin' }, 403);
-    if (d.c && all[d.i]?.x) return answer(all);
+    if (d.z && (d.c || !hash || await admin(d.r, all, true) !== hash)) return json({ error: 'admin' }, 403);
+    if (d.c && all[d.i]?.x) return answer(d.r, all);
     // Leerer Text heisst: zeigt den Standort nicht mehr
     all[d.i] = { t: Date.now(), c: d.c, ...(d.k === 1 && { k: 1 }), ...(!d.c && { x: 1 }), ...(!d.c && (d.z || all[d.i]?.z) && { z: 1 }) };
     // Höchstens 200 Sperren aufbewahren, die ältesten fallen weg
@@ -66,6 +77,10 @@ export async function POST(req) {
     if (d.w && !d.c) { if (all[d.w]?.w) delete all[d.w]; }
     else if (d.w && !all[d.w] && Object.values(all).filter(e => e.w).length < MAX) all[d.w] = { t: Date.now(), c: '', k: 1, w: 1, o: [] };
     await getCache().set('group:' + d.r, all, { ttl: TTL, name: 'group' });
-    return answer(all);
+    if (d.z) { // Entfernen muss halten: nachsehen, ob ein gleichzeitiger Eintrag es überschrieben hat
+      await wait(LAG); const seen = await read(d.r);
+      if (!seen[d.i]?.z) { if (d.w) delete seen[d.w]; seen[d.i] = all[d.i]; await getCache().set('group:' + d.r, seen, { ttl: TTL, name: 'group' }); }
+    }
+    return answer(d.r, all);
   });
 }
