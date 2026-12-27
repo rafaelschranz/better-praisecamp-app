@@ -337,8 +337,8 @@ const RUNS = [
   ['ccb', 0, [[26.9, 108.3, 19.5, 111.4], [26.4, 107.1, 19, 110.2]]],
   ['ccb', 1, [[27.2, 109.2, 19.8, 112.4], [26.7, 108, 19.3, 111.2]]],
   ['ccb', 2, [[23, 111, 16.8, 116.6], [22.1, 110, 15.9, 115.6]]],
-  ['h2', 0, [[81.7, 74.8, 89.7, 74.8], [81.7, 76.1, 89.7, 76.1]]],
-  ['h2', 1, [[81.7, 78.4, 89.7, 78.4], [81.7, 79.7, 89.7, 79.7]]]
+  ['h2', 0, [[81.7, 77.7, 89.7, 77.7], [81.7, 79, 89.7, 79]]],
+  ['h2', 1, [[89.7, 77.7, 81.7, 77.7], [89.7, 79, 81.7, 79]]]
 ];
 // Übrige Flächen ohne eigenen Ort
 const REST = [['h2', 0, H2.A], ['h2', 0, H2.C], ['h2', 0, H2.D], ['h2', 1, H2.A], ['h2', 2, H2.B], ['h2', 2, H2.C]];
@@ -372,42 +372,49 @@ function start3D() {
   PLATE.forEach(([b, f, s]) => add(s, b, f, '#2b4f3b', null, -.75, .7));
   for (const z of Object.values(Z)) add(SHAPE[z.id], z.b, z.f, CAT[catOf(z.id)][1], z.id, z.id === 'galerie' ? 4.4 : 0);
   REST.forEach(([b, f, s]) => add([s], b, f, '#3d6650', null));
-  // Rolltreppen: über alle Stockwerke ganz, auf einem einzelnen Stock nur das Stück, das dort beginnt oder ankommt (e: 'all' oder 'one')
-  const put = (g, b, on, e) => {
-    const o = new THREE.Group(), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: tint('#e4eee7'), transparent: true }));
+  // Rolltreppen: ohne Stockwahl als glatte Rampen (e: 'all', im CCB und in Halle 2 erst mit gewählter Halle: 'hall'), auf einem Stock als dunkle Öffnung im Boden mit einem Schild ('one')
+  const put = (g, b, on, e, hex = '#e4eee7') => {
+    const o = new THREE.Group(), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: tint(hex), transparent: true }));
     m.userData = { b, f: on }; o.add(m); o.position.y = yOf(on, b) + TH; sc.add(o);
-    parts.push({ o, m, b, f: on, e, zone: null, hex: '#e4eee7', y: o.position.y, up: 0, upTo: 0, op: 0, to: 0 });
+    parts.push({ o, m, b, f: on, e, zone: null, hex, y: o.position.y, up: 0, upTo: 0, op: 0, to: 0 });
   };
-  // Lauf von (x0, y0) auf Höhe h0 nach (x1, y1) auf Höhe h1, darunter eine glatte Unterseite
-  const run = ([x0, y0, x1, y1], h0, h1, b, on, e) => {
-    const n = 14, w = 1, len = Math.hypot(x1 - x0, y1 - y0), d = e === 'all' ? .9 : 0, s = new THREE.Shape(); s.moveTo(0, h0);
-    for (let i = 0; i < n; i++) { const h = h0 + (h1 - h0) * (i + 1) / n; s.lineTo(len * i / n, h); s.lineTo(len * (i + 1) / n, h); }
-    s.lineTo(len, d ? h1 - d : 0); s.lineTo(d && !h0 ? d : 0, d ? Math.max(0, h0 - d) : 0);
-    const g = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false }); g.translate(0, 0, -w / 2); g.rotateY(-Math.atan2(y1 - y0, x1 - x0)); g.translate(x0, 0, y0); put(g, b, on, e);
+  const turn = (g, [x0, y0, x1, y1]) => { g.rotateY(-Math.atan2(y1 - y0, x1 - x0)); g.translate(x0, 0, y0); return g; };
+  const WIDE = 2.2, SLAB = .7;
+  // Rampe von (x0, y0) auf Höhe h0 nach (x1, y1) auf Höhe h1
+  const ramp = (l, h0, h1, b, on, e) => {
+    const n = Math.hypot(l[2] - l[0], l[3] - l[1]), s = new THREE.Shape([[0, h0], [n, h1], [n, h1 - SLAB], [0, h0 - SLAB]].map(p => new THREE.Vector2(...p)));
+    const g = new THREE.ExtrudeGeometry(s, { depth: WIDE, bevelEnabled: false }); g.translate(0, 0, -WIDE / 2); put(turn(g, l), b, on, e);
   };
-  // Ankunft im oberen Stock: Stufen flach im Boden
-  const arrive = ([x0, y0, x1, y1], b, on) => {
-    const n = 12, len = Math.hypot(x1 - x0, y1 - y0);
-    for (let i = 0; i < n; i++) { const k = (i + .5) / n, g = new THREE.BoxGeometry(len / n * .55, .25, 1); g.rotateY(-Math.atan2(y1 - y0, x1 - x0)); g.translate(x0 + (x1 - x0) * k, .12, y0 + (y1 - y0) * k); put(g, b, on, 'one'); }
+  const pad = (l, b, on) => {
+    const n = Math.hypot(l[2] - l[0], l[3] - l[1]), w = 1.5, r = .7, s = new THREE.Shape();
+    s.moveTo(r, -w); s.lineTo(n - r, -w); s.quadraticCurveTo(n, -w, n, r - w); s.lineTo(n, w - r); s.quadraticCurveTo(n, w, n - r, w); s.lineTo(r, w); s.quadraticCurveTo(0, w, 0, w - r); s.lineTo(0, r - w); s.quadraticCurveTo(0, -w, r, -w);
+    const g = new THREE.ExtrudeGeometry(s, { depth: .12, bevelEnabled: false }); g.rotateX(-Math.PI / 2); put(turn(g, l), b, on, 'one', '#1b3a2b');
   };
-  const signs = []; // Beschriftung: Gebäude, Stock, Ziel, x, y
-  const sign = (b, on, to, ls) => signs.push([b, on, to, ...[0, 1].map(k => ls.reduce((a, l) => a + l[k] + l[k + 2], 0) / ls.length / 2)]);
+  const mean = ls => [0, 1, 2, 3].map(k => ls.reduce((a, l) => a + l[k], 0) / ls.length);
+  const spots = []; // Stellen mit Rolltreppen je Stock. Was näher als 6 beieinander liegt, bekommt zusammen eine Fläche und ein Schild
+  const spot = (b, on, t, l) => {
+    const x = (l[0] + l[2]) / 2, y = (l[1] + l[3]) / 2, s = spots.find(s => s.b === b && s.f === on && Math.hypot(s.x - x, s.y - y) < 6);
+    if (s) s.t.push(t); else { spots.push({ b, f: on, x, y, t: [t] }); pad(l, b, on); }
+  };
+  const nameOf = f => f < 0 ? 'UG' : f || 'EG';
+  const both = (b, f, l) => { spot(b, f, '↑ ' + nameOf(f + 1), l); spot(b, f + 1, '↓ ' + nameOf(f), l); };
   for (const [b, f, foot, mid, one, two] of ESC) {
-    const up = one.map(y => [foot, y, mid, y]), on = two.map(y => [mid, y, foot, y]);
-    for (const l of up) { run(l, 0, REST_H, b, f, 'all'); run(l, 0, 2.4, b, f, 'one'); }
-    for (const l of on) { run(l, REST_H, GAP, b, f, 'all'); arrive(l, b, f + 1); }
-    const ys = [...one, ...two], lo = Math.min(...ys) - .5, hi = Math.max(...ys) + .5, g = new THREE.BoxGeometry(2, .9, hi - lo); g.translate(mid + Math.sign(mid - foot), REST_H - .45, (lo + hi) / 2); put(g, b, f, 'all');
-    sign(b, f, f + 1, up); sign(b, f + 1, f, on);
+    const [y1, y2] = [one, two].map(a => a.reduce((p, q) => p + q) / a.length), g = new THREE.BoxGeometry(WIDE, SLAB, Math.abs(y1 - y2) + WIDE);
+    ramp([foot, y1, mid, y1], 0, REST_H, b, f, 'all'); ramp([mid, y2, foot, y2], REST_H, GAP, b, f, 'all');
+    g.translate(mid + Math.sign(mid - foot) * WIDE / 2, REST_H - SLAB / 2, (y1 + y2) / 2); put(g, b, f, 'all');
+    both(b, f, [foot, (y1 + y2) / 2, mid, (y1 + y2) / 2]);
   }
-  for (const [b, f, lanes] of RUNS) {
-    for (const l of lanes) { run(l, 0, yOf(1, b), b, f, 'all'); run(l, 0, 2.4, b, f, 'one'); arrive(l, b, f + 1); }
-    sign(b, f, f + 1, lanes); sign(b, f + 1, f, lanes);
+  // Beide Bahnen zusammen als eine Rampe. Die zweite kann in den Daten umgekehrt laufen, bergauf ist immer die Richtung der ersten
+  for (const [b, f, [p, q]] of RUNS) {
+    const l = mean([p, (p[2] - p[0]) * (q[2] - q[0]) + (p[3] - p[1]) * (q[3] - q[1]) < 0 ? [q[2], q[3], q[0], q[1]] : q]);
+    ramp(l, 0, yOf(1, b), b, f, 'hall'); both(b, f, l);
   }
+  spot('h1', 0, '→ Halle 2', [49.8, 65, 57, 65]);
   // Übergänge zwischen den Hallen
   const br = (r, f) => add([r], 'x', f, '#3d6650', null);
   br([[28.5, 108.6], [35.9, 107.2], [35.9, 110.2], [28.5, 111.7]], 1);
   { // Vom Podest zwischen EG und 1. OG in Halle 2, 1. OG
-    const a = [58.6, REST_H], b = [65.8, REST_H], s = new THREE.Shape([[a[0], a[1]], [b[0], b[1]], [b[0], b[1] - .9], [a[0], a[1] - .9]].map(p => new THREE.Vector2(...p)));
+    const a = [58.6, REST_H], b = [65.8, REST_H], s = new THREE.Shape([[a[0], a[1]], [b[0], b[1]], [b[0], b[1] - SLAB], [a[0], a[1] - SLAB]].map(p => new THREE.Vector2(...p)));
     const g = new THREE.ExtrudeGeometry(s, { depth: 2.2, bevelEnabled: false }), o = new THREE.Group(), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: tint('#e4eee7'), transparent: true })); g.translate(0, 0, 65.2);
     m.userData = { b: 'x', f: 0 }; o.add(m); o.position.y = TH; sc.add(o); parts.push({ o, m, b: 'x', f: 0, e: 'way', zone: null, hex: '#e4eee7', y: TH, up: 0, upTo: 0, op: 0, to: 0 });
   }
@@ -428,9 +435,8 @@ function start3D() {
   const SHORT = { h1c: 'Shop & Parkour', nord: 'Infodesk', galerie: 'Staff Café', sued: 'Sanität', event: 'Sport', h1c1: 'Teehaus & Cafés', h2b: 'Duschen & Archery', h21: 'Ministry', h2d: 'Staff Unterkunft', h22: 'Hope Space & MoveNow', ccbeg: 'Rooms', h41: 'Halle 4.1', u4: 'Halle 4.U', foyer2: 'Urban Lounge', foyer3: 'Speeddating', essen: 'Essen', piazza: 'Piazza', plenum: 'Plenum', maenner: 'Schlafen Männer', frauen: 'Schlafen Frauen' };
   for (const z of Object.values(Z)) { const [x, y] = SPOT[z.id] || cen(z.id); label(SHORT[z.id] || z.name, '', x, yOf(z.f, z.b) + TH + 1 + (z.id === 'galerie' ? 4.2 : 0), y, { k: 'z', z }); }
 
-  for (const [b, on, to, x, y] of signs) label((to > on ? '↑ ' : '↓ ') + (to < 0 ? 'UG' : to || 'EG'), 'e', x, yOf(on, b) + TH + 1, y, { k: 'e', b, f: on });
-
-  label('→ Halle 2', 'e', 58, TH + 1, 66.3, { k: 'e', b: 'h1', f: 0 }); label('→ Halle 1', 'e', 67, yOf(1, 'h2') + TH + 1, 66.3, { k: 'e', b: 'h2', f: 1 });
+  for (const { b, f, x, y, t } of spots) label(t.sort((p, q) => '↑→↓'.indexOf(p[0]) - '↑→↓'.indexOf(q[0])).join('\u2002'), 'e', x, yOf(f, b) + TH + 1, y, { k: 'e', b, f });
+  label('→ Halle 1', 'e', 67, yOf(1, 'h2') + TH + 1, 66.3, { k: 'e', b: 'h2', f: 1 });
 
   // Eigener Standort: Punkt und Genauigkeitskreis, immer über dem Modell sichtbar
   const flat = (r0, col, op, n) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, 1, 64), new THREE.MeshBasicMaterial({ color: tint(col), transparent: true, opacity: op, depthTest: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.renderOrder = n; return m; };
@@ -481,7 +487,7 @@ function start3D() {
     const q = S.q || S.cat ? new Set(hits().map(p => p.z)) : null;
     for (const p of parts) {
       const out = S.b && p.b !== S.b, mine = !S.b || p.b === S.b, above = S.f !== null && mine && p.f > S.f, below = S.f !== null && mine && p.f < S.f;
-      let o = p.e ? (p.e === 'way' ? S.f === null && S.b !== 'ccb' : p.e === 'all' ? S.f === null && !out : S.f === p.f && !out) ? 1 : 0 : out ? .09 : above ? .02 : below ? .12 : p.b === 'x' ? .5 : 1;
+      let o = p.e ? (p.e === 'way' ? S.f === null && S.b !== 'ccb' : p.e === 'all' ? S.f === null && !out : p.e === 'hall' ? S.f === null && S.b === p.b : S.f === p.f && !out) ? 1 : 0 : out ? .09 : above ? .02 : below ? .12 : p.b === 'x' ? .5 : 1;
       if (q && !S.sel && !out && !p.e) o = q.has(p.zone) ? 1 : .13;
       p.to = o;
       const on = S.sel && p.zone === S.sel.z, fade = S.sel && !on && S.f === p.f && p.zone;
@@ -525,10 +531,10 @@ function start3D() {
     }
     for (const l of L) {
       let vis = l.show;
-      if (vis && l.k === 'e') { // Rolltreppen: neben der Treppe, wo Platz ist
+      if (vis && l.k === 'e') { // Rolltreppen: auf der Fläche, sonst daneben, wo Platz ist
         const v = l.v.clone().project(cam), w = l.w || (l.w = l.s.offsetWidth), ax = (v.x + 1) / 2 * W - w / 2, ay = (1 - v.y) / 2 * F - 13;
         const free = ([dx, dy], pad) => { const x = ax + dx, y = ay + dy; return x > 4 && x + w < W - right && y > 0 && y < H - 26 && !used.some(r => x < r[0] + r[2] + 2 + pad && r[0] < x + w + 2 + pad && y < r[1] + 26 + pad && r[1] < y + 26 + pad); };
-        if (!(l.up && l.at && free(l.at, 0))) l.at = v.z < 1 && [[0, -24], [0, 24], [44, 0], [-44, 0], [44, -24], [-44, -24], [44, 24], [-44, 24]].find(q => free(q, l.up ? 4 : 0));
+        if (!(l.up && l.at && free(l.at, 0))) l.at = v.z < 1 && [[0, 0], [0, -26], [0, 26], [44, 0], [-44, 0], [44, -26], [-44, -26], [44, 26], [-44, 26], [84, 0], [-84, 0], [84, -26], [-84, -26], [84, 26], [-84, 26]].find(q => free(q, l.up ? 4 : 0));
         vis = !!l.at;
         if (vis) { const x = ax + l.at[0], y = ay + l.at[1]; used.push([x, y, w]); l.s.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
       } else if (vis) {

@@ -2,8 +2,8 @@
 // Der Speicher springt nur ein, wenn das Netz fehlt oder länger als 2,5 Sekunden braucht.
 // Die Skripte tragen eine Prüfsumme (?v=…, siehe stamp.mjs). Seite und Skripte werden nur zusammen gespeichert,
 // so passen sie immer zueinander. VERSION sorgt dafür, dass der Browser jede neue Seite bemerkt.
-const CACHE = 'better-praisecamp-files', WAIT = 2500, VERSION = '2d99b390';
-const FILES = ['./', 'data.js?v=d87c4a05', 'app.js?v=28f78afa', 'locate.js?v=24309526', 'events.js?v=c5088c36', 'plan.js?v=059153a3', 'countdown.js?v=3e88f9c7', 'group.js?v=81cb4c25', 'lib/nacl-fast.min.js', 'manifest.webmanifest', 'icons/192.png'];
+const CACHE = 'better-praisecamp-files', WAIT = 2500, VERSION = '60cd0757';
+const FILES = ['./', 'data.js?v=d87c4a05', 'app.js?v=38eca491', 'locate.js?v=24309526', 'events.js?v=c5088c36', 'plan.js?v=059153a3', 'countdown.js?v=3e88f9c7', 'group.js?v=81cb4c25', 'lib/nacl-fast.min.js', 'manifest.webmanifest', 'icons/192.png'];
 const LIBS = ['https://cdnjs.cloudflare.com', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' }))))); });

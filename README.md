@@ -14,7 +14,7 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 - Öffnungszeiten und was gerade läuft oder als Nächstes kommt
 - Lagepläne zu jedem Bereich
 - "Wo bin ich?": ungefährer Standort mit Genauigkeitskreis, Halle und Stock erkennt die App selbst (Lage und gemessene Höhe), von Hand lässt es sich korrigieren. Wer den Standort einmal erlaubt hat, sieht ihn beim Öffnen sofort. Der Standort bleibt auf dem Gerät, ausser du zeigst ihn in einer Gruppe.
-- Rolltreppen in `app.js`: `ESC` (Halle 1 Nord, mit Zwischenpodest, von dort eben hinüber in Halle 2) und `RUNS` (CCB nach den technischen Plänen, Halle 2 ungefähr). Zahlen daran (`↑ 1`, `↓ EG`) erscheinen, sobald eine Halle und ein Stock gewählt sind
+- Rolltreppen in `app.js`: `ESC` (Halle 1 Nord, mit Zwischenpodest, von dort eben hinüber in Halle 2) und `RUNS` (CCB nach den technischen Plänen, Halle 2 ungefähr). Ohne Stockwahl glatte Rampen, auf einem Stock pro Stelle eine Öffnung im Boden und ein Schild (`↑ 1 ↓ UG`)
 
 ## Gruppe
 
