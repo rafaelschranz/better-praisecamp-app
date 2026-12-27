@@ -312,13 +312,33 @@ const SHAPE = {
   h2b: [H2.B], h21: [[...H2.C.slice(0, 3), [76.1, 53.5], [76.1, 73.1], [65.7, 83.4]]], h2d: [H2.D],
   h22: [[[105.7, 43], [105.7, 83.4], [65.7, 83.4], [76.1, 73.1], [95.4, 73.1], [95.4, 53.5]]],
   u4: [CCB], ccbeg: [CCB], h41: [CCB],
-  foyer2: [[[23, 97], [28.4, 97], [28.4, 114], [4, 114], [4, 110.6], [23, 104.2]]],
-  sydney: [[[3.9, 114.4], [11, 114.4], [11, 135.2], [7.6, 134.6], [3.7, 131]]],
-  singapore: [[[11.4, 114.4], [19, 114.4], [19, 129.5], [14.4, 134], [11.4, 135.1]]],
-  montreal: [[[19.4, 114.4], [28.4, 114.4], [28.4, 127.8], [23, 127.8], [19.4, 129.3]]],
-  foyer3: [[[23, 97], [28.4, 97], [28.4, 112], [4, 112], [4, 110.6], [23, 104.2]]],
-  sf: [[[4, 112.4], [28.4, 112.4], [28.4, 127.8], [23, 127.8], [19, 129.5], [14.4, 134], [11, 135.2], [7.6, 134.6], [3.7, 131]]]
+  foyer2: [[[12.3, 127.3], [12.3, 125], [14.7, 125], [15, 121.7], [15, 111.9], [16.8, 110.9], [21.8, 108], [23, 111.1], [25.1, 110.1], [25.2, 107.4], [25.5, 105.1], [27.6, 108.9], [26.2, 109.9], [26.2, 126.4], [24.1, 126.4], [20.7, 127.9], [16.8, 128.4], [14.1, 128.1]]],
+  sydney: [[[5.2, 118.1], [5.2, 115.2], [8, 112.1], [11.7, 112.1], [14.6, 115.2], [14.6, 118.1]]],
+  singapore: [[[5.2, 118.5], [5.2, 121.9], [8.1, 124.8], [11.7, 124.8], [14.6, 121.7], [14.6, 118.5]]],
+  montreal: [[[4.2, 132.4], [4.2, 128], [6.4, 125.5], [11.5, 125.5], [12, 127.6], [9.9, 134.3], [6.8, 134.3]]],
+  foyer3: [[[7.6, 127.2], [9, 125.1], [11.3, 127.2], [14.6, 123.2], [14.6, 113.6], [16.6, 110.7], [17.4, 110.6], [17.7, 111.8], [19.2, 116.5], [17.1, 117.1], [17.1, 119.4], [19.2, 120.1], [15.9, 122], [14.9, 125.3], [13, 128.2], [12, 127.9], [11.4, 130]]],
+  sf: [[[5, 123.3], [5, 113.4], [11.4, 109.7], [14.2, 113.7], [14.2, 123.1], [11, 126.9]]]
 };
+// Rolltreppen: Gebäude, unterer Stock, je Bahn [x, y] unten und [x, y] oben.
+// CCB nach den technischen Plänen von Halle 4.0/4.1, Halle 1 Süd nach dem Plan der Eventhalle.
+// Halle 1 Nord und Halle 2 nur ungefähr: dort zeigen die Pläne bloss ein Symbol.
+const ESC = [
+  ['h1', 0, [[43.2, 108.8, 47, 108.8], [53.9, 108.8, 50.1, 108.8]]],
+  ['h1', 0, [[46.6, 124, 50.4, 124], [50.4, 124.7, 46.6, 124.7]]],
+  ['h1', 0, [[43.6, 79.2, 47.4, 79.2], [53.2, 79.2, 49.4, 79.2]]],
+  ['h1', 0, [[51.4, 64.9, 55.4, 64.9]]],
+  ['h1', 1, [[46.4, 66.2, 42.4, 66.2], [50.6, 66.2, 54.6, 66.2]]],
+  ['h1', 1, [[46.4, 122.6, 50.6, 122.6], [50.6, 123.4, 46.4, 123.4]]],
+  ['h2', 0, [[83.6, 74.4, 87.8, 74.4], [87.8, 75.3, 83.6, 75.3]]],
+  ['h2', 1, [[83.6, 76.4, 87.8, 76.4], [87.8, 77.3, 83.6, 77.3]]],
+  ['ccb', -1, [[5.2, 120.4, 5.2, 116.1], [5.7, 116.1, 5.7, 120.4]]],
+  ['ccb', 0, [[5.2, 120.4, 5.2, 116.1], [5.7, 116.1, 5.7, 120.4]]],
+  ['ccb', -1, [[21, 118.9, 24.1, 118.9], [21, 117.6, 24.1, 117.6]]],
+  ['ccb', 0, [[24.1, 119.5, 21, 119.5], [24.1, 117, 21, 117]]],
+  ['ccb', 0, [[24.8, 108.9, 22.1, 110.1], [24.6, 108.4, 21.9, 109.6]]],
+  ['ccb', 1, [[25.1, 109.9, 22.8, 110.9], [25.1, 109.3, 22.6, 110.3]]],
+  ['ccb', 2, [[20.6, 112.5, 18.3, 114.6], [20.2, 112, 17.9, 114]]]
+];
 // Übrige Flächen ohne eigenen Ort
 const REST = [['h2', 0, H2.A], ['h2', 0, H2.C], ['h2', 0, H2.D], ['h2', 1, H2.A], ['h2', 2, H2.B], ['h2', 2, H2.C]];
 const RING = [box(65.4, 42.7, 106, 83.7), box(76.3, 53.7, 95.2, 72.9)], NORTH = box(35.6, 9.4, 60.9, 84.2), SOUTH = box(35.6, 101, 60.9, 125.3), UPPER = [box(35.6, 9.4, 60.9, 125.3), HOLE];
@@ -351,6 +371,17 @@ function start3D() {
   PLATE.forEach(([b, f, s]) => add(s, b, f, '#2b4f3b', null, -.75, .7));
   for (const z of Object.values(Z)) add(SHAPE[z.id], z.b, z.f, CAT[catOf(z.id)][1], z.id, z.id === 'galerie' ? 4.4 : 0);
   REST.forEach(([b, f, s]) => add([s], b, f, '#3d6650', null));
+  // Rolltreppen: über alle Stockwerke durchgehend, auf einem einzelnen Stock nur als kurzes Stück.
+  // Dort steigt der Anfang nach oben an, das Ende von unten liegt flach im Boden. (e: 'all' oder 'one')
+  for (const [b, f, lanes] of ESC) for (const [x0, y0, x1, y1] of lanes) for (const [on, h, e] of [[f, GAP, 'all'], [f, 2.6, 'one'], [f + 1, .3, 'one']]) {
+    const n = 12, len = Math.hypot(x1 - x0, y1 - y0), w = e === 'all' ? .75 : .62, s = new THREE.Shape(), down = on > f; s.moveTo(0, 0);
+    for (let i = 0; i < n; i++) for (const k of [i, i + (down ? .55 : 1)]) { s.lineTo(len * k / n, down && k !== i ? h : h * (down ? 1 : i + 1) / n); if (down && k !== i) s.lineTo(len * k / n, .05), s.lineTo(len * (i + 1) / n, .05); }
+    s.lineTo(len, e === 'all' ? h - 1.6 : 0); if (e === 'all') s.lineTo(.5, 0);
+    const g = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false }); g.translate(0, 0, -w / 2); g.rotateY(-Math.atan2(y1 - y0, x1 - x0)); g.translate(x0, 0, y0);
+    const o = new THREE.Group(), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: tint('#e4eee7'), transparent: true }));
+    m.userData = { b, f: on }; o.add(m); o.position.y = yOf(on) + TH; sc.add(o);
+    parts.push({ o, m, b, f: on, e, zone: null, hex: '#e4eee7', y: o.position.y, up: 0, upTo: 0, op: 0, to: 0 });
+  }
   // Übergänge zwischen den Hallen
   const br = (r, f) => add([r], 'x', f, '#3d6650', null);
   br(box(60.6, 65.2, 65.6, 68.3), 1); br([[28.5, 108.6], [35.9, 107.2], [35.9, 110.2], [28.5, 111.7]], 1);
@@ -367,9 +398,14 @@ function start3D() {
   label('Halle 1', 'b', 48, 2 * GAP + 9, 94, { k: 'b', b: 'h1' }); label('Halle 2', 'b', 86, 2 * GAP + 9, 63, { k: 'b', b: 'h2' }); label('CCB', 'b', 16, 3 * GAP + 9, 117, { k: 'b', b: 'ccb' });
   label('Riehenring', 's', 32.6, 0, 22, { k: 's' }); label('Messeplatz', 's', 86, 0, 97, { k: 's' }); label('Clarastrasse', 's', 12, 0, 92, { k: 's' });
   const cen = id => { let a = [1e9, 1e9, -1e9, -1e9]; SHAPE[id][0].forEach(p => { a = [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[2], p[0]), Math.max(a[3], p[1])]; }); return [(a[0] + a[2]) / 2, (a[1] + a[3]) / 2]; };
-  const SPOT = { h2b: [71, 63], h21: [79, 48.5], h2d: [100.5, 63], h22: [92, 78], maenner: [48, 78], frauen: [48, 78], foyer2: [17, 109], foyer3: [18, 109], nord: [42, 80], galerie: [55, 79], sued: [42, 106] };
+  const SPOT = { h2b: [71, 63], h21: [79, 48.5], h2d: [100.5, 63], h22: [92, 78], maenner: [48, 88], frauen: [48, 78], foyer2: [22, 120.5], foyer3: [16, 118.4], nord: [42, 80], galerie: [55, 79], sued: [42, 106] };
   const SHORT = { h1c: 'Shop & Parkour', nord: 'Infodesk', galerie: 'Staff Café', sued: 'Sanität', event: 'Sport', h1c1: 'Teehaus & Cafés', h2b: 'Duschen & Archery', h21: 'Ministry', h2d: 'Staff Unterkunft', h22: 'Hope Space & MoveNow', ccbeg: 'Rooms', h41: 'Halle 4.1', u4: 'Halle 4.U', foyer2: 'Urban Lounge', foyer3: 'Speeddating', essen: 'Essen', piazza: 'Piazza', plenum: 'Plenum', maenner: 'Schlafen Männer', frauen: 'Schlafen Frauen' };
   for (const z of Object.values(Z)) { const [x, y] = SPOT[z.id] || cen(z.id); label(SHORT[z.id] || z.name, '', x, yOf(z.f) + TH + 1 + (z.id === 'galerie' ? 4.2 : 0), y, { k: 'z', z }); }
+
+  for (const [b, f, lanes] of ESC) for (const [k, to] of [[0, 1], [2, 0]]) {
+    const at = i => lanes.reduce((n, l) => n + l[i], 0) / lanes.length, on = k ? f + 1 : f, g = f + to;
+    label((k ? '↓ ' : '↑ ') + (g < 0 ? 'UG' : g || 'EG'), 'e', at(k), yOf(on) + TH + 1, at(k + 1), { k: 'e', b, f: on });
+  }
 
   // Eigener Standort: Punkt und Genauigkeitskreis, immer über dem Modell sichtbar
   const flat = (r0, col, op, n) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, 1, 64), new THREE.MeshBasicMaterial({ color: tint(col), transparent: true, opacity: op, depthTest: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.renderOrder = n; return m; };
@@ -394,7 +430,7 @@ function start3D() {
 
   // Kamera so weit weg, dass alle gezeigten Teile ins Bild passen
   frame = () => {
-    const sel = S.sel && S.sel.z, ps = parts.filter(p => p.b !== 'x' && (!S.b || (p.b === S.b && (S.f === null || p.f === S.f))));
+    const sel = S.sel && S.sel.z, ps = parts.filter(p => p.b !== 'x' && !p.e && (!S.b || (p.b === S.b && (S.f === null || p.f === S.f))));
     own = false; cam.clearViewOffset();
     const pts = memo[S.b + S.f] ||= (() => {
       const m = new Map(); ps.forEach(p => { const a = p.m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(a, i); v.y += p.y; m.set([v.x, v.y, v.z].map(n => Math.round(n)).join(), v); } }); return [...m.values()];
@@ -420,8 +456,8 @@ function start3D() {
     const q = S.q || S.cat ? new Set(hits().map(p => p.z)) : null;
     for (const p of parts) {
       const out = S.b && p.b !== S.b, mine = !S.b || p.b === S.b, above = S.f !== null && mine && p.f > S.f, below = S.f !== null && mine && p.f < S.f;
-      let o = out ? .09 : above ? .02 : below ? .12 : p.b === 'x' ? .5 : 1;
-      if (q && !S.sel && !out) o = q.has(p.zone) ? 1 : .13;
+      let o = p.e ? (p.e === 'all' ? S.f === null && !out : S.f === p.f && !out) ? 1 : 0 : out ? .09 : above ? .02 : below ? .12 : p.b === 'x' ? .5 : 1;
+      if (q && !S.sel && !out && !p.e) o = q.has(p.zone) ? 1 : .13;
       p.to = o;
       const on = S.sel && p.zone === S.sel.z, fade = S.sel && !on && S.f === p.f && p.zone;
       const hex = on ? '#f7d68a' : p.zone && q && !S.sel && S.cat && q.has(p.zone) ? CAT[S.cat][1] : p.hex;
@@ -431,8 +467,9 @@ function start3D() {
     }
     for (const l of L) {
       if (l.k === 'z') { l.show = S.sel ? l.z.b === S.b && l.z.f === S.f : q ? q.has(l.z.id) : (!S.b || l.z.b === S.b) && (S.f === null || l.z.f === S.f); l.s.classList.toggle('mini', !S.b && S.f === null && !q); l.s.classList.toggle('on', !!S.sel && S.sel.z === l.z.id); l.pr = S.sel && S.sel.z === l.z.id ? 2 : 1; const x = l.pr === 2 ? S.sel.name : l.t; const em = l.s.lastChild; if (em.textContent !== x) { em.textContent = x; l.w = 0; } const mini = !S.b && S.f === null && !q; if (l.mini !== mini) { l.mini = mini; l.w = 0; } }
+      else if (l.k === 'e') l.show = S.b === l.b && S.f === l.f;
       else l.show = l.k === 'b' ? !S.b : S.f === null && !q && !S.b;
-      if (l.k === 'b') l.pr = 3; if (l.k === 's') l.pr = 0;
+      if (l.k === 'b') l.pr = 3; if (l.k === 's') l.pr = 0; if (l.k === 'e') l.pr = l.t[0] === '↑' ? .6 : .5;
     }
     L.sort((a, b) => b.pr - a.pr);
     kick();
@@ -463,7 +500,13 @@ function start3D() {
     }
     for (const l of L) {
       let vis = l.show;
-      if (vis) {
+      if (vis && l.k === 'e') { // Rolltreppen: neben der Treppe, wo Platz ist
+        const v = l.v.clone().project(cam), w = l.w || (l.w = l.s.offsetWidth), ax = (v.x + 1) / 2 * W - w / 2, ay = (1 - v.y) / 2 * F - 13;
+        const free = ([dx, dy], pad) => { const x = ax + dx, y = ay + dy; return x > 4 && x + w < W - right && y > 0 && y < H - 26 && !used.some(r => x < r[0] + r[2] + 2 + pad && r[0] < x + w + 2 + pad && y < r[1] + 26 + pad && r[1] < y + 26 + pad); };
+        if (!(l.up && l.at && free(l.at, 0))) l.at = v.z < 1 && [[0, -24], [0, 24], [44, 0], [-44, 0], [44, -24], [-44, -24], [44, 24], [-44, 24]].find(q => free(q, l.up ? 4 : 0));
+        vis = !!l.at;
+        if (vis) { const x = ax + l.at[0], y = ay + l.at[1]; used.push([x, y, w]); l.s.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
+      } else if (vis) {
         const v = l.v.clone().project(cam), w = l.w || (l.w = l.s.offsetWidth), h = 26;
         // Das Label deckt immer seinen Ort. Am Rand rückt es nur so weit, dass es ihn noch berührt; ist der Ort nicht im Bild, verschwindet es.
         const ax = (v.x + 1) / 2 * W, y0 = (1 - v.y) / 2 * F - h / 2, mid = ax - w / 2, far = Math.max(0, w / 2 - 14);
@@ -568,7 +611,7 @@ function start3D() {
     }
     if (named.size) { named = new Set(); kick(); }
     ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam);
-    const h = ray.intersectObjects(parts.filter(p => p.to > .3 && p.b !== 'x' && (p.zone || !S.b)).map(p => p.m))[0]; if (!h) return;
+    const h = ray.intersectObjects(parts.filter(p => p.to > .3 && p.b !== 'x' && !p.e && (p.zone || !S.b)).map(p => p.m))[0]; if (!h) return;
     const u = h.object.userData;
     if (u.zone && (S.b || S.f !== null || S.q || S.cat)) select((S.cat || S.q) && hits().find(p => p.z === u.zone) || P.find(p => p.z === u.zone));
     else if (!S.b) { S.b = u.b; draw(); frame(); }

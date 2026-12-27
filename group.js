@@ -235,10 +235,13 @@
     if (!live()) { G.id = b64(rnd(16)); G.until = ALWAYS; LOC.shared = true; if (LOC.on && !LOC.err) LOC.card(); else LOC.start(); }
     save(); show(); sync();
   }
-  const NOTE = () => '<p class="note">Nur wer den Link hat, sieht euch. Name, Ort und Auswahl im Programm werden auf dem Gerät verschlüsselt. Gesendet wird, solange die App offen ist' + (G?.w ? ' oder OwnTracks läuft' : '') + '. Danach bleibt dein letzter Standort mit Zeitangabe sichtbar, bis du das Zeigen ausschaltest oder die Gruppe verlässt, höchstens 7 Tage.</p>';
+  const NOTE = () => `<p class="note">Deinen Standort sieht nur, wer den Einladungslink hat. Name, Ort und Auswahl im Programm werden schon auf dem Handy verschlüsselt.</p><p class="note">Gesendet wird nur, solange die App offen ist${G?.w ? ' oder OwnTracks läuft' : ''}. Danach bleibt dein letzter Standort mit Zeitangabe stehen, höchstens 7 Tage.</p><p class="note">Er verschwindet, sobald du das Zeigen ausschaltest oder die Gruppe verlässt.</p>`;
   const HOME = APP ? '' : '<p class="note">Im Browser auf Teilen tippen und «Zum Home-Bildschirm» wählen. Die App hat einen eigenen Speicher, darum dort der Gruppe nochmals beitreten und den Einladungslink einfügen.</p>';
   // Eine Website darf im Hintergrund keinen Standort lesen. Wer will, lässt das OwnTracks machen.
+  // Solange es klappt, braucht es die Anleitung nicht (OwnTracks meldet sich auch ohne Bewegung alle paar Minuten)
+  const fresh = () => track && Date.now() - shift - track < 600000;
   function more() {
+    if (fresh() && !help) return '';
     const s = track ? `OwnTracks hat ${age(track)} gesendet` : G.w ? 'Von OwnTracks ist noch nichts angekommen' : 'Mit der Gratis-App OwnTracks';
     const b = `<button class="sw" data-g="help" aria-expanded="${help}"><span><b>Auch bei geschlossener App</b><small>${s}</small></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${help ? 'M4 13l6-6 6 6' : 'M4 7l6 6 6-6'}"/></svg></button>`;
     if (!help) return b;
@@ -266,7 +269,7 @@
   };
   const flip = (g, on, t, x) => `<button class="sw" role="switch" aria-checked="${on}" data-g="${g}"><span><b>${t}</b><small>${esc(x)}</small></span><u></u></button>`;
   function share() {
-    const on = live(), until = !on ? '' : G.until === ALWAYS ? ', bis du es ausschaltest' : ', bis ' + new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' }).format(G.until) + ' Uhr';
+    const on = live(), until = !on ? '' : fresh() ? ', auch bei geschlossener App' : G.until === ALWAYS ? ', bis du es ausschaltest' : ', bis ' + new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' }).format(G.until) + ' Uhr';
     return flip('share', on, 'Der Gruppe zeigen, wo ich bin', !on ? 'Zurzeit sieht dich niemand' : LOC.err ? 'Kein Zugriff auf den Standort' : !LOC.now ? 'Standort wird gesucht …' : `Sichtbar als ${G.name}${until}`);
   }
   // Bereich "Einstellungen": alles, was man einmal einstellt, an einem Ort

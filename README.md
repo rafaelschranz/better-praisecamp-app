@@ -14,6 +14,7 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 - Öffnungszeiten und was gerade läuft oder als Nächstes kommt
 - Lagepläne zu jedem Bereich
 - "Wo bin ich?": ungefährer Standort mit Genauigkeitskreis, Halle und Stock erkennt die App selbst (Lage und gemessene Höhe), von Hand lässt es sich korrigieren. Wer den Standort einmal erlaubt hat, sieht ihn beim Öffnen sofort. Der Standort bleibt auf dem Gerät, ausser du zeigst ihn in einer Gruppe.
+- Rolltreppen stehen in `ESC` in `app.js`. Im CCB und in Halle 1 Süd stammen sie aus Plänen der Messe Basel, in Halle 1 Nord und Halle 2 ist die Lage nur ungefähr. Zahlen an den Rolltreppen (`↑ 1`, `↓ EG`) erscheinen, sobald eine Halle und ein Stock gewählt sind.
 
 ## Gruppe
 
