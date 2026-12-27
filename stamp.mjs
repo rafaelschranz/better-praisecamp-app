@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
-const sum = s => createHash('sha256').update(s).digest('hex').slice(0, 8);
+const sum = s => createHash('sha256').update(s).digest('hex').slice(0, 10);
 const JS = ['info.js', 'data.js', 'app.js', 'locate.js', 'events.js', 'plan.js', 'countdown.js', 'group.js'];
 const stamp = (text, q) => JS.reduce((t, f) => t.replace(new RegExp(`${q}${f.replace('.', '\\.')}(\\?v=\\w+)?${q}`), `${q}${f}?v=${sum(read(f))}${q}`), text);
 const page = stamp(read('index.html'), '"'), sw = stamp(read('sw.js'), "'").replace(/VERSION = '\w*'/, `VERSION = '${sum(page)}'`);

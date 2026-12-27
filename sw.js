@@ -2,11 +2,32 @@
 // Der Speicher springt nur ein, wenn das Netz fehlt oder länger als 2,5 Sekunden braucht.
 // Die Skripte tragen eine Prüfsumme (?v=…, siehe stamp.mjs). Seite und Skripte werden nur zusammen gespeichert,
 // so passen sie immer zueinander. VERSION sorgt dafür, dass der Browser jede neue Seite bemerkt.
-const CACHE = 'better-praisecamp-files', WAIT = 2500, VERSION = 'a1af1560';
-const FILES = ['./', 'info.js?v=6e35d2c0', 'data.js?v=d87c4a05', 'app.js?v=9a4971e4', 'locate.js?v=e2948efe', 'events.js?v=c5088c36', 'plan.js?v=dd07640d', 'countdown.js?v=8422763b', 'group.js?v=81cb4c25', 'lib/nacl-fast.min.js', 'manifest.webmanifest', 'icons/192.png'];
+const CACHE = 'better-praisecamp-files', WAIT = 2500, VERSION = 'aba0c0b1ba';
+const FILES = ['./', 'info.js?v=6e35d2c0ed', 'data.js?v=d87c4a058e', 'app.js?v=9a4971e48b', 'locate.js?v=e2948efe12', 'events.js?v=c5088c3637', 'plan.js?v=dd07640d5f', 'countdown.js?v=55f7079505', 'group.js?v=81cb4c2591', 'lib/nacl-fast.min.js', 'manifest.webmanifest', 'icons/192.png'];
 const LIBS = ['https://cdnjs.cloudflare.com', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' }))))); });
+// Während ein Deployment anläuft, kann ein Server zur neuen Adresse (?v=…) noch die alte Datei liefern. Darum gilt ein
+// Skript nur, wenn sein Inhalt zur Prüfsumme passt, sonst wird es nochmals geholt und nie gespeichert.
+const fits = async (r, url) => {
+  const u = new URL(url, location), v = u.searchParams.get('v'); if (!v || u.origin !== location.origin) return true;
+  const h = await crypto.subtle.digest('SHA-256', await r.clone().arrayBuffer());
+  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('').startsWith(v);
+};
+const get = async (req, url, opt) => {
+  for (let i = 0; ; i++) {
+    const r = await fetch(i ? url : req, i ? { cache: 'reload' } : opt), ok = r.type === 'opaque' || (r.ok && await fits(r, url));
+    if (ok || i > 3 || !r.ok) return { r, ok };
+    await new Promise(t => setTimeout(t, 600 * (i + 1)));
+  }
+};
+
+self.addEventListener('install', e => {
+  self.skipWaiting();
+  e.waitUntil((async () => {
+    const all = await Promise.all(FILES.map(async f => { const { r, ok } = await get(f, f, { cache: 'no-cache' }); if (!ok) throw new Error(f); return [f, r]; }));
+    const c = await caches.open(CACHE); await Promise.all(all.map(([f, r]) => c.put(f, r)));
+  })());
+});
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
 self.addEventListener('fetch', e => {
@@ -16,14 +37,14 @@ self.addEventListener('fetch', e => {
   // Fremde Dateien haben die Version im Namen, Lagepläne ändern sich kaum: zuerst der Speicher
   const stored = !own || u.pathname.startsWith('/plan/') || u.searchParams.has('v');
   const load = async () => {
-    const r = await fetch(e.request);
-    if ((r.ok || r.type === 'opaque') && key !== './') { const c = r.clone(); e.waitUntil(caches.open(CACHE).then(x => x.put(key, c)).catch(() => {})); }
+    const { r, ok } = await get(e.request, e.request.url);
+    if (ok && key !== './') { const c = r.clone(); e.waitUntil(caches.open(CACHE).then(x => x.put(key, c)).catch(() => {})); }
     return r;
   };
   e.respondWith((async () => {
     const old = await caches.match(key);
-    if (stored && old) return old;
-    if (!old) return load();
+    if (stored && old && (old.type === 'opaque' || await fits(old, e.request.url))) return old;
+    if (!old || stored) return load();
     const net = load(); e.waitUntil(net.catch(() => {}));
     return Promise.race([net, new Promise(r => setTimeout(r, WAIT, old))]).then(r => r.ok ? r : old).catch(() => old);
   })());

@@ -113,3 +113,4 @@
   addEventListener('view', show);
   if (S.view === 'programm') { view('programm'); hash('', true); }
 })();
+window.ready = true; // siehe Rettung in index.html

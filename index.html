@@ -127,14 +127,18 @@ body:not(.fr) #rst,.fr .find,.fr .chips,.fr #bl,.mcd .find,.mcd .chips,.mcd #vie
 // Bleibt das iPhone-Fenster trotzdem zu kurz, lieber den Streifen in Kauf nehmen als eine abgeschnittene Navigation
 if(navigator.standalone){const root=document.documentElement,check=()=>{if(document.activeElement?.matches('input,textarea'))return;root.classList.remove('short');root.classList.toggle('short',document.body.offsetHeight-innerHeight>4)};setTimeout(check,2500);addEventListener('orientationchange',()=>setTimeout(check,1500))}
 </script>
-<script src="info.js?v=6e35d2c0"></script>
-<script src="data.js?v=d87c4a05"></script>
-<script src="app.js?v=9a4971e4"></script>
-<script src="locate.js?v=e2948efe"></script>
-<script src="events.js?v=c5088c36"></script>
-<script src="plan.js?v=dd07640d"></script>
-<script src="countdown.js?v=8422763b"></script>
-<script src="group.js?v=81cb4c25"></script>
+<script src="info.js?v=6e35d2c0ed"></script>
+<script src="data.js?v=d87c4a058e"></script>
+<script src="app.js?v=9a4971e48b"></script>
+<script src="locate.js?v=e2948efe12"></script>
+<script src="events.js?v=c5088c3637"></script>
+<script src="plan.js?v=dd07640d5f"></script>
+<script src="countdown.js?v=55f7079505"></script>
+<script src="group.js?v=81cb4c2591"></script>
+<script>
+// Rettung: Fehlt ein Skript oder passt es nicht zu dieser Seite, Gespeichertes wegwerfen und neu laden (höchstens dreimal, nur mit Netz)
+if(!window.ready){const n=+sessionStorage.rettung||0;if(n<3)setTimeout(async()=>{try{if(!(await fetch('./?neu='+Date.now(),{cache:'no-store'})).ok)return;sessionStorage.rettung=n+1;if('caches' in window){const c=await caches.open('better-praisecamp-files');for(const q of await c.keys())if(/\/$|\.js$/.test(new URL(q.url).pathname))await c.delete(q)}for(const r of await navigator.serviceWorker?.getRegistrations()||[])await r.unregister();location.reload()}catch{}},n*2500+300)}else sessionStorage.removeItem('rettung');
+</script>
 <script>const T3=document.createElement('script');T3.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';T3.onload=()=>start3D();T3.onerror=()=>{document.getElementById('msg').textContent='Das 3D-Modell konnte nicht geladen werden. Die Liste und die Lagepläne funktionieren trotzdem.'};document.body.append(T3);
 if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(r=>setTimeout(()=>r.active?.postMessage({plans:[...new Set(ZONES.flatMap(z=>z[4]))].map(f=>`plan/${f}.webp`),libs:[T3.src,document.querySelector('link[rel=stylesheet]').href]}),5000))})
 // Kommst du zur App zurück und gibt es eine neue Fassung, lädt sie sich selbst neu (pro Fassung einmal, nie beim Tippen)
