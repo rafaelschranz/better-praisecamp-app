@@ -52,6 +52,7 @@ Danach http://localhost:8000 öffnen. Die Gruppen brauchen zusätzlich die Funkt
 | Datei | Inhalt |
 |---|---|
 | `index.html` | Seite und Gestaltung |
+| `plan.js` | «Ich gehe hin»: Angebote auswählen, wer aus der Gruppe wohin geht |
 | `app.js` | 3D-Modell, Suche, Liste und Detailansicht |
 | `data.js` | Bereiche, Orte mit Öffnungszeiten und Programm |
 | `locate.js` | Standort, Lage und Höhen der Hallen |

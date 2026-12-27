@@ -36,6 +36,7 @@
     try {
       const u = raw(c), d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12), additionalData: utf(id) }, k.key, u.slice(12))));
       const n = String(d.n || '').trim().slice(0, 20); if (!n) return null;
+      if (typeof d.p === 'string') return { n, h: PICK[d.h] ? +d.h : 0, m: String(d.m || ''), plan: new Set(d.p.split('.').slice(0, 80)) }; // Auswahl im Programm
       const w = /^[\w-]{22}$/.test(d.w?.i) && /^[\w-]{32}$/.test(d.w?.k) ? { i: d.w.i, k: d.w.k } : undefined;
       const h = PICK[d.h] ? +d.h : undefined; // selbst gewählte Farbe
       const o = d.k && Math.abs(d.o) <= 40 ? +d.o : undefined; // Abgleich der Höhe auf dem Gerät
@@ -78,7 +79,21 @@
   const place = d => d.far ? 'nicht auf dem Gelände' : !d.b ? 'draussen bei den Hallen' : `${BLD[d.b]}, ${d.f === null ? 'Stock unbekannt' : (d.g ? 'zuletzt ' : '') + FL(d.f)}`;
   const age = t => { const n = Math.max(0, Math.floor((Date.now() - shift - t) / 6e4)); return n < 1 ? 'gerade eben' : n < 60 ? `vor ${n} Min.` : n < 1440 ? `vor ${Math.floor(n / 60)} Std.` : n < 2880 ? 'vor 1 Tag' : `vor ${Math.floor(n / 1440)} Tagen`; };
   // Wer drei Minuten lang in keiner Antwort mehr vorkommt, ist weg
-  const others = () => [...seen].filter(([id, e]) => e.d && id !== G?.id && got - e.s < 180000).sort((a, b) => a[1].d.n.localeCompare(b[1].d.n));
+  const others = () => [...seen].filter(([id, e]) => e.d && !e.d.plan && id !== G?.id && got - e.s < 180000).sort((a, b) => a[1].d.n.localeCompare(b[1].d.n));
+
+  // Auswahl im Programm: ein eigener Eintrag pro Person, damit sie auch ohne Standort sichtbar ist
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+  const plans = () => [...seen].filter(([id, e]) => e.d?.plan && id !== G?.pid && got - e.s < 180000 && !same(e.d.n, G.name)).sort((a, b) => b[1].t - a[1].t).filter(([, e], i, a) => a.findIndex(x => same(x[1].d.n, e.d.n)) === i).sort((a, b) => a[1].d.n.localeCompare(b[1].d.n));
+  const planOnly = () => plans().filter(([, e]) => !others().some(([id, o]) => id === e.d.m || same(o.d.n, e.d.n)));
+  const spread = () => PLAN.group(G ? { color: PICK[G.h ?? auto(G.id)] } : null, G ? plans().map(([, e]) => ({ name: e.d.n, color: PICK[e.d.h], p: e.d.plan })) : []);
+  let planLast = '', planAt = 0;
+  async function sendPlan(k) {
+    const p = PLAN.pack; if (!p && !G.pid) return;
+    if (!G.pid) { G.pid = b64(rnd(16)); save(); }
+    const g = G, d = { n: g.name, h: g.h ?? auto(g.id), m: g.id, p }, s = JSON.stringify([g.pid, d]); if (s === planLast) return;
+    const a = await call(k.room, { i: g.pid, k: 1, c: await seal(k, g.pid, d) }); if (G !== g) { leave(k.room, g.pid); return; }
+    planLast = s; planAt = Date.now(); await take(k, a);
+  }
 
   async function call(room, body) {
     // In vollen Hallen hängen Anfragen manchmal, nach zwölf Sekunden lieber neu versuchen
@@ -110,9 +125,11 @@
     for (const [id, e] of items) if (!seen.has(id) || seen.get(id).t <= e.t) seen.set(id, e);
     adm = a.adm || ''; await known(G?.a);
     if (G?.code !== k.code) return;
-    if (a.m.some(e => e[0] === G.id && e[3] === -1)) { // vom Admin entfernt
+    if (a.m.some(e => (e[0] === G.id || e[0] === G.pid) && e[3] === -1)) { // vom Admin entfernt
       G = null; forget(); out = true; edit = manage = false; last = ''; LOC.shared = false; seen.clear(); tint(); save(); LOC.card(); draw(); return;
     }
+    // Ging der eigene Eintrag im Speicher verloren, nochmals schicken
+    if (G.pid && planLast && Date.now() - planAt > 10000 && !a.m.some(e => e[0] === G.pid && e[2])) { if (a.m.some(e => e[0] === G.pid)) G.pid = undefined; planLast = ''; }
     // Auf einem anderen Gerät übernommen: hier nicht mehr zeigen
     if (live() && a.m.some(e => e[0] === G.id && !e[2])) { G.until = 0; last = ''; LOC.shared = false; save(); LOC.card(); }
     // Gleiche OwnTracks-Verbindung unter einer alten Kennung: das bin sicher ich
@@ -153,6 +170,7 @@
             await take(k, a);
           }
         }
+        if (G === me) await sendPlan(k);
         if (now || Date.now() - got > 15000) await take(k, await call(k.room));
         if (G?.a && !adm && G.code === k.code) await take(k, await call(k.room, { a: G.a }));
       }
@@ -168,6 +186,7 @@
 
   let old = '';
   function show() {
+    spread();
     const o = others(), old30 = e => Date.now() - shift - e.t > 18e5, key = JSON.stringify(o.map(([id, e]) => [id, e.d, old30(e) && age(e.t)]));
     if (key !== old) { old = key; showPals(o.filter(([, e]) => !e.d.far).map(([id, e]) => [id, e.d, old30(e) ? ' · ' + age(e.t) : '']).map(([id, d, since]) => ({ id, name: d.n + since, color: color(id, d.h), at: d.b ? (d.f === null ? BLD[d.b] : FL(d.f)) : 'draussen', b: d.b, f: d.f ?? 0, x: d.x, y: d.y }))); }
     if (S.pals && !S.sel && !S.q && !S.cat && !(document.activeElement?.tagName === 'INPUT' && $('pan').contains(document.activeElement))) { const h = people(); if ($('pan').dataset.h !== h) { const y = $('pan').scrollTop, f = document.activeElement?.dataset?.g; $('pan').innerHTML = h; $('pan').dataset.h = h; $('pan').scrollTop = y; if (f) document.querySelector(`#pan [data-g="${f}"]`)?.focus({ preventScroll: true }); } }
@@ -190,7 +209,8 @@
   }
   async function kick(id) {
     const w = seen.get(id)?.d?.w?.i, k = keys; ask = '';
-    try { await take(k, await call(k.room, { i: id, c: '', w, a: G.a, z: 1 })); } catch { state = 'Entfernen hat nicht geklappt. Versuche es nochmals.'; }
+    const d = seen.get(id)?.d, all = [id, ...(d?.plan ? [] : [...seen].filter(([i, e]) => e.d?.plan && i !== G.pid && (e.d.m === id || (d && same(e.d.n, d.n)))).map(([i]) => i))];
+    try { for (const i of all) await take(k, await call(k.room, { i, c: '', w: i === id ? w : undefined, a: G.a, z: 1 })); } catch { state = 'Entfernen hat nicht geklappt. Versuche es nochmals.'; }
     show();
   }
   const twin = o => o.find(([, e]) => e.d.n.toLowerCase() === G.name.toLowerCase());
@@ -201,7 +221,7 @@
     if (!live()) { G.id = b64(rnd(16)); G.until = ALWAYS; LOC.shared = true; if (LOC.on && !LOC.err) LOC.card(); else LOC.start(); }
     save(); show(); sync();
   }
-  const NOTE = () => '<p class="note">Nur wer den Link hat, sieht euch. Name und Ort werden auf dem Gerät verschlüsselt. Gesendet wird, solange die App offen ist' + (G?.w ? ' oder OwnTracks läuft' : '') + '. Danach bleibt dein letzter Standort mit Zeitangabe sichtbar, bis du das Zeigen ausschaltest oder die Gruppe verlässt, höchstens 7 Tage.</p>';
+  const NOTE = () => '<p class="note">Nur wer den Link hat, sieht euch. Name, Ort und Auswahl im Programm werden auf dem Gerät verschlüsselt. Gesendet wird, solange die App offen ist' + (G?.w ? ' oder OwnTracks läuft' : '') + '. Danach bleibt dein letzter Standort mit Zeitangabe sichtbar, bis du das Zeigen ausschaltest oder die Gruppe verlässt, höchstens 7 Tage.</p>';
   const HOME = APP ? '' : '<p class="note">Als App aufs Handy: im Browser auf Teilen tippen und «Zum Home-Bildschirm» wählen. Die App hat einen eigenen Speicher, darum dort der Gruppe nochmals beitreten und den Einladungslink einfügen.</p>';
   // Eine Website darf im Hintergrund keinen Standort lesen. Wer will, lässt das OwnTracks machen.
   function more() {
@@ -227,9 +247,10 @@
     const info = !on ? 'Zurzeit sieht dich niemand' : LOC.err ? 'Kein Zugriff auf den Standort' : !LOC.now ? 'Standort wird gesucht …' : `Sichtbar als ${G.name}${until}`;
     const sw = `<button class="sw" role="switch" aria-checked="${on}" data-g="share"><span><b>Meinen Standort zeigen</b><small>${esc(info)}</small></span><u></u></button>`;
     const tw = twin(o), dup = tw ? `<p class="tx">«${esc(tw[1].d.n)}» heisst wie du. Bist du das aus einem anderen Tab oder Browser?</p><button class="bt q" data-g="twin">Das bin ich, nur hier zeigen</button>` : '';
-    const them = o.length ? `<h2>Deine Gruppe</h2><div class="gr">${o.map(([id, e]) => `<button class="p pp" ${manage ? `data-g="kick" data-k="${id}"` : `data-g="${id}"`} style="--c:${color(id, e.d.h)}"${e.d.far && !manage ? ' disabled' : ''}><i>${esc([...e.d.n][0].toUpperCase())}</i><span><b>${esc(e.d.n)}</b><small>${esc(place(e.d))}</small></span><span class="st${manage ? ' rm' : ''}">${!manage ? age(e.t) : ask === id ? 'Wirklich entfernen?' : 'Entfernen'}</span></button>`).join('')}</div>${boss() ? `<button class="bt q" data-g="manage">${manage ? 'Fertig' : 'Personen entfernen'}</button>` : ''}${dup}` : `<p class="tx">${got ? 'Noch zeigt niemand sonst den Standort.' : 'Deine Freunde werden geladen …'}</p>`;
+    const only = boss() ? planOnly() : [];
+    const them = o.length || only.length ? `<h2>Deine Gruppe</h2><div class="gr">${[...o, ...(manage || !o.length ? only : [])].map(([id, e]) => `<button class="p pp" ${manage ? `data-g="kick" data-k="${id}"` : `data-g="${id}"`} style="--c:${color(id, e.d.h)}"${(e.d.far || e.d.plan) && !manage ? ' disabled' : ''}><i>${esc([...e.d.n][0].toUpperCase())}</i><span><b>${esc(e.d.n)}</b><small>${e.d.plan ? 'zeigt keinen Standort' : esc(place(e.d))}</small></span><span class="st${manage ? ' rm' : ''}">${!manage ? age(e.t) : ask === id ? 'Wirklich entfernen?' : 'Entfernen'}</span></button>`).join('')}</div>${boss() ? `<button class="bt q" data-g="manage">${manage ? 'Fertig' : 'Personen entfernen'}</button>` : ''}${dup}` : `<p class="tx">${got ? 'Noch zeigt niemand sonst den Standort.' : 'Deine Freunde werden geladen …'}</p>`;
     // Solange du nicht zeigst, steht der Schalter zuoberst, danach die Leute
-    return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && o.length ? them + '<br>' + sw + mine() + more() : sw + mine() + (on ? more() : '') + them}
+    return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && o.length ? them + PLAN.list() + '<br>' + sw + mine() + more() : sw + mine() + (on ? more() : '') + them + PLAN.list()}
 <div class="bts"><button class="bt" data-g="invite">Freunde einladen</button><button class="bt q" data-g="leave">${sure ? 'Wirklich verlassen?' : 'Gruppe verlassen'}</button></div>${got ? admin() : ''}${boss() ? '<p class="note">Wer entfernt wurde, kann mit dem Einladungslink wieder beitreten. Willst du das verhindern, erstelle eine neue Gruppe.</p>' : ''}${NOTE()}${HOME}`;
   };
 
@@ -248,14 +269,16 @@
     const name = $('gn').value.trim().slice(0, 20); if (!name) return;
     const secret = $('gp')?.value.trim() || ''; document.activeElement?.blur(); const code = invite || b64(rnd(16)), first = !invite, a = first ? secret ? await fromPw(secret, code) : b64(rnd(16)) : undefined;
     if (G && live()) await hide();
-    G = { code, name, h: G?.h, id: b64(rnd(16)), until: 0, a, p: first && secret ? 1 : undefined }; pw = null; pwErr = ''; edit = manage = out = false; adm = ''; draft = null; invite = ''; seen.clear(); help = false; track = got = sent = 0; last = ''; sure = false; save(); draw(); sync(true);
+    if (G?.pid) leave((await derive(G.code)).room, G.pid);
+    planLast = ''; G = { code, name, h: G?.h, id: b64(rnd(16)), until: 0, a, p: first && secret ? 1 : undefined }; pw = null; pwErr = ''; edit = manage = out = false; adm = ''; draft = null; invite = ''; seen.clear(); help = false; track = got = sent = 0; last = ''; sure = false; save(); draw(); sync(true);
   });
   $('pan').addEventListener('input', e => { if (e.target.id === 'nn') draft = e.target.value; if (e.target.id === 'np') pw = e.target.value; });
   $('pan').addEventListener('click', async e => {
     const b = e.target.closest('[data-g]'), g = b?.dataset.g; if (!g) return;
     if (g !== 'leave') sure = false;
     if (g !== 'kick') ask = '';
-    if (g === 'no') { invite = ''; draw(); }
+    if (g === 'prog') { hash('countdown'); openView('countdown'); }
+    else if (g === 'no') { invite = ''; draw(); }
     else if (g === 'manage') { manage = !manage; show(); }
     else if (g === 'kick') { if (ask === b.dataset.k) await kick(ask); else { ask = b.dataset.k; show(); } }
     else if (g === 'adm') { pw = pw === null ? '' : null; pwErr = ''; show(); }
@@ -276,11 +299,12 @@
       try { await navigator.clipboard.writeText(url); b.textContent = 'Link kopiert'; } catch { b.textContent = url; }
     } else if (g === 'leave') {
       if (!sure) { sure = true; show(); return; }
-      sure = false; if (live()) await hide(); G = null; forget(); edit = manage = false; pw = null; tint(); seen.clear(); LOC.card(); save(); show(); sync();
+      sure = false; if (live()) await hide(); if (G.pid) leave((await derive(G.code)).room, G.pid); planLast = ''; G = null; forget(); edit = manage = false; pw = null; tint(); seen.clear(); LOC.card(); save(); show(); sync();
     } else { const d = seen.get(g)?.d; if (d) { S.b = d.b; S.f = d.b ? d.f : null; draw(); frame(); namePal(g); } }
   });
 
   // Standort ausgeschaltet heisst auch: nicht mehr zeigen
+  addEventListener('plan', () => { if (G) sync(); show(); });
   let was = false;
   addEventListener('loc', () => { if (was && !LOC.on && live()) hide().then(() => { show(); sync(); }); was = LOC.on; if (G) { show(); sync(); } });
   // Mehrere Tabs teilen sich eine Gruppe. Was in einem geändert wird, gilt auch in den anderen.

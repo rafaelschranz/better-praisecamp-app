@@ -120,7 +120,7 @@ let LOC;
     if (!M.on) { document.body.classList.remove('lm'); return; }
     const chip = (a, v, t, on) => `<button data-${a}="${v}" aria-pressed="${on}">${t}</button>`, x = M.fix, far = isFar();
     let o = '', open = false;
-    if (M.err) o = `<p>${M.err}</p>`;
+    if (M.err) o = `<p>${M.err}</p><div class="rw">${chip('again', 1, 'Nochmals versuchen', false)}</div>`;
     else if (!x) o = '<p>Standort wird gesucht …</p>';
     else if (far) o = '<p>Du bist nicht in der Nähe der Messe Basel.</p>';
     else {
@@ -175,7 +175,7 @@ let LOC;
       card();
     }, e => {
       if (e.code === 1 && M.quiet && !LOC.shared) { stop(); return; }
-      if (e.code === 1) M.err = 'Kein Zugriff auf den Standort. Erlaube ihn in den Einstellungen deines Browsers und versuche es nochmals.' + (navigator.standalone ? ' Klappt es in der App nicht, öffne die Seite im Browser.' : '');
+      if (e.code === 1) M.err = '<b>Kein Zugriff auf den Standort</b> ' + (/iPhone|iPad/.test(navigator.userAgent) ? 'Einstellungen, Datenschutz & Sicherheit, Ortungsdienste, Safari-Websites: «Beim Verwenden der App» und «Genauer Standort» einschalten.' + (navigator.standalone ? ' Ist das schon so, verweigert das iPhone ihn nur der App auf dem Home-Bildschirm. Öffne dann den Einladungslink in Safari.' : '') : 'Erlaube ihn in den Einstellungen deines Browsers.');
       else if (!M.fix) M.err = 'Dein Standort ist gerade nicht verfügbar. Die App versucht es weiter.';
       card();
     }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
@@ -194,10 +194,11 @@ let LOC;
     return { g, b: hit?.b || '', f: n, x: q[0], y: q[1], a: Math.round(acc) };
   }
   // Für group.js: Zustand lesen, einschalten, nach einer Pause neu messen
-  LOC = { shared: false, start, card, at, plane(b, l, f) { (group[b] ||= {})[l] = f; }, learn(o) { if (M.on && !M.cal && Number.isFinite(o)) { M.off = o; M.grp = true; } }, get on() { return M.on; }, get auto() { try { return localStorage.getItem(AUTO); } catch { return null; } }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation) { M.fresh = false; listen(false); } },
+  LOC = { shared: false, start, card, at, plane(b, l, f) { (group[b] ||= {})[l] = f; }, learn(o) { if (M.on && !M.cal && Number.isFinite(o)) { M.off = o; M.grp = true; } }, get on() { return M.on; }, get auto() { try { return localStorage.getItem(AUTO); } catch { return null; } }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation) { M.fresh = false; listen(!M.fix); } },
     get now() { return M.on && M.fix && M.fresh ? (isFar() ? { far: 1 } : { b: M.b, f: M.f, x: +M.pos[0].toFixed(1), y: +M.pos[1].toFixed(1), a: Math.round(M.fix.acc), ...(own[M.b]?.[M.fix.floor] === M.f && M.f !== null && { l: M.fix.floor }), ...(M.cal && { o: +M.off.toFixed(1), k: 1 }) }) : null; } };
   $('loc').onclick = () => M.on ? stop() : start();
   $('me').onclick = e => {
+    if (e.target.closest('[data-again]')) { M.err = ''; card(); listen(!M.fix); return; }
     const d = e.target.closest('button')?.dataset; if (!d) return;
     if (d.stop) { stop(); return; }
     if (d.ed) { M.edit = true; M.quiet = false; }

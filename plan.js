@@ -1,0 +1,39 @@
+// "Ich gehe hin": Angebote aus dem Programm auswählen und sehen, wer aus der Gruppe wo hingeht.
+// Die Auswahl liegt auf diesem Gerät. In einer Gruppe schickt group.js sie verschlüsselt an die anderen.
+const PLAN = (() => {
+  const KEY = 'better-praisecamp-plan', ITEMS = new Map(), SHORT = { 27: 'So', 28: 'Mo', 29: 'Di', 30: 'Mi', 31: 'Do', 32: 'Fr' };
+  // Kurze Kennung aus Tag, Beginn und Titel. Ändert sich eines davon im Programm, fällt eine alte Auswahl weg.
+  const id = (d, a, t) => { let h = 2166136261; for (const c of `${d}|${a}|${t}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0).toString(36); };
+  const add = (d, a, b, t, slug) => { const k = id(d, a, t); if (!ITEMS.has(k)) ITEMS.set(k, { k, d, a, b, t, slug }); return k; };
+  for (const x of EVENTS) add(x[0], x[1], x[2], x[3], placeOf(x)?.slug);
+  // Programmpunkte ohne einzelne Angebote, bei denen man trotzdem die Wahl hat
+  const CHOICE = /^(Morgensport|Strasseneinsatz|Jesus-Marsch|SPEAKER|Konzert|Ü18 Lounge)|Night/;
+
+  let mine = new Set(), friends = [], me = null;
+  const load = () => { try { mine = new Set(JSON.parse(localStorage.getItem(KEY)) || []); } catch { mine = new Set(); } };
+  load();
+  const tell = () => dispatchEvent(new Event('plan'));
+  addEventListener('storage', e => { if (e.key === KEY) { load(); tell(); } });
+
+  const span = x => [min(x.a), x.b ? min(x.b) : min(x.a) + 60];
+  const open = x => { const n = now(); return x.d > n.day || (x.d === n.day && n.m < span(x)[1]); };
+  const who = k => [...(mine.has(k) ? [{ name: 'Du', color: me?.color || '#2f8fff' }] : []), ...friends.filter(f => f.p.has(k))];
+  const names = a => { const n = a.map(x => x.name), l = n.length > 4 ? [...n.slice(0, 3), `${n.length - 3} weitere`] : n; return l.length > 1 ? l.slice(0, -1).join(', ') + ' und ' + l.at(-1) : l[0]; };
+  // Farbpunkte und Namen
+  const crowd = k => { const a = who(k); return a.length ? `<span class="gw"><span class="dots" aria-hidden="true">${a.slice(0, 6).map(x => `<i style="--c:${x.color}"></i>`).join('')}</span><span>${esc(names(a))}</span></span>` : ''; };
+  // Was du zur gleichen Zeit auch noch gewählt hast
+  const clash = k => { const x = ITEMS.get(k); if (!x || !mine.has(k)) return ''; const [a, b] = span(x), o = [...mine].map(i => ITEMS.get(i)).find(y => y && y !== x && y.d === x.d && span(y)[0] < b && a < span(y)[1]); return o ? `<span class="cl2">Gleichzeitig gewählt: ${esc(o.t)}</span>` : ''; };
+  const tick = k => { const on = mine.has(k); return `<button class="go" data-pick="${k}" aria-pressed="${on}" aria-label="${on ? 'Du gehst hin' : 'Ich gehe hin'}: ${esc(ITEMS.get(k).t)}"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${on ? 'M4 10.500l4 4 8-9' : 'M10 4v12M4 10h12'}"/></svg></button>`; };
+  // Übersicht für den Bereich "Freunde"
+  function list() {
+    const a = [...ITEMS.values()].filter(x => open(x) && who(x.k).length).sort((x, y) => x.d - y.d || x.a.localeCompare(y.a) || who(y.k).length - who(x.k).length);
+    return `<h2>Wer geht wohin</h2>${a.length ? `<div class="gr">${a.map(x => `<button class="p wh" ${x.slug ? `data-p="${x.slug}"` : 'data-g="prog"'}><time>${SHORT[x.d]}<br>${x.a}</time><span><b>${esc(x.t)}</b>${crowd(x.k)}</span></button>`).join('')}</div>` : '<p class="tx">Noch hat niemand etwas ausgewählt.</p>'}<button class="bt q" data-g="prog">Im Programm auswählen</button>`;
+  }
+  return {
+    id, add, CHOICE, who, crowd, clash, tick, list,
+    toggle(k) { if (!ITEMS.has(k)) return; mine.has(k) ? mine.delete(k) : mine.add(k); try { localStorage.setItem(KEY, JSON.stringify([...mine])); } catch {} tell(); },
+    // Nur was noch kommt, höchstens 60 Einträge
+    get pack() { return [...mine].filter(k => ITEMS.has(k) && open(ITEMS.get(k))).slice(-60).join('.'); },
+    group(self, others) { const s = JSON.stringify([self, others.map(f => [f.name, f.color, [...f.p]])]); if (s === this.last) return; this.last = s; me = self; friends = others; tell(); }
+  };
+})();
