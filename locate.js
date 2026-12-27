@@ -148,9 +148,28 @@ let LOC;
   }
   function go() { S.sel = null; S.cat = ''; S.q = $('q').value = ''; S.b = M.b; S.f = M.f; hash(''); draw(); frame(); }
   const reset = on => { Object.keys(M.wait).forEach(calm); Object.assign(M, { on, fix: null, b: '', f: null, sure: true, off: BIAS, cal: 0, refs: {}, picked: 0, grp: false, pend: false, hs: [], t: 0, lock: false, edit: false, err: '' }); };
-  function stop() { if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; reset(false); store(AUTO, '0'); showMe(null); card(); }
+  // Sparmodus: Wer eine Minute am gleichen Ort bleibt, wird nur noch ab und zu gemessen (20 Sekunden messen, dann Pause).
+  // Bewegst du dich oder wechselst du den Stock, misst die App wieder durchgehend. Im Hintergrund misst sie nie.
+  const STILL = 60000, LOOK = 20000; let nap = 0, woke = 0, spot = null;
+  const rest = until => { if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; nap = until; };
+  const wake = () => { if (!M.on || !nap) return; nap = 0; woke = Date.now(); listen(!M.fix); };
+  function pace() {
+    if (!M.on || M.err) return;
+    const t = Date.now(), away = S.view === 'programm';
+    if (nap) { if (t >= nap) wake(); return; }
+    if (!M.fix) return;
+    const p = M.fix.p; if (!spot || spot.b !== M.b || spot.f !== M.f || Math.hypot(p[0] - spot.p[0], p[1] - spot.p[1]) * GEO.m > Math.max(15, M.fix.acc * .6)) spot = { p, b: M.b, f: M.f, t };
+    const open = k => M.wait[k] && t - M.wait[k].t < 15000; // ein Wechsel, der noch bestätigt wird
+    if (M.edit || open('f') || open('b') || t - M.picked < STILL || t - woke < LOOK) return;
+    if (away && !LOC.shared) rest(Infinity); // im Programm braucht es den Standort nur für die Gruppe
+    else if (t - spot.t > STILL) rest(t + (away ? 120000 : 60000));
+  }
+  setInterval(pace, 5000);
+  addEventListener('view', () => { if (nap && S.view !== 'programm') wake(); });
+  document.addEventListener('visibilitychange', () => { if (!M.on) return; if (!document.hidden) wake(); else if (!M.err) rest(Infinity); });
+  function stop() { nap = 0; spot = null; if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; reset(false); store(AUTO, '0'); showMe(null); card(); }
   function start(quiet) { // quiet: von selbst beim Öffnen, dann bleibt die Ansicht, wie sie ist
-    reset(true); M.quiet = quiet === true;
+    reset(true); nap = 0; spot = null; woke = Date.now(); M.quiet = quiet === true;
     if (!M.quiet) { document.body.classList.remove('big'); openUp(); }
     if (!navigator.geolocation) { M.err = 'Dein Browser gibt keinen Standort weiter.'; card(); return; }
     card();
@@ -194,13 +213,14 @@ let LOC;
     return { g, b: hit?.b || '', f: n, x: q[0], y: q[1], a: Math.round(acc) };
   }
   // Für group.js: Zustand lesen, einschalten, nach einer Pause neu messen
-  LOC = { shared: false, start, card, at, plane(b, l, f) { (group[b] ||= {})[l] = f; }, learn(o) { if (M.on && !M.cal && Number.isFinite(o)) { M.off = o; M.grp = true; } }, get on() { return M.on; }, get auto() { try { return localStorage.getItem(AUTO); } catch { return null; } }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation) { M.fresh = false; listen(!M.fix); } },
+  LOC = { shared: false, start, card, at, plane(b, l, f) { (group[b] ||= {})[l] = f; }, learn(o) { if (M.on && !M.cal && Number.isFinite(o)) { M.off = o; M.grp = true; } }, get on() { return M.on; }, get auto() { try { return localStorage.getItem(AUTO); } catch { return null; } }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation) { M.fresh = false; nap = 0; woke = Date.now(); listen(!M.fix); } },
     get now() { return M.on && M.fix && M.fresh ? (isFar() ? { far: 1 } : { b: M.b, f: M.f, x: +M.pos[0].toFixed(1), y: +M.pos[1].toFixed(1), a: Math.round(M.fix.acc), ...(own[M.b]?.[M.fix.floor] === M.f && M.f !== null && { l: M.fix.floor }), ...(M.cal && { o: +M.off.toFixed(1), k: 1 }) }) : null; } };
   $('loc').onclick = () => M.on ? stop() : start();
   $('me').onclick = e => {
     if (e.target.closest('[data-again]')) { M.err = ''; card(); listen(!M.fix); return; }
     const d = e.target.closest('button')?.dataset; if (!d) return;
     if (d.stop) { stop(); return; }
+    if (!d.again) wake(); // zum Abgleichen braucht es eine frische Höhe
     if (d.ed) { M.edit = true; M.quiet = false; }
     if (d.mb && d.mb !== M.b) { calm('b'); calm('f'); Object.assign(M, { b: d.mb, f: null, lock: true, pend: false, t: Date.now(), edit: true }); }
     // Der angetippte Stock gleicht die Höhenmessung ab, danach geht es automatisch weiter

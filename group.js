@@ -147,6 +147,12 @@
     const why = navigator.onLine === false ? 'Dein Handy hat gerade kein Internet.' : m === 'langsam' ? 'Das Netz ist gerade zu langsam, nach 12 Sekunden kam keine Antwort.' : m === 'netz' ? 'Das Handy erreicht den Server gerade nicht.' : /^\d{3}$/.test(m) ? `Der Server meldet Fehler ${m}.` : `Fehler in der App: ${m.slice(0, 80)}.`;
     return `Keine Verbindung: ${why} ${got ? `Letzter Kontakt ${age(got - shift)}. ` : ''}Die App versucht es weiter.`;
   }
+  // Sparmodus: Im Programm und eine Minute nach der letzten Berührung reicht es, seltener nachzufragen.
+  // Der eigene Eintrag geht alle 90 Sekunden hinaus, die Antwort darauf bringt den Stand der Gruppe mit.
+  let touched = Date.now();
+  const every = () => S.view === 'programm' || Date.now() - touched > 60000 ? 100000 : 15000;
+  const awake = () => { touched = Date.now(); if (G && touched - got > 15000 && S.view !== 'programm') sync(); };
+  addEventListener('pointerdown', awake, { capture: true, passive: true }); addEventListener('view', () => { touched = Date.now(); if (G && touched - got > 15000) sync(true); });
   async function sync(now) {
     if (busy || document.hidden) return;
     busy = true;
@@ -171,7 +177,7 @@
           }
         }
         if (G === me) await sendPlan(k);
-        if (now || Date.now() - got > 15000) await take(k, await call(k.room));
+        if (now || Date.now() - got > every()) await take(k, await call(k.room));
         if (G?.a && !adm && G.code === k.code) await take(k, await call(k.room, { a: G.a }));
       }
       fails = 0;
@@ -228,7 +234,7 @@
     const s = track ? `OwnTracks hat ${age(track)} gesendet` : G.w ? 'Von OwnTracks ist noch nichts angekommen' : 'Mit der Gratis-App OwnTracks';
     const b = `<button class="sw" data-g="help" aria-expanded="${help}"><span><b>Auch bei geschlossener App</b><small>${s}</small></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${help ? 'M4 13l6-6 6 6' : 'M4 7l6 6 6-6'}"/></svg></button>`;
     if (!help) return b;
-    return `${b}<ol class="ol"><li>Lade OwnTracks fürs <a href="https://apps.apple.com/ch/app/owntracks/id692424691" target="_blank" rel="noopener">iPhone</a> oder für <a href="https://play.google.com/store/apps/details?id=org.owntracks.android" target="_blank" rel="noopener">Android</a>, öffne es und erlaube den Standort. Wähle «Immer», sobald das Handy danach fragt.</li><li>Tippe in OwnTracks oben links auf das «i», öffne die Einstellungen (Settings) und dort ganz unten «Remote Control». Schalte «Allow external configuration» ein.</li><li>Komm hierher zurück und tippe auf «Verbinden». OwnTracks fragt, ob es die Änderungen übernehmen soll.<br>${keys ? `<a class="bt" href="${esc(setup())}">Verbinden</a>` : ''}</li><li>Wähle in OwnTracks auf der Karte «Move» (deutsch «Bewegung»).</li><li>Schalte «Allow external configuration» wieder aus. Lass OwnTracks danach im Hintergrund offen und wisch es nicht weg.</li></ol><p class="tx">Das braucht mehr Akku. Unter 20 Prozent sendet OwnTracks nur noch selten. Den Stock erkennt die App an der Höhe, sofern OwnTracks sie misst. Sonst steht dort der zuletzt bekannte. Nach einem Gruppenwechsel musst du neu verbinden.</p>`;
+    return `${b}<ol class="ol"><li>Lade OwnTracks fürs <a href="https://apps.apple.com/ch/app/owntracks/id692424691" target="_blank" rel="noopener">iPhone</a> oder für <a href="https://play.google.com/store/apps/details?id=org.owntracks.android" target="_blank" rel="noopener">Android</a>, öffne es und erlaube den Standort. Wähle «Immer», sobald das Handy danach fragt.</li><li>Tippe in OwnTracks oben links auf das «i», öffne die Einstellungen (Settings) und dort ganz unten «Remote Control». Schalte «Allow external configuration» ein.</li><li>Komm hierher zurück und tippe auf «Verbinden». OwnTracks fragt, ob es die Änderungen übernehmen soll.<br>${keys ? `<a class="bt" href="${esc(setup())}">Verbinden</a>` : ''}</li><li>Wähle in OwnTracks auf der Karte «Move» (deutsch «Bewegung»).</li><li>Schalte «Allow external configuration» wieder aus. Lass OwnTracks danach im Hintergrund offen und wisch es nicht weg.</li></ol><p class="tx">Das braucht viel Akku. Muss dich gerade niemand finden, stell OwnTracks auf «Quiet» (deutsch «Still»). Unter 20 Prozent sendet OwnTracks nur noch selten. Den Stock erkennt die App an der Höhe, sofern OwnTracks sie misst. Sonst steht dort der zuletzt bekannte. Nach einem Gruppenwechsel musst du neu verbinden.</p>`;
   }
   // Name und Farbe ändern. Die Farbe gilt sofort, der Name mit «Speichern».
   function mine() {

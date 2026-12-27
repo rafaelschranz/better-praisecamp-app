@@ -25,6 +25,7 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 - Kein Verlauf: Pro Person liegt nur der letzte Eintrag im Runtime Cache von Vercel, bis die Person ihn löscht, höchstens 7 Tage.
 - Gesendet wird, solange die App offen ist. Für den Standort bei geschlossener App lässt sich OwnTracks verbinden (iPhone und Android).
 - OwnTracks verschlüsselt mit einem eigenen Schlüssel (NaCl secretbox), den nur die Gruppe kennt. Der Server behält die letzten drei Meldungen, solange die Person ihren Standort zeigt, und verwirft sonst alles.
+- Sparmodus: Wer eine Minute am gleichen Ort bleibt, wird nur noch etwa ein Viertel der Zeit gemessen. Im Programm und ohne Berührung fragt die App seltener nach neuen Standorten. Im Hintergrund misst sie nicht.
 
 ## Programm und Countdown
 

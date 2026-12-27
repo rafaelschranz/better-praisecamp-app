@@ -482,7 +482,7 @@ function start3D() {
   let then = 0, slow = 0, ratio = Math.min(devicePixelRatio || 1, 2);
   const vel = { yaw: 0, pitch: 0, x: 0, z: 0 };
   function tick(now) {
-    raf = 0;
+    raf = 0; if (S.view === 'programm') return; // Karte nicht zu sehen
     const gap = now - then, dt = Math.max(1, Math.min(50, gap)) / 1000, run = gap < 120; then = now;
     // Kommt das Handy nicht nach, etwas weniger fein zeichnen
     if (run && ratio > 1.25) { slow = Math.max(0, slow + (gap > 40 ? 1 : -.5)); if (slow > 12) { slow = 0; ratio = Math.max(1.25, ratio - .4); gl.setPixelRatio(ratio); } }
