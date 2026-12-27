@@ -22,9 +22,8 @@ const PLAN = (() => {
   const span = x => [min(x.a), x.b ? min(x.b) : min(x.a) + 60];
   const open = x => { const n = now(); return x.d > n.day || (x.d === n.day && n.m < span(x)[1]); };
   const who = k => [...(mine.has(k) ? [{ name: 'Du', color: me?.color || '#2f8fff' }] : []), ...friends.filter(f => has(f.p, k))];
-  const names = a => { const n = a.map(x => x.name), l = n.length > 4 ? [...n.slice(0, 3), `${n.length - 3} weitere`] : n; return l.length > 1 ? l.slice(0, -1).join(', ') + ' und ' + l.at(-1) : l[0]; };
-  // Farbpunkte und Namen
-  const crowd = (k, t) => { const a = who(k); return a.length ? `<span class="gw"><span class="dots" aria-hidden="true">${a.slice(0, 6).map(x => `<i style="--c:${x.color}"></i>`).join('')}</span><span>${esc(names(a))}${t ? `<small> · ${esc(t)}</small>` : ''}</span></span>` : ''; };
+  // Alle Namen, jeder mit seinem Farbpunkt
+  const crowd = (k, t) => { const a = who(k); return a.length ? `<span class="gw">${a.map(x => `<span><i style="--c:${x.color}"></i>${esc(x.name)}</span>`).join(' ')}${t ? `<small>${esc(t)}</small>` : ''}</span>` : ''; };
   // Was du zur gleichen Zeit auch noch gewählt hast
   const clash = k => { const x = ITEMS.get(k); if (!x || !mine.has(k)) return ''; const [a, b] = span(x), o = [...mine].map(i => ITEMS.get(i)).find(y => y && y !== x && y.d === x.d && span(y)[0] < b && a < span(y)[1]); return o ? `<span class="cl2">Gleichzeitig gewählt: ${esc(o.t)}</span>` : ''; };
   const tick = k => { const on = mine.has(k); return `<button class="go" data-pick="${k}" aria-pressed="${on}" aria-label="${on ? 'Du gehst hin' : 'Ich gehe hin'}: ${esc(ITEMS.get(k).t)}"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${on ? 'M4 10.500l4 4 8-9' : 'M10 4v12M4 10h12'}"/></svg></button>`; };
