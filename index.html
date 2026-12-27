@@ -129,12 +129,12 @@ if(navigator.standalone){const root=document.documentElement,check=()=>{if(docum
 </script>
 <script src="info.js?v=6e35d2c0ed"></script>
 <script src="data.js?v=d87c4a058e"></script>
-<script src="app.js?v=9a4971e48b"></script>
+<script src="app.js?v=08db652b6c"></script>
 <script src="locate.js?v=e2948efe12"></script>
 <script src="events.js?v=c5088c3637"></script>
 <script src="plan.js?v=69a9191f38"></script>
 <script src="countdown.js?v=55f7079505"></script>
-<script src="group.js?v=81cb4c2591"></script>
+<script src="group.js?v=21f14ecf01"></script>
 <script>
 // Rettung: Fehlt ein Skript oder passt es nicht zu dieser Seite, Gespeichertes wegwerfen und neu laden (höchstens dreimal, nur mit Netz)
 if(!window.ready){const n=+sessionStorage.rettung||0;if(n<3)setTimeout(async()=>{try{if(!(await fetch('./?neu='+Date.now(),{cache:'no-store'})).ok)return;sessionStorage.rettung=n+1;if('caches' in window){const c=await caches.open('better-praisecamp-files');for(const q of await c.keys())if(/\/$|\.js$/.test(new URL(q.url).pathname))await c.delete(q)}for(const r of await navigator.serviceWorker?.getRegistrations()||[])await r.unregister();location.reload()}catch{}},n*2500+300)}else sessionStorage.removeItem('rettung');

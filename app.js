@@ -365,7 +365,7 @@ function start3D() {
   sc.add(new THREE.HemisphereLight(0xfff6e0, 0x3c6b52, .62));
   const sun = new THREE.DirectionalLight(0xfff0d0, .62); sun.position.set(-20, 190, 10); sun.target.position.set(54, 0, 70); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .25; Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 40, far: 330 }); sc.add(sun, sun.target);
-  const yOf = (f, b) => FLOOR[b][f], tint = (h, w = 0, to = '#fff3d6') => new THREE.Color(h).lerp(new THREE.Color(to), w).convertSRGBToLinear();
+  const yOf = (f, b) => FLOOR[b]?.[f] ?? 0, tint = (h, w = 0, to = '#fff3d6') => new THREE.Color(h).lerp(new THREE.Color(to), w).convertSRGBToLinear();
   const shape = ([o, ...h]) => { const s = new THREE.Shape(o.map(p => new THREE.Vector2(p[0], -p[1]))); h.forEach(q => s.holes.push(new THREE.Path(q.map(p => new THREE.Vector2(p[0], -p[1]))))); return s; };
   const parts = [];
   function add(rings, b, f, hex, zone, lift = 0, th = TH) {

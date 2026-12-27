@@ -81,14 +81,14 @@
   // Wer drei Minuten lang in keiner Antwort mehr vorkommt, ist weg
   const others = () => [...seen].filter(([id, e]) => e.d && !e.d.plan && id !== G?.id && got - e.s < 180000).sort((a, b) => a[1].d.n.localeCompare(b[1].d.n));
 
-  // Auswahl im Programm: ein eigener Eintrag pro Person, damit sie auch ohne Standort sichtbar ist
+  // Name und Auswahl im Programm: ein eigener Eintrag pro Person, auch wenn sie leer ist. So sieht die Gruppe alle, auch ohne Standort
   const same = (a, b) => a.toLowerCase() === b.toLowerCase();
   const plans = () => [...seen].filter(([id, e]) => e.d?.plan && id !== G?.pid && got - e.s < 180000 && !same(e.d.n, G.name)).sort((a, b) => b[1].t - a[1].t).filter(([, e], i, a) => a.findIndex(x => same(x[1].d.n, e.d.n)) === i).sort((a, b) => a[1].d.n.localeCompare(b[1].d.n));
   const planOnly = () => plans().filter(([, e]) => !others().some(([id, o]) => id === e.d.m || same(o.d.n, e.d.n)));
   const spread = () => PLAN.group(G ? { color: PICK[G.h ?? auto(G.id)] } : null, G ? plans().map(([, e]) => ({ name: e.d.n, color: PICK[e.d.h], p: e.d.plan })) : []);
   let planLast = '', planAt = 0;
   async function sendPlan(k) {
-    const p = PLAN.pack; if (!p && !G.pid) return;
+    const p = PLAN.pack;
     if (!G.pid) { G.pid = b64(rnd(16)); save(); }
     const g = G, d = { n: g.name, h: g.h ?? auto(g.id), m: g.id, p }, s = JSON.stringify([g.pid, d]); if (s === planLast) return;
     const a = await call(k.room, { i: g.pid, k: 1, c: await seal(k, g.pid, d) }); if (G !== g) { leave(k.room, g.pid); return; }
@@ -235,7 +235,7 @@
     if (!live()) { G.id = b64(rnd(16)); G.until = ALWAYS; LOC.shared = true; if (LOC.on && !LOC.err) LOC.card(); else LOC.start(); }
     save(); show(); sync();
   }
-  const NOTE = () => `<p class="note">Deinen Standort sieht nur, wer den Einladungslink hat. Name, Ort und Auswahl im Programm werden schon auf dem Handy verschlüsselt.</p><p class="note">Gesendet wird nur, solange die App offen ist${G?.w ? ' oder OwnTracks läuft' : ''}. Danach bleibt dein letzter Standort mit Zeitangabe stehen, höchstens 7 Tage.</p><p class="note">Er verschwindet, sobald du das Zeigen ausschaltest oder die Gruppe verlässt.</p>`;
+  const NOTE = () => `<p class="note">Deinen Standort sieht nur, wer den Einladungslink hat. Dein Name steht in der Gruppe auch dann, wenn du keinen Standort zeigst. Name, Ort und Auswahl im Programm werden schon auf dem Handy verschlüsselt.</p><p class="note">Gesendet wird nur, solange die App offen ist${G?.w ? ' oder OwnTracks läuft' : ''}. Danach bleibt dein letzter Standort mit Zeitangabe stehen, höchstens 7 Tage.</p><p class="note">Er verschwindet, sobald du das Zeigen ausschaltest oder die Gruppe verlässt.</p>`;
   const HOME = APP ? '' : '<p class="note">Im Browser auf Teilen tippen und «Zum Home-Bildschirm» wählen. Die App hat einen eigenen Speicher, darum dort der Gruppe nochmals beitreten und den Einladungslink einfügen.</p>';
   // Eine Website darf im Hintergrund keinen Standort lesen. Wer will, lässt das OwnTracks machen.
   // Solange es klappt, braucht es die Anleitung nicht (OwnTracks meldet sich auch ohne Bewegung alle paar Minuten)
@@ -262,15 +262,15 @@
     if (!G) return gone + form('Sehen, wer wo ist', 'Erstelle eine Gruppe und schick den Link deinen Freunden.', 'Gruppe erstellen');
     const on = live(), o = others(), sw = on ? '' : share(); // Ist der Standort sichtbar, steht der Schalter nur noch in den Einstellungen
     const tw = twin(o), dup = tw ? `<p class="tx">«${esc(tw[1].d.n)}» heisst wie du. Bist du das aus einem anderen Tab oder Browser?</p><button class="bt q" data-g="twin">Das bin ich, nur hier zeigen</button>` : '';
-    const only = boss() ? planOnly() : [];
-    const them = o.length || only.length ? `<h2>Deine Gruppe</h2><div class="gr">${[...o, ...(manage || !o.length ? only : [])].map(([id, e]) => `<button class="p pp" ${manage ? `data-g="kick" data-k="${id}"` : `data-g="${id}"`} style="--c:${color(id, e.d.h)}"${(e.d.far || e.d.plan) && !manage ? ' disabled' : ''}><i>${esc([...e.d.n][0].toUpperCase())}</i><span><b>${esc(e.d.n)}</b><small>${e.d.plan ? 'zeigt keinen Standort' : esc(place(e.d))}</small></span><span class="st${manage ? ' rm' : ''}">${!manage ? age(e.t) : ask === id ? 'Wirklich entfernen?' : 'Entfernen'}</span></button>`).join('')}</div>${boss() ? `<button class="bt q" data-g="manage">${manage ? 'Fertig' : 'Personen entfernen'}</button>` : ''}${dup}` : `<p class="tx">${got ? 'Noch zeigt niemand sonst den Standort.' : 'Deine Freunde werden geladen …'}</p>`;
+    const only = planOnly();
+    const them = o.length || only.length ? `<h2>Deine Gruppe</h2><div class="gr">${[...o, ...only].map(([id, e]) => `<button class="p pp" ${manage ? `data-g="kick" data-k="${id}"` : `data-g="${id}"`} style="--c:${color(id, e.d.h)}"${(e.d.far || e.d.plan) && !manage ? ' disabled' : ''}><i>${esc([...e.d.n][0].toUpperCase())}</i><span><b>${esc(e.d.n)}</b><small>${e.d.plan ? 'zeigt keinen Standort' : esc(place(e.d))}</small></span><span class="st${manage ? ' rm' : ''}">${!manage ? (e.d.plan ? '' : age(e.t)) : ask === id ? 'Wirklich entfernen?' : 'Entfernen'}</span></button>`).join('')}</div>${boss() ? `<button class="bt q" data-g="manage">${manage ? 'Fertig' : 'Personen entfernen'}</button>` : ''}${dup}` : `<p class="tx">${got ? 'Noch ist niemand sonst da. Wer der Gruppe beitritt, erscheint hier.' : 'Deine Freunde werden geladen …'}</p>`;
     return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && LOC.err ? '<p class="tx" role="status">Dein Standort fehlt der Gruppe. Mehr dazu in den Einstellungen.</p>' : ''}${sw}${them}${PLAN.list()}
 <div class="bts"><button class="bt" data-g="invite">Freunde einladen</button></div>${manage ? '<p class="note">Wer entfernt wurde, kann mit dem Einladungslink wieder beitreten. Willst du das verhindern, erstelle eine neue Gruppe.</p>' : ''}`;
   };
   const flip = (g, on, t, x) => `<button class="sw" role="switch" aria-checked="${on}" data-g="${g}"><span><b>${t}</b><small>${esc(x)}</small></span><u></u></button>`;
   function share() {
     const on = live(), until = !on ? '' : fresh() ? ', auch bei geschlossener App' : G.until === ALWAYS ? ', bis du es ausschaltest' : ', bis ' + new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' }).format(G.until) + ' Uhr';
-    return flip('share', on, 'Der Gruppe zeigen, wo ich bin', !on ? 'Zurzeit sieht dich niemand' : LOC.err ? 'Kein Zugriff auf den Standort' : !LOC.now ? 'Standort wird gesucht …' : `Sichtbar als ${G.name}${until}`);
+    return flip('share', on, 'Der Gruppe zeigen, wo ich bin', !on ? 'Zurzeit sieht niemand, wo du bist' : LOC.err ? 'Kein Zugriff auf den Standort' : !LOC.now ? 'Standort wird gesucht …' : `Sichtbar als ${G.name}${until}`);
   }
   // Bereich "Einstellungen": alles, was man einmal einstellt, an einem Ort
   function settings() {
