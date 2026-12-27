@@ -399,6 +399,7 @@ function start3D() {
     kick();
   };
   function labels() {
+    let late = false;
     if (me.visible) { const v = me.position.clone().project(cam); dot.style.transform = `translate(${((v.x + 1) / 2 * W - 11).toFixed(1)}px,${((1 - v.y) / 2 * F - 11).toFixed(1)}px)`; }
     // Platz für die Knöpfe freihalten
     const used = S.b ? [[12, H - 70, 150], [12, H - 52, 150]] : [], right = S.b ? 74 : 4, taken = [], dots = [];
@@ -425,14 +426,21 @@ function start3D() {
       let vis = l.show;
       if (vis) {
         const v = l.v.clone().project(cam), w = l.w || (l.w = l.s.offsetWidth), h = 26;
-        const x = Math.max(4, Math.min(W - w - right, (v.x + 1) / 2 * W - w / 2)), y0 = (1 - v.y) / 2 * F - h / 2;
-        // Bei Überlappung etwas nach oben oder unten ausweichen, solange nur ein Stock gezeigt wird
-        const y = (S.f !== null ? [0, 28, -28, 56, -56] : [0]).map(o => y0 + o).find(y => y > 0 && y < H - h && !used.some(r => x < r[0] + r[2] + 2 && r[0] < x + w + 2 && y < r[1] + h && r[1] < y + h));
+        // Das Label deckt immer seinen Ort. Am Rand rückt es nur so weit, dass es ihn noch berührt; ist der Ort nicht im Bild, verschwindet es.
+        const ax = (v.x + 1) / 2 * W, y0 = (1 - v.y) / 2 * F - h / 2, mid = ax - w / 2, far = Math.max(0, w / 2 - 14);
+        const x = Math.max(mid - far, Math.min(mid + far, Math.max(4, Math.min(W - w - right, mid))));
+        // Bei Überlappung etwas nach oben oder unten ausweichen, solange nur ein Stock gezeigt wird. Ein einmal
+        // gewählter Platz bleibt, bis die Mitte deutlich frei ist, damit nichts hin und her springt.
+        const free = (o, pad) => { const y = y0 + o; return y > 0 && y < H - h && !used.some(r => x < r[0] + r[2] + 2 + pad && r[0] < x + w + 2 + pad && y < r[1] + h + pad && r[1] < y + h + pad); };
+        const o = ax < 6 || ax > W - 6 || y0 + h / 2 < 6 || y0 + h / 2 > H - 16 || v.z > 1 ? undefined : S.f === null ? (free(0, l.up ? 0 : 4) ? 0 : undefined) : l.up && l.o && !free(0, 8) && free(l.o, 0) ? l.o : [0, 28, -28].find(o => free(o, 0));
+        if (o !== undefined) { l.o = o; l.e = l.up ? l.e + (o - l.e) * .3 : o; if (Math.abs(o - l.e) < .5) l.e = o; else late = true; }
+        const y = o === undefined ? undefined : y0 + l.e;
         vis = y !== undefined;
         if (vis) { used.push([x, y, w]); l.s.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
       }
-      l.s.style.visibility = vis ? 'visible' : 'hidden';
+      l.up = vis; l.s.style.visibility = vis ? 'visible' : 'hidden';
     }
+    return late;
   }
   // Zeit statt Bilder zählen, damit es bei 30, 60 und 120 Bildern pro Sekunde gleich läuft
   let then = 0, slow = 0, ratio = Math.min(devicePixelRatio || 1, 2);
@@ -459,8 +467,8 @@ function start3D() {
       p.o.position.y = p.y + p.up; p.m.material.opacity = p.op; p.m.material.depthWrite = p.m.castShadow = p.op > .5; p.o.visible = p.op > .035;
     }
     if (sh) gl.shadowMap.needsUpdate = true;
-    place(c); gl.render(sc, cam); labels();
-    if (mv > .02 || vel.yaw || vel.pitch || vel.x || vel.z) kick();
+    place(c); gl.render(sc, cam); const late = labels();
+    if (late || mv > .02 || vel.yaw || vel.pitch || vel.x || vel.z) kick();
   }
   // Der untere Bereich verdeckt mehr oder weniger: Ausschnitt anpassen, ohne die Zeichenfläche neu anzulegen
   cover = () => {
@@ -478,9 +486,11 @@ function start3D() {
   // Drehen, zoomen, antippen
   const pt = new Map(); let moved = 0, two = null, seen = 0, fresh = false;
   // Eine laufende Fahrt endet dort, wo der Finger sie anhält
-  const take = () => { own = true; if (!fresh) return; fresh = false; g.yaw = c.yaw; g.pitch = c.pitch; g.d = c.d; g.t.copy(c.t); };
+  const take = () => { own = true; if (!fresh) return; fresh = false; g.yaw = c.yaw; g.pitch = c.pitch; g.d = c.d; g.t.copy(c.t); const t = g.t, q = memo[S.b + S.f] || [], X = q.map(p => p.x), Z = q.map(p => p.z); room = [Math.min(t.x, ...X), Math.max(t.x, ...X), Math.min(t.z, ...Z), Math.max(t.z, ...Z)]; };
+  // Die Bildmitte bleibt über dem gezeigten Teil, sonst schiebt man die Karte ganz weg
+  let room = [4, 106, 10, 135];
   const still = () => { vel.yaw = vel.pitch = vel.x = vel.z = 0; };
-  const lim = () => { g.pitch = Math.max(.15, Math.min(1.5, g.pitch)); g.d = Math.max(35, Math.min(700, g.d)); g.t.x = Math.max(-60, Math.min(170, g.t.x)); g.t.z = Math.max(-60, Math.min(200, g.t.z)); };
+  const lim = () => { g.pitch = Math.max(.15, Math.min(1.5, g.pitch)); g.d = Math.max(35, Math.min(700, g.d)); g.t.x = Math.max(room[0], Math.min(room[1], g.t.x)); g.t.z = Math.max(room[2], Math.min(room[3], g.t.z)); };
   // Tempo der letzten Bewegungen, geglättet
   const push = (o, now) => { const dt = Math.max(4, now - seen) / 1000, w = Math.min(1, dt * 25); seen = now; for (const a in vel) vel[a] += ((o[a] || 0) / dt - vel[a]) * w; };
   // Zwei Finger: Mitte, Abstand und Winkel
