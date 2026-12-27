@@ -100,7 +100,7 @@ let lastMe = null, showMe = o => { lastMe = o; };
 // Farbe des eigenen Punkts, leer heisst Blau
 let meColor = '', tintMe = c => { meColor = c; document.documentElement.style.setProperty('--me', c || '#2f8fff'); };
 // Leute aus der Gruppe (group.js): Punkte auf der Karte und Liste im Bereich "Freunde"
-let lastPals = [], showPals = a => { lastPals = a; }, people = () => '', openView = () => {};
+let lastPals = [], showPals = a => { lastPals = a; }, people = () => '', namePal = () => {}, openView = () => {};
 function draw(top = true) {
   $('cat').innerHTML = Object.entries(CAT).map(([k, [t, c]]) => `<button data-c="${k}" style="--c:${c}" aria-pressed="${S.cat === k}">${ico(k)}${esc(t)}</button>`).join('');
   $('bl').innerHTML = [['', 'Alle'], ...Object.entries(BLD)].map(([k, t]) => `<button data-b="${k}" aria-pressed="${S.b === k}">${t}</button>`).join('') + `<button id="dn" class="ar" aria-label="Bereich verkleinern oder einklappen">${UP}</button><button id="up" class="ar" aria-label="Bereich vergrössern">${UP}</button>`;
@@ -232,9 +232,10 @@ function start3D() {
   dot.className = 'me'; dot.style.visibility = 'hidden'; lab.append(dot);
   showMe = s => { me.visible = !!s; dot.style.visibility = s ? 'visible' : 'hidden'; if (s) { me.position.set(s.x, yOf(s.f) + TH + .3, s.y); me.scale.set(s.r, 1, s.r); } kick(); };
   const tint2D = tintMe; tintMe = c => { tint2D(c); me.children[0].material.color = tint(c || '#4aa3ff'); me.children[1].material.color = tint(c || '#bcdcff'); kick(); };
-  // Leute aus der Gruppe: Punkt mit Namen
-  let pals = [];
-  showPals = a => { pals.forEach(p => p.s.remove()); pals = a.map(p => { const s = document.createElement('span'); s.className = 'pal'; s.style.setProperty('--c', p.color); s.innerHTML = '<i></i><em></em>'; lab.append(s); return { ...p, s, v: new THREE.Vector3(p.x, yOf(p.f) + TH + .3, p.y) }; }); kick(); };
+  // Leute aus der Gruppe: Farbpunkt am genauen Ort, der Name erscheint beim Antippen
+  let pals = [], named = new Set();
+  namePal = id => { named = new Set([id]); kick(); };
+  showPals = a => { pals.forEach(p => p.s.remove()); pals = a.map(p => { const s = document.createElement('span'); s.className = 'pal'; s.style.setProperty('--c', p.color); s.innerHTML = '<em></em>'; lab.append(s); return { ...p, s, v: new THREE.Vector3(p.x, yOf(p.f) + TH + .3, p.y) }; }); kick(); };
   queueMicrotask(() => { tintMe(meColor); if (lastMe) showMe(lastMe); showPals(lastPals); });
 
   const HOME = { yaw: -2.05, pitch: .74 };
@@ -290,17 +291,25 @@ function start3D() {
   function labels() {
     if (me.visible) { const v = me.position.clone().project(cam); dot.style.transform = `translate(${((v.x + 1) / 2 * W - 11).toFixed(1)}px,${((1 - v.y) / 2 * H - 11).toFixed(1)}px)`; }
     // Platz für die Knöpfe freihalten
-    const used = S.b ? [[12, H - 70, 150], [12, H - 52, 150]] : [], right = S.b ? 74 : 4, taken = [];
+    const used = S.b ? [[12, H - 70, 150], [12, H - 52, 150]] : [], right = S.b ? 74 : 4, taken = [], dots = [];
+    if (me.visible) { const v = me.position.clone().project(cam); dots.push([(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]); }
     for (const p of pals) {
-      const v = p.v.clone().project(cam), here = (!S.b || p.b === S.b) && (S.f === null || p.f === S.f), t = here && S.f !== null ? p.name : `${p.name} · ${p.at}`;
-      if (p.s.lastChild.textContent !== t) { p.s.lastChild.textContent = t; p.w = 0; }
-      p.s.style.opacity = here ? 1 : .5;
-      const w = p.w || (p.w = p.s.offsetWidth), px = (v.x + 1) / 2 * W, x = Math.max(4, Math.min(W - w - right, px - 14)), y0 = (1 - v.y) / 2 * H - 14;
-      // Stehen mehrere am selben Ort, rücken die Namen untereinander
-      let y = y0; for (const o of [0, 30, -30, 60, -60, 90, -90]) if (!taken.some(r => x < r[0] + r[2] && r[0] < x + w && Math.abs(y0 + o - r[1]) < 28)) { y = y0 + o; break; }
-      taken.push([x, y, w]); if (here) used.push([x, y, w]);
-      p.s.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
-      p.s.style.visibility = px > -20 && px < W + 20 && v.z < 1 ? 'visible' : 'hidden';
+      const v = p.v.clone().project(cam), here = (!S.b || p.b === S.b) && (S.f === null || p.f === S.f), t = here && S.f !== null ? p.name : `${p.name} · ${p.at}`, em = p.s.lastChild;
+      if (em.textContent !== t) { em.textContent = t; p.w = 0; }
+      let x = (v.x + 1) / 2 * W; const y = (1 - v.y) / 2 * H, on = named.has(p.id);
+      // Stehen mehrere genau aufeinander, rücken die Punkte etwas zur Seite
+      while (dots.some(d => Math.hypot(d[0] - x, d[1] - y) < 10)) x += 12;
+      dots.push([x, y]); p.x2 = x; p.y2 = y;
+      p.s.style.opacity = here || on ? 1 : .55;
+      p.s.classList.toggle('op', on);
+      p.s.style.transform = `translate(${(x - 9).toFixed(1)}px,${(y - 9).toFixed(1)}px)`;
+      p.up = x > -20 && x < W + 20 && v.z < 1; p.s.style.visibility = p.up ? 'visible' : 'hidden';
+      if (!on) continue;
+      // Name rechts vom Punkt, am Rand links davon. Mehrere rücken untereinander.
+      const w = p.w || (p.w = em.offsetWidth), left = x + 14 + w > W - right && x - 14 - w > 4 ? x - 14 - w : Math.max(4, Math.min(W - w - right, x + 14));
+      let top = y - 14; for (const o of [0, 30, -30, 60, -60, 90, -90]) if (!taken.some(q => left < q[0] + q[2] && q[0] < left + w && Math.abs(y - 14 + o - q[1]) < 28)) { top += o; break; }
+      taken.push([left, top, w]); used.push([left, top, w]);
+      em.style.transform = `translate(${(left - x + 7).toFixed(1)}px,${(top - y + 7).toFixed(1)}px)`;
     }
     for (const l of L) {
       let vis = l.show;
@@ -350,7 +359,14 @@ function start3D() {
   const end = e => {
     if (!pt.delete(e.pointerId)) return; pin = 0;
     if (e.type !== 'pointerup' || moved > 6 || pt.size) return;
-    const r = cv.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam);
+    const r = cv.getBoundingClientRect(), tx = e.clientX - r.left, ty = e.clientY - r.top;
+    // Zuerst die Leute: Antippen zeigt den Namen, bei mehreren an derselben Stelle alle
+    const near = pals.filter(p => p.up).map(p => [Math.hypot(p.x2 - tx, p.y2 - ty), p]).sort((a, b) => a[0] - b[0])[0];
+    if (near && near[0] < 22) {
+      const o = near[1]; named = named.has(o.id) ? new Set() : new Set(pals.filter(p => p.up && Math.hypot(p.x2 - o.x2, p.y2 - o.y2) < 16).map(p => p.id)); kick(); return;
+    }
+    if (named.size) { named = new Set(); kick(); }
+    ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam);
     const h = ray.intersectObjects(parts.filter(p => p.to > .3 && p.b !== 'x' && (p.zone || !S.b)).map(p => p.m))[0]; if (!h) return;
     const u = h.object.userData;
     if (u.zone && (S.b || S.q || S.cat)) select((S.cat || S.q) && hits().find(p => p.z === u.zone) || P.find(p => p.z === u.zone));

@@ -7,7 +7,7 @@
   const PICK = [...COLORS, '#2f8fff'], NAMES = ['Pink', 'Violett', 'Orange', 'Gelb', 'Türkis', 'Rosa', 'Grün', 'Hellblau', 'Blau'];
   // G: Gruppe auf diesem Gerät. bye: Abmeldungen, die der Server noch nicht bestätigt hat.
   let G = null, bye = [], invite = '', keys = null, seen = new Map(), shift = 0, state = '', busy = false, sure = false;
-  let got = 0, sent = 0, last = '', help = false, edit = false, draft = null, track = 0; // track: wann OwnTracks zuletzt gesendet hat
+  let got = 0, sent = 0, last = '', help = false, edit = false, draft = null, adm = '', manage = false, ask = '', out = false, track = 0; // track: wann OwnTracks zuletzt gesendet hat
   const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); G = s?.g || null; bye = s?.bye || []; } catch {} };
   load();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ g: G, bye })); } catch {} };
@@ -17,8 +17,12 @@
   const rnd = n => crypto.getRandomValues(new Uint8Array(n)), utf = s => new TextEncoder().encode(s);
   async function derive(code) {
     const h = t => crypto.subtle.digest('SHA-256', utf(t + code));
-    return { code, room: [...new Uint8Array(await h('raum:'))].map(x => x.toString(16).padStart(2, '0')).join(''), key: await crypto.subtle.importKey('raw', await h('schluessel:'), 'AES-GCM', false, ['encrypt', 'decrypt']) };
+    const hex = u => [...new Uint8Array(u)].map(x => x.toString(16).padStart(2, '0')).join('');
+    return { code, room: hex(await h('raum:')), key: await crypto.subtle.importKey('raw', await h('schluessel:'), 'AES-GCM', false, ['encrypt', 'decrypt']) };
   }
+  // Admin-Code dieses Geräts als Hash, so wie ihn der Server kennt
+  let own = ''; const known = async a => { own = a ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', utf(a)))].map(x => x.toString(16).padStart(2, '0')).join('') : ''; };
+  const boss = () => !!own && own === adm;
   async function seal(k, id, data) {
     const iv = rnd(12), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf(id) }, k.key, utf(JSON.stringify(data))));
     return b64(new Uint8Array([...iv, ...c]));
@@ -83,6 +87,11 @@
     got = Date.now();
     for (const [id, e] of items) e.s = got;
     for (const [id, e] of items) if (!seen.has(id) || seen.get(id).t <= e.t) seen.set(id, e);
+    adm = a.adm || ''; await known(G?.a);
+    if (G?.code !== k.code) return;
+    if (a.m.some(e => e[0] === G.id && e[3] === -1)) { // vom Admin entfernt
+      G = null; out = true; edit = manage = false; last = ''; LOC.shared = false; seen.clear(); tint(); save(); LOC.card(); draw(); return;
+    }
     // Auf einem anderen Gerät übernommen: hier nicht mehr zeigen
     if (live() && a.m.some(e => e[0] === G.id && !e[2])) { G.until = 0; last = ''; LOC.shared = false; save(); LOC.card(); }
     // Gleiche OwnTracks-Verbindung unter einer alten Kennung: das bin sicher ich
@@ -113,6 +122,7 @@
           }
         }
         if (now || Date.now() - got > 15000) await take(k, await call(k.room));
+        if (G?.a && !adm && G.code === k.code) await take(k, await call(k.room, { a: G.a }));
       }
     } catch (e) { state = e.message === '409' ? 'Die Gruppe ist voll.' : 'Keine Verbindung. Die App versucht es weiter.'; }
     busy = false; show();
@@ -126,8 +136,13 @@
   let old = '';
   function show() {
     const o = others(), old30 = e => Date.now() - shift - e.t > 18e5, key = JSON.stringify(o.map(([id, e]) => [id, e.d, old30(e) && age(e.t)]));
-    if (key !== old) { old = key; showPals(o.filter(([, e]) => !e.d.far).map(([id, e]) => [id, e.d, old30(e) ? ' · ' + age(e.t) : '']).map(([id, d, since]) => ({ name: d.n + since, color: color(id, d.h), at: d.b ? (d.f === null ? BLD[d.b] : FL(d.f)) : 'draussen', b: d.b, f: d.f ?? 0, x: d.x, y: d.y }))); }
+    if (key !== old) { old = key; showPals(o.filter(([, e]) => !e.d.far).map(([id, e]) => [id, e.d, old30(e) ? ' · ' + age(e.t) : '']).map(([id, d, since]) => ({ id, name: d.n + since, color: color(id, d.h), at: d.b ? (d.f === null ? BLD[d.b] : FL(d.f)) : 'draussen', b: d.b, f: d.f ?? 0, x: d.x, y: d.y }))); }
     if (S.pals && !S.sel && !S.q && !S.cat && document.activeElement?.id !== 'gn' && document.activeElement?.id !== 'nn' && document.activeElement?.id !== 'gl') { const h = people(); if ($('pan').dataset.h !== h) { const y = $('pan').scrollTop, f = document.activeElement?.dataset?.g; $('pan').innerHTML = h; $('pan').dataset.h = h; $('pan').scrollTop = y; if (f) document.querySelector(`#pan [data-g="${f}"]`)?.focus({ preventScroll: true }); } }
+  }
+  async function kick(id) {
+    const w = seen.get(id)?.d?.w?.i, k = keys; ask = '';
+    try { await take(k, await call(k.room, { i: id, c: '', w, a: G.a, z: 1 })); } catch { state = 'Entfernen hat nicht geklappt. Versuche es nochmals.'; }
+    show();
   }
   const twin = o => o.find(([, e]) => e.d.n.toLowerCase() === G.name.toLowerCase());
   async function join(id) { // Eintrag von einem anderen Tab oder Browser übernehmen, samt OwnTracks
@@ -156,16 +171,17 @@
   people = () => {
     $('pan').dataset.h = '';
     const form = (t, x, b) => `<h2 class="ti">${t}</h2><p class="tx">${x}</p><form class="fm" id="gf"><label>Dein Name<input id="gn" maxlength="20" autocomplete="given-name" required value="${esc(G?.name || '')}"></label><button class="bt">${b}</button>${invite ? '<button type="button" class="bt q" data-g="no">Nicht beitreten</button>' : ''}</form>${invite ? '' : '<h2>Schon eingeladen?</h2><form class="fm" id="lf"><label>Einladungslink einfügen<input id="gl" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><p class="tx" id="ge" role="alert" hidden>In diesem Text steckt kein gültiger Einladungslink.</p><button class="bt q">Weiter</button></form>'}${NOTE()}${HOME}`;
+    const gone = out && !G && !invite ? '<p class="tx" role="status"><b>Du wurdest aus der Gruppe entfernt.</b></p>' : '';
     if (invite) return form('Einladung in eine Gruppe', G ? 'Wenn du beitrittst, verlässt du deine bisherige Gruppe.' : 'Tritt bei und seht auf der Karte, wer wo ist.', 'Beitreten');
-    if (!G) return form('Sehen, wer wo ist', 'Erstelle eine Gruppe und schick den Link deinen Freunden.', 'Gruppe erstellen');
+    if (!G) return gone + form('Sehen, wer wo ist', 'Erstelle eine Gruppe und schick den Link deinen Freunden.', 'Gruppe erstellen');
     const on = live(), o = others(), until = !on ? '' : G.until === ALWAYS ? ', bis du es ausschaltest' : ', bis ' + new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' }).format(G.until) + ' Uhr';
     const info = !on ? 'Zurzeit sieht dich niemand' : LOC.err ? 'Kein Zugriff auf den Standort' : !LOC.now ? 'Standort wird gesucht …' : `Sichtbar als ${G.name}${until}`;
     const sw = `<button class="sw" role="switch" aria-checked="${on}" data-g="share"><span><b>Meinen Standort zeigen</b><small>${esc(info)}</small></span><u></u></button>`;
     const tw = twin(o), dup = tw ? `<p class="tx">«${esc(tw[1].d.n)}» heisst wie du. Bist du das aus einem anderen Tab oder Browser?</p><button class="bt q" data-g="twin">Das bin ich, nur hier zeigen</button>` : '';
-    const them = o.length ? `<h2>Deine Gruppe</h2><div class="gr">${o.map(([id, e]) => `<button class="p pp" data-g="${id}" style="--c:${color(id, e.d.h)}"${e.d.far ? ' disabled' : ''}><i>${esc([...e.d.n][0].toUpperCase())}</i><span><b>${esc(e.d.n)}</b><small>${esc(place(e.d))}</small></span><span class="st">${age(e.t)}</span></button>`).join('')}</div>${dup}` : '<p class="tx">Noch zeigt niemand sonst den Standort.</p>';
+    const them = o.length ? `<h2>Deine Gruppe</h2><div class="gr">${o.map(([id, e]) => `<button class="p pp" ${manage ? `data-g="kick" data-k="${id}"` : `data-g="${id}"`} style="--c:${color(id, e.d.h)}"${e.d.far && !manage ? ' disabled' : ''}><i>${esc([...e.d.n][0].toUpperCase())}</i><span><b>${esc(e.d.n)}</b><small>${esc(place(e.d))}</small></span><span class="st${manage ? ' rm' : ''}">${!manage ? age(e.t) : ask === id ? 'Wirklich entfernen?' : 'Entfernen'}</span></button>`).join('')}</div>${boss() ? `<button class="bt q" data-g="manage">${manage ? 'Fertig' : 'Personen entfernen'}</button>` : ''}${dup}` : '<p class="tx">Noch zeigt niemand sonst den Standort.</p>';
     // Solange du nicht zeigst, steht der Schalter zuoberst, danach die Leute
     return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && o.length ? them + '<br>' + sw + mine() + more() : sw + mine() + (on ? more() : '') + them}
-<div class="bts"><button class="bt" data-g="invite">Freunde einladen</button><button class="bt q" data-g="leave">${sure ? 'Wirklich verlassen?' : 'Gruppe verlassen'}</button></div>${NOTE()}${HOME}`;
+<div class="bts"><button class="bt" data-g="invite">Freunde einladen</button><button class="bt q" data-g="leave">${sure ? 'Wirklich verlassen?' : 'Gruppe verlassen'}</button>${got && !adm && !G.a ? '<button class="bt q" data-g="admin">Admin dieser Gruppe werden</button>' : ''}</div>${boss() ? '<p class="note">Du bist Admin dieser Gruppe, aber nur auf diesem Gerät. Wer entfernt wurde, kann mit dem Einladungslink wieder beitreten. Willst du das verhindern, erstelle eine neue Gruppe.</p>' : ''}${NOTE()}${HOME}`;
   };
 
   $('pan').addEventListener('submit', async e => {
@@ -182,13 +198,17 @@
     const name = $('gn').value.trim().slice(0, 20); if (!name) return;
     $('gn').blur(); const code = invite || b64(rnd(16));
     if (G && live()) await hide();
-    G = { code, name, h: G?.h, id: b64(rnd(16)), until: 0 }; edit = false; draft = null; invite = ''; seen.clear(); help = false; track = got = sent = 0; last = ''; sure = false; save(); draw(); sync(true);
+    G = { code, name, h: G?.h, id: b64(rnd(16)), until: 0, a: invite ? undefined : b64(rnd(16)) }; edit = manage = out = false; adm = ''; draft = null; invite = ''; seen.clear(); help = false; track = got = sent = 0; last = ''; sure = false; save(); draw(); sync(true);
   });
   $('pan').addEventListener('input', e => { if (e.target.id === 'nn') draft = e.target.value; });
   $('pan').addEventListener('click', async e => {
     const b = e.target.closest('[data-g]'), g = b?.dataset.g; if (!g) return;
     if (g !== 'leave') sure = false;
+    if (g !== 'kick') ask = '';
     if (g === 'no') { invite = ''; draw(); }
+    else if (g === 'manage') { manage = !manage; show(); }
+    else if (g === 'kick') { if (ask === b.dataset.k) await kick(ask); else { ask = b.dataset.k; show(); } }
+    else if (g === 'admin') { G.a = b64(rnd(16)); save(); b.disabled = true; sync(true); }
     else if (g === 'twin') { const t = twin(others()); if (t) await join(t[0]); }
     else if (g === 'edit') { edit = !edit; draft = null; show(); }
     else if (/^c\d$/.test(g)) { G.h = +g[1]; $('nn')?.blur(); save(); tint(); show(); sync(); }
@@ -206,8 +226,8 @@
       try { await navigator.clipboard.writeText(url); b.textContent = 'Link kopiert'; } catch { b.textContent = url; }
     } else if (g === 'leave') {
       if (!sure) { sure = true; show(); return; }
-      sure = false; if (live()) await hide(); G = null; edit = false; tint(); seen.clear(); LOC.card(); save(); show(); sync();
-    } else { const d = seen.get(g)?.d; if (d) { S.b = d.b; S.f = d.b ? d.f : null; draw(); frame(); } }
+      sure = false; if (live()) await hide(); G = null; edit = manage = false; tint(); seen.clear(); LOC.card(); save(); show(); sync();
+    } else { const d = seen.get(g)?.d; if (d) { S.b = d.b; S.f = d.b ? d.f : null; draw(); frame(); namePal(g); } }
   });
 
   // Standort ausgeschaltet heisst auch: nicht mehr zeigen

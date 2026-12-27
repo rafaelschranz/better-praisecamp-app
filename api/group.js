@@ -5,6 +5,8 @@
 // damit ein vergessener Tab sie nicht wieder einträgt. Wer neu einschaltet, bekommt eine neue.
 // Wer OwnTracks verbindet, meldet mit w eine zweite Kennung an. Dort landen die Standorte aus dem Hintergrund,
 // mit einem eigenen Schlüssel verschlüsselt. Ohne Anmeldung verwirft der Server sie.
+// Admin ist, wer die Gruppe erstellt. Der Server kennt nur den Hash des Admin-Codes (Eintrag _a) und prüft ihn beim Entfernen.
+import { createHash } from 'node:crypto';
 import { getCache } from '@vercel/functions';
 
 const TTL = 7 * 86400, SHORT = 3600, MAX = 100, ROOM = /^[0-9a-f]{64}$/, ID = /^[\w-]{22}$/, TEXT = /^[\w-]{0,600}$/, BOX = /^[A-Za-z0-9+/]{60,1200}={0,2}$/, KEEP = 3;
@@ -13,9 +15,9 @@ const json = (data, status = 200) => Response.json(data, { status, headers: { 'C
 
 async function read(room) {
   const now = Date.now(), all = (await getCache().get('group:' + room)) || {};
-  return Object.fromEntries(Object.entries(all).filter(([, e]) => now - e.t < (e.x || (e.k && (e.c || e.w)) ? TTL : SHORT) * 1000));
+  return Object.fromEntries(Object.entries(all).filter(([, e]) => e.a || now - e.t < (e.x || (e.k && (e.c || e.w)) ? TTL : SHORT) * 1000));
 }
-const answer = all => json({ now: Date.now(), m: Object.entries(all).map(([i, e]) => e.w ? [i, e.t, '', e.o] : [i, e.t, e.c]) });
+const answer = all => json({ now: Date.now(), adm: all._a?.a || '', m: Object.entries(all).filter(([, e]) => !e.a).map(([i, e]) => e.z ? [i, e.t, '', -1] : e.w ? [i, e.t, '', e.o] : [i, e.t, e.c]) });
 
 // Schreibzugriffe auf dieselbe Gruppe nacheinander, damit sie sich nicht überschreiben
 function inTurn(room, job) {
@@ -44,13 +46,20 @@ async function track(req, r, i) {
 export async function POST(req) {
   const q = new URL(req.url).searchParams; if (q.has('i')) return track(req, q.get('r') || '', q.get('i'));
   let d; try { const s = await req.text(); if (s.length > 1000) return json({ error: 'size' }, 413); d = JSON.parse(s); } catch { return json({ error: 'json' }, 400); }
+  const hash = d && ID.test(d.a) ? createHash('sha256').update(d.a).digest('hex') : '';
+  if (hash && d.i === undefined && ROOM.test(d.r)) return inTurn(d.r, async () => { // Admin werden, solange es keinen gibt
+    const all = await read(d.r);
+    if (!all._a) { all._a = { t: Date.now(), a: hash }; await getCache().set('group:' + d.r, all, { ttl: TTL, name: 'group' }); }
+    return answer(all);
+  });
   if (!d || typeof d.c !== 'string' || !ROOM.test(d.r) || !ID.test(d.i) || !TEXT.test(d.c) || (d.w !== undefined && (!ID.test(d.w) || d.w === d.i))) return json({ error: 'input' }, 400);
   return inTurn(d.r, async () => {
     const all = await read(d.r);
     if (!(d.i in all) && d.c && Object.values(all).filter(e => e.c).length >= MAX) return json({ error: 'full' }, 409);
+    if (d.z && (d.c || !hash || all._a?.a !== hash)) return json({ error: 'admin' }, 403);
     if (d.c && all[d.i]?.x) return answer(all);
     // Leerer Text heisst: zeigt den Standort nicht mehr
-    all[d.i] = { t: Date.now(), c: d.c, ...(d.k === 1 && { k: 1 }), ...(!d.c && { x: 1 }) };
+    all[d.i] = { t: Date.now(), c: d.c, ...(d.k === 1 && { k: 1 }), ...(!d.c && { x: 1 }), ...(!d.c && (d.z || all[d.i]?.z) && { z: 1 }) };
     // Höchstens 200 Sperren aufbewahren, die ältesten fallen weg
     for (const [i] of Object.entries(all).filter(([, e]) => e.x).sort((a, b) => b[1].t - a[1].t).slice(200)) delete all[i];
     if (d.w && !d.c) { if (all[d.w]?.w) delete all[d.w]; }

@@ -17,7 +17,8 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 
 ## Freunde
 
-- Gruppe erstellen und per Link einladen, dann auf der Karte sehen, wer wo ist
+- Gruppe erstellen und per Link einladen, dann auf der Karte sehen, wer wo ist. Jede Person ist ein Farbpunkt, Antippen zeigt den Namen.
+- Wer die Gruppe erstellt, ist Admin und kann Personen entfernen. Mit dem Einladungslink können sie wieder beitreten.
 - Name und Farbe des eigenen Punkts lassen sich jederzeit ändern
 - Den eigenen Standort zeigt nur, wer ihn selbst einschaltet. Es bleibt an, bis man es ausschaltet.
 - Name und Ort werden auf dem Gerät mit dem Code aus dem Link verschlüsselt (AES-GCM). Der Server sieht den Code nie.
