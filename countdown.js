@@ -38,7 +38,8 @@
     // Am 31.12. folgt auf das Plenum das Silvester-Plenum
     if (e.t === 'Plenum' && e.d === 31) { e.who = e.who.replace(', Geru Furrer', ''); e.x = [...x.slice(0, 5), e.who]; }
     if (e.t.startsWith('Silvester')) { e.th = 'Silvester-Plenum'; e.who = 'Geru Furrer'; e.x = [e.d, '', '', 'Plenum', 'plenum', e.who]; }
-    if (e.t === 'Ü18 Lounge') e.th = EVENTS.filter(x => x[4] === 'sf' && x[3].startsWith('Konzert') && dayOf(at(`${x[0] === 32 ? '2027-01-01' : '2026-12-' + x[0]}T${x[1]}`)) === dayOf(e.a)).map(x => `${x[3]}, ${x[1]}`).join('');
+    // Das Konzert in der Ü18-Lounge steht auch einzeln im Programm. Beides ist eine Auswahl
+    if (e.t === 'Ü18 Lounge') { const c = EVENTS.filter(x => x[4] === 'sf' && x[3].startsWith('Konzert') && dayOf(at(`${x[0] === 32 ? '2027-01-01' : '2026-12-' + x[0]}T${x[1]}`)) === dayOf(e.a)); e.th = c.map(x => `${x[3]}, ${x[1]}`).join(''); if (c[0]) e.pick = PLAN.same(e.pick, PLAN.id(c[0][0], c[0][1], c[0][3])); }
   }
   const about = e => e.x ? INFO.of(e.x) : INFO.point(e.d, name(e).replace('Gruppenleiter', 'Gruppenleitende'));
   const PIN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.500-7-11.500a7 7 0 0 1 14 0C19 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>';
@@ -51,7 +52,7 @@
   // Ein Angebot: antippen zeigt Beschreibung, Leute und Ort
   const offer = (e, x) => {
     const k = key(x), p = placeOf(x), on = more === k, who = INFO.names(x), room = x[5].includes(' · ') && who ? x[5].split(' · ')[0] : '';
-    return `<div class="or"><button data-more="${k}" aria-expanded="${on}"><span><b>${safe(x[3])}</b>${who ? `<small>${safe(who)}</small>` : ''}<small>${x[1] !== time(e.a) ? x[1] + ' · ' : ''}${safe(Z[x[4]].name)}, ${site(p)}</small>${PLAN.crowd(k)}${PLAN.clash(k)}</span>${CHEV(on)}</button>${PLAN.tick(k)}${on ? `<div class="ab">${INFO.of(x)}${pin(p, room || p.name)}</div>` : ''}</div>`;
+    return `<div class="or"><button data-more="${k}" aria-expanded="${on}"><span><b>${safe(x[3])}${CHEV(on)}</b>${who ? `<small>${safe(who)}</small>` : ''}<small>${x[1] !== time(e.a) ? x[1] + ' · ' : ''}${safe(Z[x[4]].name)}, ${site(p)}</small>${PLAN.crowd(k)}${PLAN.clash(k)}</span></button>${PLAN.tick(k)}${on ? `<div class="ab">${INFO.of(x)}${pin(p, room || p.name)}</div>` : ''}</div>`;
   };
   const pick = e => `<div class="or"><div><b>Ich gehe hin</b>${PLAN.crowd(e.pick)}${PLAN.clash(e.pick)}</div>${PLAN.tick(e.pick)}</div>`;
   const typing = () => document.activeElement?.tagName === 'TEXTAREA';
@@ -70,7 +71,7 @@
   function row(e, now) {
     const n = notes[e.id]?.n || '', on = open === e.id, live = e.b && now >= e.a && now < e.b;
     const sub = e.all.length ? `${e.all.length} Angebote` : e.at ? site(e.at) : '';
-    return `<li class="ev${(e.b || e.a) <= now ? ' past' : ''}${live ? ' live' : ''}" data-id="${e.id}"><button class="er" data-open="${e.id}" aria-expanded="${on}"><time>${e.ca ? 'offen' : time(e.a)}</time><span><b>${safe(name(e))}</b>${e.th || e.who ? `<small class="th">${safe([e.th, e.who && 'mit ' + e.who].filter(Boolean).join(' · '))}</small>` : ''}${[live ? 'Läuft' : '', e.b ? 'bis ' + time(e.b) : '', sub].filter(Boolean).length ? `<small>${[live ? 'Läuft' : '', e.b ? 'bis ' + time(e.b) : '', sub].filter(Boolean).join(' · ')}</small>` : ''}${on ? '' : going(e)}${!on && n ? `<small class="nn">${safe(n)}</small>` : ''}</span>${CHEV(on)}</button>${on ? `<div class="bd"><div class="ab">${about(e)}${!e.all.length && e.at ? pin(e.at, e.at.name) : ''}</div>${e.pick ? pick(e) : ''}${e.all.map(x => offer(e, x)).join('')}<textarea class="nt" rows="1" aria-label="Notiz zu ${safe(e.t)}" placeholder="Notiz">${safe(n)}</textarea></div>` : ''}</li>`;
+    return `<li class="ev${(e.b || e.a) <= now ? ' past' : ''}${live ? ' live' : ''}" data-id="${e.id}"><button class="er" data-open="${e.id}" aria-expanded="${on}"><time>${e.ca ? 'offen' : time(e.a)}</time><span><b>${safe(name(e))}</b>${e.th || e.who ? `<small class="th">${safe([e.th, e.who && 'mit ' + e.who].filter(Boolean).join(' · '))}</small>` : ''}${[live ? 'Läuft' : '', e.b ? 'bis ' + time(e.b) : '', sub].filter(Boolean).length ? `<small>${[live ? 'Läuft' : '', e.b ? 'bis ' + time(e.b) : '', sub].filter(Boolean).join(' · ')}</small>` : ''}${on ? '' : going(e)}${!on && n ? `<small class="nn">${safe(n)}</small>` : ''}</span>${CHEV(on)}</button>${on ? `<div class="bd"><div class="ab">${about(e)}${!e.all.length && e.at ? pin(e.at, e.at.name) : ''}</div>${e.pick ? pick(e) : ''}${e.all.map(x => offer(e, x)).join('')}<label class="nl">Deine Notiz zu «${safe(name(e))}»<textarea class="nt" rows="1" placeholder="Nur auf diesem Gerät">${safe(n)}</textarea></label></div>` : ''}</li>`;
   }
   function render() {
     const now = Date.now(), today = dayOf(now), d = chosen || today + 1, all = EV.filter(e => dayOf(e.a) === d - 1), done = d - 1 === today ? all.filter(e => (e.b || e.a) <= now) : [];

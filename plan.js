@@ -15,9 +15,13 @@ const PLAN = (() => {
   const tell = () => dispatchEvent(new Event('plan'));
   addEventListener('storage', e => { if (e.key === KEY) { load(); tell(); } });
 
+  // Zwei Kennungen für dasselbe: die alte zählt weiter, neu gewählt wird immer k. Andere Handys können die alte noch senden
+  const OLD = {}, has = (set, k) => set.has(k) || (k in OLD && set.has(OLD[k]));
+  const same = (old, k) => { OLD[k] = old; ITEMS.delete(old); if (mine.delete(old)) { mine.add(k); try { localStorage.setItem(KEY, JSON.stringify([...mine])); } catch {} } return k; };
+
   const span = x => [min(x.a), x.b ? min(x.b) : min(x.a) + 60];
   const open = x => { const n = now(); return x.d > n.day || (x.d === n.day && n.m < span(x)[1]); };
-  const who = k => [...(mine.has(k) ? [{ name: 'Du', color: me?.color || '#2f8fff' }] : []), ...friends.filter(f => f.p.has(k))];
+  const who = k => [...(mine.has(k) ? [{ name: 'Du', color: me?.color || '#2f8fff' }] : []), ...friends.filter(f => has(f.p, k))];
   const names = a => { const n = a.map(x => x.name), l = n.length > 4 ? [...n.slice(0, 3), `${n.length - 3} weitere`] : n; return l.length > 1 ? l.slice(0, -1).join(', ') + ' und ' + l.at(-1) : l[0]; };
   // Farbpunkte und Namen
   const crowd = (k, t) => { const a = who(k); return a.length ? `<span class="gw"><span class="dots" aria-hidden="true">${a.slice(0, 6).map(x => `<i style="--c:${x.color}"></i>`).join('')}</span><span>${esc(names(a))}${t ? `<small> · ${esc(t)}</small>` : ''}</span></span>` : ''; };
@@ -30,7 +34,7 @@ const PLAN = (() => {
     return `<h2>Wer geht wohin</h2>${a.length ? `<div class="gr">${a.map(x => `<button class="p wh" ${x.slug ? `data-p="${x.slug}"` : 'data-g="prog"'}><time>${SHORT[x.d]}<br>${x.a}</time><span><b>${esc(x.t)}</b>${crowd(x.k)}</span></button>`).join('')}</div>` : ''}<button class="bt q" data-g="prog">Im Programm auswählen</button>`;
   }
   return {
-    id, add, CHOICE, who, crowd, clash, tick, list,
+    id, add, same, CHOICE, who, crowd, clash, tick, list,
     toggle(k) { if (!ITEMS.has(k)) return; mine.has(k) ? mine.delete(k) : mine.add(k); try { localStorage.setItem(KEY, JSON.stringify([...mine])); } catch {} tell(); },
     // Nur was noch kommt, höchstens 60 Einträge
     get pack() { return [...mine].filter(k => ITEMS.has(k) && open(ITEMS.get(k))).slice(-60).join('.'); },
