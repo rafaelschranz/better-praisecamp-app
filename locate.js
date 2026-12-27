@@ -3,7 +3,7 @@
 const GEO = { lat: 47.5640, lon: 7.6000, e: 9.13, n: -36.73, rot: -20.5 * Math.PI / 180, x: 48.3, y: 94.7, m: 3.685 };
 // Höhe der Stockwerke über dem Erdgeschoss in Metern: Raumhöhen aus den Factsheets der Messe Basel
 // (Halle 1: 9 und 7 m, Halle 2: 4 und 4 m, CCB: 5, 4,5 und 3,5 m) plus geschätzte Decken (3, 2 und 1 m), CCB 3. OG geschätzt
-const LEVEL = { h1: { 0: 0, 1: 12, 2: 22 }, h2: { 0: 0, 1: 6, 2: 12 }, ccb: { '-1': -6, 0: 0, 1: 5.5, 2: 10, 3: 15 } };
+const LEVEL = { h1: { 0: 0, 1: 12, 2: 22 }, h2: { 0: 0, 1: 6, 2: 12 }, ccb: { '-1': -5.7, 0: 0, 1: 5.2, 2: 9.4, 3: 14.1 } };
 
 // Gelände bei der Messe: 256,7 m ü. M. (swisstopo), dazu das Handy in der Hand auf gut einem Meter.
 // iPhones melden Meter über Meer, Android die Höhe über dem Ellipsoid. Der liegt in Basel rund 48 m tiefer.

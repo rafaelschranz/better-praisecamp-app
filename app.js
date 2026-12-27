@@ -300,6 +300,9 @@ addEventListener('popstate', route);
 const box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 const arc = (cx, cy, r, a0, a1, n = 10) => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
 const CCB = [[23, 97], [28.4, 97], [28.4, 127.8], [23, 127.8], [19, 129.5], [14.4, 134], [11, 135.2], [7.6, 134.6], [3.7, 131], [4, 110.6], [23, 104.2]];
+// Untergeschoss ohne den Anbau bei Montreal, 3. Stock nur der hintere Teil mit runder Kante (Venue-Übersicht der Messe Basel)
+const CCB_U = [[23, 97], [28.4, 97], [28.4, 127.8], [3.7, 127.8], [4, 110.6], [23, 104.2]];
+const CCB_3 = [[4, 110.6], [17.5, 106], [21, 106.4], [23.4, 108.4], [24.2, 111.4], [23.8, 115], [22.4, 118.6], [20, 122.2], [17.2, 125.4], [16.6, 131.6], [14.4, 134], [11, 135.2], [7.6, 134.6], [3.7, 131]];
 const H2 = { A: [[65.7, 83.4], [76.1, 73.1], [95.4, 73.1], [105.7, 83.4]], B: [[65.7, 43], [76.1, 53.5], [76.1, 73.1], [65.7, 83.4]], C: [[65.7, 43], [105.7, 43], [95.4, 53.5], [76.1, 53.5]], D: [[105.7, 43], [105.7, 83.4], [95.4, 73.1], [95.4, 53.5]] };
 const HOLE = arc(48.3, 94.7, 3.7, 0, 360, 24);
 const SHAPE = {
@@ -311,7 +314,7 @@ const SHAPE = {
   essen: [box(36, 9.8, 60.5, 38)], h1c1: [box(36, 38.4, 60.5, 64.6)], maenner: [box(36, 65, 60.5, 124.9), HOLE], frauen: [box(36, 65, 60.5, 124.9), HOLE],
   h2b: [H2.B], h21: [[...H2.C.slice(0, 3), [76.1, 53.5], [76.1, 73.1], [65.7, 83.4]]], h2d: [H2.D],
   h22: [[[105.7, 43], [105.7, 83.4], [65.7, 83.4], [76.1, 73.1], [95.4, 73.1], [95.4, 53.5]]],
-  u4: [CCB], ccbeg: [CCB], h41: [CCB],
+  u4: [CCB_U], ccbeg: [CCB], h41: [CCB],
   foyer2: [[[12.3, 127.3], [12.3, 125], [14.7, 125], [15, 121.7], [15, 111.9], [16.8, 110.9], [21.8, 108], [23, 111.1], [25.1, 110.1], [25.2, 107.4], [25.5, 105.1], [27.6, 108.9], [26.2, 109.9], [26.2, 126.4], [24.1, 126.4], [20.7, 127.9], [16.8, 128.4], [14.1, 128.1]]],
   sydney: [[[5.2, 118.1], [5.2, 115.2], [8, 112.1], [11.7, 112.1], [14.6, 115.2], [14.6, 118.1]]],
   singapore: [[[5.2, 118.5], [5.2, 121.9], [8.1, 124.8], [11.7, 124.8], [14.6, 121.7], [14.6, 118.5]]],
@@ -343,8 +346,11 @@ const RUNS = [
 // Übrige Flächen ohne eigenen Ort
 const REST = [['h2', 0, H2.A], ['h2', 0, H2.C], ['h2', 0, H2.D], ['h2', 1, H2.A], ['h2', 2, H2.B], ['h2', 2, H2.C]];
 const RING = [box(65.4, 42.7, 106, 83.7), box(76.3, 53.7, 95.2, 72.9)], NORTH = box(35.6, 9.4, 60.9, 84.2), SOUTH = box(35.6, 101, 60.9, 125.3), UPPER = [box(35.6, 9.4, 60.9, 125.3), HOLE];
-const PLATE = [['h1', 0, [NORTH]], ['h1', 0, [SOUTH]], ['h1', 1, UPPER], ['h1', 2, [box(35.6, 64.6, 60.9, 125.3), HOLE]], ['h2', 0, RING], ['h2', 1, RING], ['h2', 2, RING], ...[-1, 0, 1, 2, 3].map(f => ['ccb', f, [CCB]])];
-const GAP = 14, TH = 1.3, REST_H = 7.8; // REST_H: Höhe der Zwischenpodeste in Halle 1. Eben dazu liegt das 1. OG von Halle 2, ihre Stockwerke sind niedriger.
+const PLATE = [['h1', 0, [NORTH]], ['h1', 0, [SOUTH]], ['h1', 1, UPPER], ['h1', 2, [box(35.6, 64.6, 60.9, 125.3), HOLE]], ['h2', 0, RING], ['h2', 1, RING], ['h2', 2, RING], ...[-1, 0, 1, 2, 3].map(f => ['ccb', f, [{ '-1': CCB_U, 3: CCB_3 }[f] || CCB]])];
+// Höhe der Böden, rund 1,5 Einheiten pro Meter. CCB aus der Venue-Übersicht der Messe Basel: Raumhöhen 4.U 5 m, 4.0 4,5 m, 4.1 3,5 m, 2. Stock rund 4 m,
+// dazu je 0,7 m Decke (Annahme). REST_H: Zwischenpodeste in Halle 1, eben dazu liegen das 1. OG von Halle 2 und das 1. OG vom CCB samt Passerelle (x).
+const GAP = 14, TH = 1.3, REST_H = 7.8;
+const FLOOR = { h1: [0, GAP, 2 * GAP], h2: [0, REST_H, 2 * REST_H], ccb: { '-1': -8.6, 0: 0, 1: REST_H, 2: 14.1, 3: 21.2 }, x: [0, REST_H] };
 
 function start3D() {
   const cv = $('c'), view = $('view'), lab = $('lab');
@@ -359,7 +365,7 @@ function start3D() {
   sc.add(new THREE.HemisphereLight(0xfff6e0, 0x3c6b52, .62));
   const sun = new THREE.DirectionalLight(0xfff0d0, .62); sun.position.set(-20, 190, 10); sun.target.position.set(54, 0, 70); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .25; Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 40, far: 330 }); sc.add(sun, sun.target);
-  const yOf = (f, b) => f * (b === 'h2' ? REST_H : GAP), tint = (h, w = 0, to = '#fff3d6') => new THREE.Color(h).lerp(new THREE.Color(to), w).convertSRGBToLinear();
+  const yOf = (f, b) => FLOOR[b][f], tint = (h, w = 0, to = '#fff3d6') => new THREE.Color(h).lerp(new THREE.Color(to), w).convertSRGBToLinear();
   const shape = ([o, ...h]) => { const s = new THREE.Shape(o.map(p => new THREE.Vector2(p[0], -p[1]))); h.forEach(q => s.holes.push(new THREE.Path(q.map(p => new THREE.Vector2(p[0], -p[1]))))); return s; };
   const parts = [];
   function add(rings, b, f, hex, zone, lift = 0, th = TH) {
@@ -407,7 +413,7 @@ function start3D() {
   // Beide Bahnen zusammen als eine Rampe. Die zweite kann in den Daten umgekehrt laufen, bergauf ist immer die Richtung der ersten
   for (const [b, f, [p, q]] of RUNS) {
     const l = mean([p, (p[2] - p[0]) * (q[2] - q[0]) + (p[3] - p[1]) * (q[3] - q[1]) < 0 ? [q[2], q[3], q[0], q[1]] : q]);
-    ramp(l, 0, yOf(1, b), b, f, 'hall'); both(b, f, l);
+    ramp(l, 0, yOf(f + 1, b) - yOf(f, b), b, f, 'hall'); both(b, f, l);
   }
   spot('h1', 0, '→ Halle 2', [49.8, 65, 57, 65]);
   // Übergänge zwischen den Hallen
@@ -428,13 +434,16 @@ function start3D() {
   }
   const L = [];
   const label = (t, cls, x, y, z, o) => { const s = document.createElement('span'); s.className = cls; if (o.z) { s.style.setProperty('--c', CAT[catOf(o.z.id)][1]); s.innerHTML = ico(catOf(o.z.id)) + '<em></em>'; s.lastChild.textContent = t; } else s.textContent = t; lab.append(s); L.push({ s, t, v: new THREE.Vector3(x, y, z), ...o }); };
-  label('Halle 1', 'b', 48, 2 * GAP + 9, 94, { k: 'b', b: 'h1' }); label('Halle 2', 'b', 86, 2 * REST_H + 9, 63, { k: 'b', b: 'h2' }); label('CCB', 'b', 16, 3 * GAP + 9, 117, { k: 'b', b: 'ccb' });
+  label('Halle 1', 'b', 48, 2 * GAP + 9, 94, { k: 'b', b: 'h1' }); label('Halle 2', 'b', 86, 2 * REST_H + 9, 63, { k: 'b', b: 'h2' }); label('CCB', 'b', 16, yOf(3, 'ccb') + 9, 117, { k: 'b', b: 'ccb' });
   label('Riehenring', 's', 32.6, 0, 22, { k: 's' }); label('Messeplatz', 's', 86, 0, 97, { k: 's' }); label('Clarastrasse', 's', 12, 0, 92, { k: 's' });
   const cen = id => { let a = [1e9, 1e9, -1e9, -1e9]; SHAPE[id][0].forEach(p => { a = [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[2], p[0]), Math.max(a[3], p[1])]; }); return [(a[0] + a[2]) / 2, (a[1] + a[3]) / 2]; };
   const SPOT = { h2b: [71, 63], h21: [79, 48.5], h2d: [100.5, 63], h22: [92, 78], maenner: [48, 88], frauen: [48, 78], foyer2: [22, 120.5], foyer3: [16, 118.4], nord: [42, 80], galerie: [55, 79], sued: [42, 106] };
+  // CCB ohne Stockwahl: Schilder an der sichtbaren Kante. Sydney und Singapore liegen unter dem 3. Stock und bleiben dann weg.
+  const STACK = { u4: [25, 127], ccbeg: [16, 131.5], h41: [9, 134.5], foyer2: [23.5, 122.5], montreal: [8, 132], foyer3: [12.3, 128.6], sydney: null, singapore: null };
   const SHORT = { h1c: 'Shop & Parkour', nord: 'Infodesk', galerie: 'Staff Café', sued: 'Sanität', event: 'Sport', h1c1: 'Teehaus & Cafés', h2b: 'Duschen & Archery', h21: 'Ministry', h2d: 'Staff Unterkunft', h22: 'Hope Space & MoveNow', ccbeg: 'Rooms', h41: 'Halle 4.1', u4: 'Halle 4.U', foyer2: 'Urban Lounge', foyer3: 'Speeddating', essen: 'Essen', piazza: 'Piazza', plenum: 'Plenum', maenner: 'Schlafen Männer', frauen: 'Schlafen Frauen' };
   for (const z of Object.values(Z)) { const [x, y] = SPOT[z.id] || cen(z.id); label(SHORT[z.id] || z.name, '', x, yOf(z.f, z.b) + TH + 1 + (z.id === 'galerie' ? 4.2 : 0), y, { k: 'z', z }); }
 
+  for (const l of L) if (l.z && l.z.id in STACK) { const a = STACK[l.z.id]; l.v1 = l.v; l.v2 = a && new THREE.Vector3(a[0], yOf(l.z.f, 'ccb') + TH / 2, a[1]); }
   for (const { b, f, x, y, t } of spots) label(t.sort((p, q) => '↑→↓'.indexOf(p[0]) - '↑→↓'.indexOf(q[0])).join('\u2002'), 'e', x, yOf(f, b) + TH + 1, y, { k: 'e', b, f });
   label('→ Halle 1', 'e', 67, yOf(1, 'h2') + TH + 1, 66.3, { k: 'e', b: 'h2', f: 1 });
 
@@ -497,7 +506,7 @@ function start3D() {
       p.m.material.color.copy(tint(hex, w, dark));
     }
     for (const l of L) {
-      if (l.k === 'z') { l.show = S.sel ? l.z.b === S.b && l.z.f === S.f : q ? q.has(l.z.id) : (!S.b || l.z.b === S.b) && (S.f === null || l.z.f === S.f); l.s.classList.toggle('mini', !S.b && S.f === null && !q); l.s.classList.toggle('on', !!S.sel && S.sel.z === l.z.id); l.pr = S.sel && S.sel.z === l.z.id ? 2 : 1; const x = l.pr === 2 ? S.sel.name : l.t; const em = l.s.lastChild; if (em.textContent !== x) { em.textContent = x; l.w = 0; } const mini = !S.b && S.f === null && !q; if (l.mini !== mini) { l.mini = mini; l.w = 0; } }
+      if (l.k === 'z') { l.show = S.sel ? l.z.b === S.b && l.z.f === S.f : q ? q.has(l.z.id) : (!S.b || l.z.b === S.b) && (S.f === null || l.z.f === S.f); if (l.v1) { const st = S.b === 'ccb' && S.f === null && !q; l.v = st && l.v2 || l.v1; if (st && !l.v2) l.show = false; } l.s.classList.toggle('mini', !S.b && S.f === null && !q); l.s.classList.toggle('on', !!S.sel && S.sel.z === l.z.id); l.pr = S.sel && S.sel.z === l.z.id ? 2 : 1; const x = l.pr === 2 ? S.sel.name : l.t; const em = l.s.lastChild; if (em.textContent !== x) { em.textContent = x; l.w = 0; } const mini = !S.b && S.f === null && !q; if (l.mini !== mini) { l.mini = mini; l.w = 0; } }
       else if (l.k === 'e') l.show = S.b === l.b && S.f === l.f;
       else l.show = l.k === 'b' ? !S.b : S.f === null && !q && !S.b;
       if (l.k === 'b') l.pr = 3; if (l.k === 's') l.pr = 0; if (l.k === 'e') l.pr = l.t[0] !== '↓' ? .6 : .5;
