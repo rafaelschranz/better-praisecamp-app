@@ -8,7 +8,7 @@
   const START = EV[0].a, END = (EV.find(e => e.ende) || EV[EV.length - 1]).a;
   const NOTE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 4h14v16H5zM8.500 9h7M8.500 13h7M8.500 17h4"/></svg>';
   // Notizen: { id: { n: Text, t: Titel, s: Beginn } }
-  let notes = {}, open = {}, past = -1;
+  let notes = {}, open = {}, wide = {}, past = -1;
   try { notes = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(notes)); } catch {} };
 
@@ -18,19 +18,34 @@
   const time = t => new Date(t).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
   const day = t => new Date(t).toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
   const when = e => `${day(e.a)}, ${e.ca ? 'ca. ' : ''}${time(e.a)}${e.b ? '–' + time(e.b) : ''} Uhr${e.p ? ' · ' + e.p : ''}`;
-  const blocks = ms => { const p = parts(ms); return `<div class="blk"><div><b>${p.d}</b><span>Tage</span></div><div><b>${two(p.h)}</b><span>Std</span></div><div><b>${two(p.m)}</b><span>Min</span></div><div><b>${two(p.s)}</b><span>Sek</span></div></div>`; };
+  const blocks = ms => { const p = parts(ms); return `<div><b>${p.d}</b><span>Tage</span></div><div><b>${two(p.h)}</b><span>Std</span></div><div><b>${two(p.m)}</b><span>Min</span></div><div><b>${two(p.s)}</b><span>Sek</span></div>`; };
+  // Ort auf der Karte: fest nach Titel, sonst alle passenden Angebote aus dem Programm in data.js
+  const SPOTS = [[/^(Plenum|PraiseCamp Opener|Silvesterprogramm|Konzert SOFYKA)/, 'plenum'], [/^Konzert Simon Miles|^Tageseinstieg|^Leitertag/, 'san-francisco'], [/^(Frühstück|Mittagessen|Abendessen)/, 'mahlzeiten'], [/^SPEAKER/, 'speaker-s-heart'], [/^Ü18 Lounge/, 'ue18-lounge'], [/^Morgensport/, 'sport'], [/^Staff Celebration/, 'staff-celebration'], [/^(Strasseneinsatz|Jesus-Marsch)/, 'treffpunkt-strasseneinsaetze-jesus-marsch']];
+  const MANY = { 'Morgen Worship': x => x[5] === 'Morgen Worship', 'Selection Night': x => x[5].startsWith('Selection Night'), Konzerte: x => x[3].startsWith('Konzert') };
+  const fixed = x => /^(Plenum|Morgensport|Strasseneinsatz|Jesus-Marsch|Speaker|Leitertag|Tageseinstieg|Staff|Konzert|Frühstück|Mittagessen|Abendessen)/.test(x[3]) || x[5] === 'Morgen Worship';
+  for (const e of EV) {
+    const s = SPOTS.find(([r]) => r.test(e.t)); e.at = s && P.find(p => p.slug === s[1]); e.all = [];
+    const test = MANY[e.t] || (e.t.startsWith('Seminare') ? x => !fixed(x) : null);
+    if (test) e.all = EVENTS.filter(x => { const t = at(`${x[0] === 32 ? '2027-01-01' : '2026-12-' + x[0]}T${x[1]}`); return t >= e.a && t < e.b && test(x); });
+  }
+  const PIN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.500-7-11.500a7 7 0 0 1 14 0C19 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>';
+  const spot = e => e.at ? `<button class="pin" data-go="${e.at.slug}">${PIN}<span>${safe(e.at.name)} · ${BLD[Z[e.at.z].b]}, ${FL(Z[e.at.z].f)}</span></button>` : e.all.length ? `<button class="pin" data-all="${e.id}" aria-expanded="${!!wide[e.id]}">${PIN}<span>${e.all.length} Angebote mit Ort</span></button>` : '';
+  const offers = e => wide[e.id] && e.all.length ? `<div class="of">${e.all.map(x => { const z = Z[x[4]]; return `<button data-go="${placeOf(x).slug}"><b>${safe(x[3])}</b><small>${x[1]} · ${safe(z.name)} · ${BLD[z.b]}, ${FL(z.f)}</small></button>`; }).join('')}</div>` : '';
   const gone = n => EV.filter(e => (e.b || e.a) <= n).length;
   const typing = () => document.activeElement?.tagName === 'TEXTAREA';
 
+  let hero = '';
   function tick() {
     const now = Date.now();
     if (gone(now) !== past && !typing()) { render(); return; }
     const run = EV.find(e => e.b && now >= e.a && now < e.b), next = EV.find(e => e.a > now);
     let h;
-    if (run) h = `<small>Läuft jetzt</small><h3>${safe(run.t)}</h3><div class="w">${safe(when(run))}</div>${blocks(run.b - now)}<div class="w end">bis zum Ende</div>${next ? `<div class="nx">Danach: ${safe(next.t)} · ${safe(when(next))}</div>` : ''}`;
-    else if (next) h = `<small>${now < START ? 'Erster Programmpunkt' : 'Als Nächstes'}</small><h3>${safe(next.t)}</h3><div class="w">${safe(when(next))}</div>${blocks(next.a - now)}`;
+    if (run) h = `<small>Läuft jetzt</small><h3>${safe(run.t)}</h3><div class="w">${safe(when(run))}</div>${spot(run)}<div class="blk"></div>${offers(run)}<div class="w end">bis zum Ende</div>${next ? `<div class="nx">Danach: ${safe(next.t)} · ${safe(when(next))}</div>` : ''}`;
+    else if (next) h = `<small>${now < START ? 'Erster Programmpunkt' : 'Als Nächstes'}</small><h3>${safe(next.t)}</h3><div class="w">${safe(when(next))}</div>${spot(next)}<div class="blk"></div>${offers(next)}`;
     else h = '<small>Programm</small><h3>Alle Programmpunkte sind vorbei.</h3>';
-    el('cdHero').innerHTML = `<div class="hero">${h}</div>`;
+    // Nur die Ziffern jede Sekunde neu, damit ein Tippen auf den Ort nicht verloren geht
+    if (hero !== h) { hero = h; el('cdHero').innerHTML = `<div class="hero">${h}</div>`; }
+    const bl = el('cdHero').querySelector('.blk'); if (bl) bl.innerHTML = blocks(run ? run.b - now : next.a - now);
     el('cdCamp').innerHTML = now < START ? '' : now < END ? `<div class="camp">Noch bis zum Lagerende<b>${left(END - now)}</b><div class="cb"><i style="width:${((now - START) / (END - START) * 100).toFixed(1)}%"></i></div></div>` : '<div class="camp"><b>Das Lager ist beendet.</b></div>';
     document.querySelectorAll('#cdNext .ev,#cdDone .ev').forEach(li => {
       const a = +li.dataset.s, b = +li.dataset.b || 0;
@@ -40,7 +55,7 @@
   }
   function row(e) {
     const n = notes[e.id]?.n || '';
-    return `<li class="ev" data-id="${e.id}" data-s="${e.a}" data-b="${e.b}"><div class="row"><div class="evt"><div class="evn">${safe(e.t)}</div><div class="evw">${safe(when(e))}</div><div class="evc"></div></div><button class="ib${n ? ' on' : ''}" aria-label="Notiz zu ${safe(e.t)}" aria-expanded="${!!open[e.id]}">${NOTE}</button></div>${open[e.id] ? `<textarea class="nt" rows="3" aria-label="Notiz zu ${safe(e.t)}" placeholder="Notiz zu diesem Programmpunkt …">${safe(n)}</textarea>` : n ? `<p class="nn">${safe(n)}</p>` : ''}</li>`;
+    return `<li class="ev" data-id="${e.id}" data-s="${e.a}" data-b="${e.b}"><div class="row"><div class="evt"><div class="evn">${safe(e.t)}</div><div class="evw">${safe(when(e))}</div><div class="evc"></div>${spot(e)}</div><button class="ib${n ? ' on' : ''}" aria-label="Notiz zu ${safe(e.t)}" aria-expanded="${!!open[e.id]}">${NOTE}</button></div>${offers(e)}${open[e.id] ? `<textarea class="nt" rows="3" aria-label="Notiz zu ${safe(e.t)}" placeholder="Notiz zu diesem Programmpunkt …">${safe(n)}</textarea>` : n ? `<p class="nn">${safe(n)}</p>` : ''}</li>`;
   }
   function render() {
     const now = Date.now(), up = EV.filter(e => (e.b || e.a) > now), done = EV.filter(e => (e.b || e.a) <= now).reverse();
@@ -54,6 +69,9 @@
     tick();
   }
   el('cd').addEventListener('click', e => {
+    const go = e.target.closest('[data-go]'), all = e.target.closest('[data-all]');
+    if (go) { openView('plan'); select(P.find(p => p.slug === go.dataset.go)); return; }
+    if (all) { const id = all.dataset.all, box = all.closest('.ev') ? '#cd .ev' : '.hero'; wide[id] = !wide[id]; render(); document.querySelector(`${box} [data-all="${id}"]`)?.focus({ preventScroll: true }); return; }
     const li = e.target.closest('.ev'); if (!li || !e.target.closest('button')) return;
     const id = li.dataset.id; open[id] = !open[id]; render();
     document.querySelector(`#cd [data-id="${id}"] ${open[id] ? 'textarea' : 'button'}`)?.focus();
@@ -70,13 +88,16 @@
     const on = v === 'countdown'; clearInterval(timer);
     document.body.classList.toggle('mcd', on); el('cd').hidden = !on;
     document.querySelectorAll('#nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    S.pals = v === 'freunde'; document.body.classList.toggle('fr', S.pals);
+    if (!on) { if (S.pals) S.sel = null; draw(); }
     if (on) { render(); timer = setInterval(tick, 1000); }
   }
   el('nav').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     show(b.dataset.v);
-    try { history.replaceState(null, '', b.dataset.v === 'countdown' ? '#countdown' : S.sel ? '#' + S.sel.slug : location.pathname + location.search); } catch {}
+    try { history.replaceState(null, '', b.dataset.v !== 'plan' ? '#' + b.dataset.v : S.sel ? '#' + S.sel.slug : location.pathname + location.search); } catch {}
   };
-  addEventListener('hashchange', () => show(location.hash === '#countdown' ? 'countdown' : 'plan'));
-  if (location.hash === '#countdown') show('countdown');
+  addEventListener('hashchange', () => show({ '#countdown': 'countdown', '#freunde': 'freunde' }[location.hash] || 'plan'));
+  if (['#countdown', '#freunde'].includes(location.hash)) show(location.hash.slice(1));
+  openView = show;
 })();

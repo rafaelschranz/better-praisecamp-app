@@ -12,12 +12,21 @@ Live: https://better-praisecamp-app.vercel.app
 - Orte und Seminare suchen, nach Kategorie filtern
 - Öffnungszeiten und was gerade läuft oder als Nächstes kommt
 - Lagepläne zu jedem Bereich
-- "Wo bin ich?": ungefährer Standort mit Genauigkeitskreis, Stock von Hand oder als Vorschlag über die Höhe. Der Standort bleibt auf dem Gerät.
+- "Wo bin ich?": ungefährer Standort mit Genauigkeitskreis, Stock von Hand oder als Vorschlag über die Höhe. Der Standort bleibt auf dem Gerät, ausser du zeigst ihn in einer Gruppe.
+
+## Freunde
+
+- Gruppe erstellen und per Link einladen, dann auf der Karte sehen, wer wo ist
+- Den eigenen Standort zeigt nur, wer ihn selbst einschaltet. Nach 8 Stunden geht das von selbst aus.
+- Name und Ort werden auf dem Gerät mit dem Code aus dem Link verschlüsselt (AES-GCM). Der Server sieht den Code nie.
+- Kein Verlauf: Pro Person liegt nur der letzte Eintrag im Runtime Cache von Vercel, höchstens eine Stunde lang.
+- Gesendet wird, solange die App offen ist.
 
 ## Countdown
 
 - Was gerade läuft oder als Nächstes kommt, mit Restzeit bis auf die Sekunde
 - Zeit bis zum Lagerende
+- Orte antippen und auf der Karte öffnen
 - Ganzes Programm mit Restzeit und eigenen Notizen (nur im Browser gespeichert)
 
 ## Starten
@@ -28,7 +37,7 @@ Es gibt keinen Build-Schritt. Im Ordner einen Webserver starten:
 python3 -m http.server 8000
 ```
 
-Danach http://localhost:8000 öffnen. three.js und die Schrift Outfit werden aus dem Internet geladen.
+Danach http://localhost:8000 öffnen. Die Gruppen brauchen zusätzlich die Funktion in `api/` und laufen nur auf Vercel oder mit `vercel dev`. three.js und die Schrift Outfit werden aus dem Internet geladen.
 
 ## Dateien
 
@@ -38,6 +47,8 @@ Danach http://localhost:8000 öffnen. three.js und die Schrift Outfit werden aus
 | `app.js` | 3D-Modell, Suche, Liste und Detailansicht |
 | `data.js` | Bereiche, Orte mit Öffnungszeiten und Programm |
 | `locate.js` | Standort, Lage und Höhen der Hallen |
+| `group.js` | Gruppe, Verschlüsselung und Abgleich |
+| `api/group.js` | Zwischenspeicher für die Gruppen (Vercel Function) |
 | `countdown.js` | Countdown, Programmliste und Notizen |
 | `events.js` | Programmpunkte für den Countdown |
 | `plan/` | Lagepläne |

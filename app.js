@@ -17,7 +17,7 @@ const DAY = { 27: 'Sonntag, 27.12.', 28: 'Montag, 28.12.', 29: 'Dienstag, 29.12.
 const Z = Object.fromEntries(ZONES.map(([id, b, f, name, plans]) => [id, { id, b, f, name, plans }]));
 const P = PLACES.map(([name, z, cat, hours, text]) => ({ name, z, cat, hours, text, slug: name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }));
 const where = z => `${BLD[z.b]}, ${FL(z.f)}, ${z.name}`.replace(', EG, Erdgeschoss', ', Erdgeschoss');
-const S = { b: '', f: null, cat: '', q: '', sel: null };
+const S = { b: '', f: null, cat: '', q: '', sel: null, pals: false };
 for (const [d, a, b] of P.find(p => p.slug === 'mahlzeiten').hours) EVENTS.push([d, a, b, a < '10' ? 'Frühstück' : a < '15' ? 'Mittagessen' : 'Abendessen', 'essen', '']);
 EVENTS.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]));
 const min = t => +t.slice(0, 2) * 60 + +t.slice(3);
@@ -97,6 +97,8 @@ const UP = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="
 let paint = () => {}, frame = () => {};
 // Eigener Standort auf der Karte; bis das 3D-Modell geladen ist, wird er nur gemerkt
 let lastMe = null, showMe = o => { lastMe = o; };
+// Leute aus der Gruppe (group.js): Punkte auf der Karte und Liste im Bereich "Freunde"
+let lastPals = [], showPals = a => { lastPals = a; }, people = () => '', openView = () => {};
 function draw(top = true) {
   $('clock').textContent = 'Jetzt ' + now().txt;
   $('cat').innerHTML = Object.entries(CAT).map(([k, [t, c]]) => `<button data-c="${k}" style="--c:${c}" aria-pressed="${S.cat === k}">${ico(k)}${esc(t)}</button>`).join('');
@@ -107,11 +109,11 @@ function draw(top = true) {
   $('clr').hidden = !S.q;
   // Suche und Details brauchen mehr Platz, sonst gehört er der Karte
   document.body.classList.toggle('mid', !!(S.q || S.sel));
-  $('pan').innerHTML = S.sel ? detail(S.sel) : list();
+  $('pan').innerHTML = S.sel ? detail(S.sel) : S.pals && !S.q && !S.cat ? people() : list();
   if (top) $('pan').scrollTop = 0;
   paint();
 }
-function hash(s) { try { history.replaceState(null, '', s ? '#' + s : location.pathname + location.search); } catch {} }
+function hash(s) { s ||= S.pals ? 'freunde' : ''; try { history.replaceState(null, '', s ? '#' + s : location.pathname + location.search); } catch {} }
 function select(p) { const z = Z[p.z]; S.sel = p; S.b = z.b; S.f = z.f; hash(p.slug); draw(); frame(); document.querySelector('.ti')?.focus({ preventScroll: true }); }
 function reset() { S.sel = null; S.b = ''; S.f = null; hash(''); draw(); frame(); }
 
@@ -210,11 +212,14 @@ function start3D() {
   for (const z of Object.values(Z)) { const [x, y] = SPOT[z.id] || cen(z.id); label(SHORT[z.id] || z.name, '', x, yOf(z.f) + TH + 1 + (z.id === 'galerie' ? 4.2 : 0), y, { k: 'z', z }); }
 
   // Eigener Standort: Punkt und Genauigkeitskreis, immer über dem Modell sichtbar
-  const me = new THREE.Group(), flat = (r0, r1, col, op, n) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 64), new THREE.MeshBasicMaterial({ color: tint(col), transparent: true, opacity: op, depthTest: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.renderOrder = n; me.add(m); return m; };
-  const mr = flat(0, 1, '#4aa3ff', .24, 8), me1 = flat(.97, 1, '#bcdcff', .9, 9); me.visible = false; sc.add(me);
-  const dot = document.createElement('span'); dot.className = 'me'; dot.style.visibility = 'hidden'; lab.append(dot);
-  showMe = o => { me.visible = !!o; dot.style.visibility = o ? 'visible' : 'hidden'; if (o) { me.position.set(o.x, yOf(o.f) + TH + .3, o.y); mr.scale.set(o.r, o.r, 1); me1.scale.set(o.r, o.r, 1); } kick(); };
-  if (lastMe) queueMicrotask(() => showMe(lastMe));
+  const flat = (r0, col, op, n) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, 1, 64), new THREE.MeshBasicMaterial({ color: tint(col), transparent: true, opacity: op, depthTest: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.renderOrder = n; return m; };
+  const me = new THREE.Group(), dot = document.createElement('span'); me.add(flat(0, '#4aa3ff', .24, 8), flat(.97, '#bcdcff', .9, 9)); me.visible = false; sc.add(me);
+  dot.className = 'me'; dot.style.visibility = 'hidden'; lab.append(dot);
+  showMe = s => { me.visible = !!s; dot.style.visibility = s ? 'visible' : 'hidden'; if (s) { me.position.set(s.x, yOf(s.f) + TH + .3, s.y); me.scale.set(s.r, 1, s.r); } kick(); };
+  // Leute aus der Gruppe: Punkt mit Namen
+  let pals = [];
+  showPals = a => { pals.forEach(p => p.s.remove()); pals = a.map(p => { const s = document.createElement('span'); s.className = 'pal'; s.style.setProperty('--c', p.color); s.innerHTML = '<i></i><em></em>'; lab.append(s); return { ...p, s, v: new THREE.Vector3(p.x, yOf(p.f) + TH + .3, p.y) }; }); kick(); };
+  queueMicrotask(() => { if (lastMe) showMe(lastMe); showPals(lastPals); });
 
   const HOME = { yaw: -2.05, pitch: .74 };
   const c = { yaw: HOME.yaw, pitch: HOME.pitch, d: 300, t: new THREE.Vector3(52, 10, 72) }, g = { ...c, t: c.t.clone() };
@@ -269,7 +274,18 @@ function start3D() {
   function labels() {
     if (me.visible) { const v = me.position.clone().project(cam); dot.style.transform = `translate(${((v.x + 1) / 2 * W - 11).toFixed(1)}px,${((1 - v.y) / 2 * H - 11).toFixed(1)}px)`; }
     // Platz für die Knöpfe freihalten
-    const used = S.b ? [[12, H - 70, 150], [12, H - 52, 150]] : [], right = S.b ? 74 : 4;
+    const used = S.b ? [[12, H - 70, 150], [12, H - 52, 150]] : [], right = S.b ? 74 : 4, taken = [];
+    for (const p of pals) {
+      const v = p.v.clone().project(cam), here = (!S.b || p.b === S.b) && (S.f === null || p.f === S.f), t = here && S.f !== null ? p.name : `${p.name} · ${p.at}`;
+      if (p.s.lastChild.textContent !== t) { p.s.lastChild.textContent = t; p.w = 0; }
+      p.s.style.opacity = here ? 1 : .5;
+      const w = p.w || (p.w = p.s.offsetWidth), px = (v.x + 1) / 2 * W, x = Math.max(4, Math.min(W - w - right, px - 14)), y0 = (1 - v.y) / 2 * H - 14;
+      // Stehen mehrere am selben Ort, rücken die Namen untereinander
+      let y = y0; for (const o of [0, 30, -30, 60, -60, 90, -90]) if (!taken.some(r => x < r[0] + r[2] && r[0] < x + w && Math.abs(y0 + o - r[1]) < 28)) { y = y0 + o; break; }
+      taken.push([x, y, w]); if (here) used.push([x, y, w]);
+      p.s.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+      p.s.style.visibility = px > -20 && px < W + 20 && v.z < 1 ? 'visible' : 'hidden';
+    }
     for (const l of L) {
       let vis = l.show;
       if (vis) {

@@ -1,4 +1,4 @@
-// "Wo bin ich?": ungefährer Standort auf dem Hallenplan. Der Standort bleibt auf dem Gerät.
+// "Wo bin ich?": ungefährer Standort auf dem Hallenplan. Gesendet wird er nur, wenn du ihn in einer Gruppe zeigst (group.js).
 // Lage der Hallen: Drehung und Ursprung aus den amtlichen Adresskoordinaten (swisstopo), Massstab aus den Hallenmassen der Messe Basel (90 × 425 m).
 const GEO = { lat: 47.5640, lon: 7.6000, e: 9.13, n: -36.73, rot: -20.5 * Math.PI / 180, x: 48.3, y: 94.7, m: 3.685 };
 // Höhe der Stockwerke über dem Erdgeschoss in Metern, geschätzt aus den Raumhöhen der Messe Basel plus Decken
@@ -12,6 +12,7 @@ function toPlan(lat, lon) {
 // Welcher Stock passt zu einer Höhe, die relativ zum Erdgeschoss gemessen ist?
 function floorAt(b, h) { return +Object.entries(LEVEL[b]).reduce((a, x) => Math.abs(x[1] - h) < Math.abs(a[1] - h) ? x : a)[0]; }
 
+let LOC;
 (() => {
   const FOOT = { h1: box(36, 9.8, 60.5, 124.9), h2: box(65.7, 43, 105.7, 83.4), ccb: CCB }, KEY = 'better-praisecamp-floor';
   const inside = ([x, y], q) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > y) !== (q[j][1] > y) && x < (q[j][0] - q[i][0]) * (y - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) c = !c; return c; };
@@ -48,6 +49,7 @@ function floorAt(b, h) { return +Object.entries(LEVEL[b]).reduce((a, x) => Math.
     if (!key) M.no = '';
     M.hint = key && key !== M.no ? hint : null;
     const pos = M.b ? nearest(x.p, FOOT[M.b]).p : x.p;
+    M.pos = pos;
     showMe({ x: pos[0], y: pos[1], f: M.b && M.f !== null ? M.f : 0, r: Math.min(x.acc, 150) / GEO.m });
   }
   function area() { // Bereich nur nennen, wenn die Messung dafür genau genug ist
@@ -55,11 +57,14 @@ function floorAt(b, h) { return +Object.entries(LEVEL[b]).reduce((a, x) => Math.
     const p = nearest(M.fix.p, FOOT[M.b]).p, z = ZONES.find(z => z[1] === M.b && z[2] === M.f && inside(p, SHAPE[z[0]][0]));
     return z && z[3] !== FL(M.f) ? `, wohl ${z[3]}` : '';
   }
+  const isFar = () => !!M.fix && !M.b && Math.min(...Object.values(FOOT).map(q => nearest(M.fix.p, q).d)) > 400;
   function card() {
+    draws(); dispatchEvent(new Event('loc'));
+  }
+  function draws() {
     $('loc').setAttribute('aria-pressed', M.on); $('me').hidden = !M.on; document.body.classList.toggle('lo', M.on);
     if (!M.on) { document.body.classList.remove('lm'); return; }
-    const chip = (a, v, t, on) => `<button data-${a}="${v}" aria-pressed="${on}">${t}</button>`, x = M.fix;
-    const far = x && !M.b && Math.min(...Object.values(FOOT).map(q => nearest(x.p, q).d)) > 400;
+    const chip = (a, v, t, on) => `<button data-${a}="${v}" aria-pressed="${on}">${t}</button>`, x = M.fix, far = isFar();
     let o = '', open = false;
     if (M.err) o = `<p>${M.err}</p>`;
     else if (!x) o = '<p>Standort wird gesucht …</p>';
@@ -67,7 +72,7 @@ function floorAt(b, h) { return +Object.entries(LEVEL[b]).reduce((a, x) => Math.
     else if (M.hint) o = `<p><b>${M.hint.b ? 'Jetzt in: ' + BLD[M.hint.b] : 'Jetzt im ' + FL(M.hint.f)}?</b></p>${chip('hint', 1, 'Ja', true)}${chip('hint', 0, 'Nein', false)}`;
     else {
       open = M.edit || M.f === null;
-      o = `<p><b>${M.b ? (M.f === null ? 'Vermutlich ' : '') + BLD[M.b] + (M.f === null ? '' : ', ' + FL(M.f) + area()) : 'Ausserhalb der Hallen'}</b><small>auf etwa ${Math.round(x.acc)} m genau</small></p>`;
+      o = `<p><b>${M.b ? (M.f === null ? 'Vermutlich ' : '') + BLD[M.b] + (M.f === null ? '' : ', ' + FL(M.f) + area()) : 'Ausserhalb der Hallen'}</b><small>${LOC.shared ? `± ${Math.round(x.acc)} m, Gruppe sieht dich` : `auf etwa ${Math.round(x.acc)} m genau`}</small></p>`;
       if (!open) o += chip('ed', 1, 'Ändern', false);
       else {
         o += `<div class="rw" role="group" aria-label="Halle">${Object.entries(BLD).map(([b, t]) => chip('mb', b, t, b === M.b)).join('')}</div>`;
@@ -85,9 +90,12 @@ function floorAt(b, h) { return +Object.entries(LEVEL[b]).reduce((a, x) => Math.
     document.body.classList.remove('big');
     if (!navigator.geolocation) { M.err = 'Dein Browser gibt keinen Standort weiter.'; card(); return; }
     card();
-    let first = true;
+    listen(true);
+  }
+  function listen(first) {
+    if (watch !== null) navigator.geolocation.clearWatch(watch);
     watch = navigator.geolocation.watchPosition(({ coords: c }) => {
-      M.err = ''; M.fix = { p: toPlan(c.latitude, c.longitude), acc: c.accuracy, alt: c.altitude ?? null, altAcc: c.altitudeAccuracy ?? null };
+      M.err = ''; M.fresh = true; M.fix = { p: toPlan(c.latitude, c.longitude), acc: c.accuracy, alt: c.altitude ?? null, altAcc: c.altitudeAccuracy ?? null };
       update();
       if (first) {
         first = false;
@@ -102,6 +110,9 @@ function floorAt(b, h) { return +Object.entries(LEVEL[b]).reduce((a, x) => Math.
       card();
     }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
   }
+  // Für group.js: Zustand lesen, einschalten, nach einer Pause neu messen
+  LOC = { shared: false, start, card, get on() { return M.on; }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation) { M.fresh = false; listen(false); } },
+    get now() { return M.on && M.fix && M.fresh ? (isFar() ? { far: 1 } : { b: M.b, f: M.f, x: +M.pos[0].toFixed(1), y: +M.pos[1].toFixed(1), a: Math.round(M.fix.acc) }) : null; } };
   $('loc').onclick = () => M.on ? stop() : start();
   $('me').onclick = e => {
     const d = e.target.closest('button')?.dataset; if (!d) return;
