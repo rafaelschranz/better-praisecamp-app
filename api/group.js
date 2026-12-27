@@ -2,17 +2,19 @@
 // zufällige Kennungen und verschlüsselte Texte. Namen und Orte kann er nicht lesen.
 // Pro Person gibt es nur den letzten Eintrag. Mit k bleibt er, bis die Person ihn löscht, höchstens 7 Tage.
 // Abmeldungen und Einträge ohne k (ältere Version der App) verfallen nach einer Stunde.
+// Wer OwnTracks verbindet, meldet mit w eine zweite Kennung an. Dort landen die Standorte aus dem Hintergrund,
+// mit einem eigenen Schlüssel verschlüsselt. Ohne Anmeldung verwirft der Server sie.
 import { getCache } from '@vercel/functions';
 
-const TTL = 7 * 86400, SHORT = 3600, MAX = 100, ROOM = /^[0-9a-f]{64}$/, ID = /^[\w-]{22}$/, TEXT = /^[\w-]{0,600}$/;
+const TTL = 7 * 86400, SHORT = 3600, MAX = 100, ROOM = /^[0-9a-f]{64}$/, ID = /^[\w-]{22}$/, TEXT = /^[\w-]{0,600}$/, BOX = /^[A-Za-z0-9+/]{60,1200}={0,2}$/, KEEP = 3;
 const queue = new Map();
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 
 async function read(room) {
   const now = Date.now(), all = (await getCache().get('group:' + room)) || {};
-  return Object.fromEntries(Object.entries(all).filter(([, e]) => now - e.t < (e.k && e.c ? TTL : SHORT) * 1000));
+  return Object.fromEntries(Object.entries(all).filter(([, e]) => now - e.t < (e.k && (e.c || e.w) ? TTL : SHORT) * 1000));
 }
-const answer = all => json({ now: Date.now(), m: Object.entries(all).map(([i, e]) => [i, e.t, e.c]) });
+const answer = all => json({ now: Date.now(), m: Object.entries(all).map(([i, e]) => e.w ? [i, e.t, '', e.o] : [i, e.t, e.c]) });
 
 // Schreibzugriffe auf dieselbe Gruppe nacheinander, damit sie sich nicht überschreiben
 function inTurn(room, job) {
@@ -26,14 +28,29 @@ export async function GET(req) {
   return ROOM.test(room) ? answer(await read(room)) : json({ error: 'room' }, 400);
 }
 
+// OwnTracks zeigt bei jeder Fehlermeldung ein Fenster, darum ist die Antwort immer eine leere Liste
+async function track(req, r, i) {
+  let c = ''; try { const s = await req.text(), d = s.length < 2000 && JSON.parse(s); if (d?._type === 'encrypted') c = String(d.data); } catch {}
+  if (ROOM.test(r) && ID.test(i) && BOX.test(c)) await inTurn(r, async () => {
+    const all = await read(r), e = all[i]; if (!e?.w) return;
+    // OwnTracks schickt auch anderes als Standorte. Was es ist, sieht der Server nicht, darum bleiben die letzten drei.
+    const t = Date.now(); all[i] = { ...e, t, o: [...e.o, [t, c]].slice(-KEEP) };
+    await getCache().set('group:' + r, all, { ttl: TTL, name: 'group' });
+  });
+  return json([]);
+}
+
 export async function POST(req) {
+  const q = new URL(req.url).searchParams; if (q.has('i')) return track(req, q.get('r') || '', q.get('i'));
   let d; try { const s = await req.text(); if (s.length > 1000) return json({ error: 'size' }, 413); d = JSON.parse(s); } catch { return json({ error: 'json' }, 400); }
-  if (!d || typeof d.c !== 'string' || !ROOM.test(d.r) || !ID.test(d.i) || !TEXT.test(d.c)) return json({ error: 'input' }, 400);
+  if (!d || typeof d.c !== 'string' || !ROOM.test(d.r) || !ID.test(d.i) || !TEXT.test(d.c) || (d.w !== undefined && (!ID.test(d.w) || d.w === d.i))) return json({ error: 'input' }, 400);
   return inTurn(d.r, async () => {
     const all = await read(d.r);
-    if (!(d.i in all) && Object.keys(all).length >= MAX) return json({ error: 'full' }, 409);
+    if (!(d.i in all) && Object.values(all).filter(e => !e.w).length >= MAX) return json({ error: 'full' }, 409);
     // Leerer Text heisst: zeigt den Standort nicht mehr
     all[d.i] = { t: Date.now(), c: d.c, ...(d.k === 1 && { k: 1 }) };
+    if (d.w && !d.c) { if (all[d.w]?.w) delete all[d.w]; }
+    else if (d.w && !all[d.w] && Object.keys(all).length < 2 * MAX) all[d.w] = { t: Date.now(), c: '', k: 1, w: 1, o: [] };
     await getCache().set('group:' + d.r, all, { ttl: TTL, name: 'group' });
     return answer(all);
   });

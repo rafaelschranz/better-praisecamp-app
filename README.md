@@ -21,7 +21,8 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 - Den eigenen Standort zeigt nur, wer ihn selbst einschaltet. Es bleibt an, bis man es ausschaltet.
 - Name und Ort werden auf dem Gerät mit dem Code aus dem Link verschlüsselt (AES-GCM). Der Server sieht den Code nie.
 - Kein Verlauf: Pro Person liegt nur der letzte Eintrag im Runtime Cache von Vercel, bis die Person ihn löscht, höchstens 7 Tage.
-- Gesendet wird, solange die App offen ist.
+- Gesendet wird, solange die App offen ist. Für den Standort bei geschlossener App lässt sich OwnTracks verbinden (iPhone und Android).
+- OwnTracks verschlüsselt mit einem eigenen Schlüssel (NaCl secretbox), den nur die Gruppe kennt. Der Server behält die letzten drei Meldungen, solange die Person ihren Standort zeigt, und verwirft sonst alles.
 
 ## Countdown
 
@@ -32,7 +33,7 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 
 ## Als App
 
-Die Seite lässt sich auf den Home-Bildschirm legen und läuft dann ohne Browserleiste. Hallenplan, Programm und Lagepläne gehen auch offline (`sw.js`). Einen Standort im Hintergrund erlauben Web-Apps nicht.
+Die Seite lässt sich auf den Home-Bildschirm legen und läuft dann ohne Browserleiste. Hallenplan, Programm und Lagepläne gehen auch offline (`sw.js`). Einen Standort im Hintergrund erlauben Web-Apps nicht, dafür gibt es die Anbindung an OwnTracks.
 
 ## Starten
 
@@ -57,6 +58,7 @@ Danach http://localhost:8000 öffnen. Die Gruppen brauchen zusätzlich die Funkt
 | `countdown.js` | Countdown, Programmliste und Notizen |
 | `events.js` | Programmpunkte für den Countdown |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Installation und Offline-Betrieb |
+| `lib/` | TweetNaCl 1.0.3 zum Entschlüsseln der Standorte aus OwnTracks |
 | `plan/` | Lagepläne |
 
 ## Quelle und Hinweise

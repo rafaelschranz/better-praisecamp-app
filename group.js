@@ -6,7 +6,7 @@
   const COLORS = ['#ff5c8a', '#c58bff', '#ff9a3d', '#ffe04d', '#4fe3c1', '#ff8fd0', '#a6e34f', '#7fd4ff'];
   // G: Gruppe auf diesem Gerät. bye: Abmeldungen, die der Server noch nicht bestätigt hat.
   let G = null, bye = [], invite = '', keys = null, seen = new Map(), shift = 0, state = '', busy = false, sure = false;
-  let got = 0, sent = 0, last = '';
+  let got = 0, sent = 0, last = '', help = false, track = 0; // track: wann OwnTracks zuletzt gesendet hat
   try { const s = JSON.parse(localStorage.getItem(KEY)); G = s?.g || null; bye = s?.bye || []; } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ g: G, bye })); } catch {} };
 
@@ -25,18 +25,43 @@
     try {
       const u = raw(c), d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12), additionalData: utf(id) }, k.key, u.slice(12))));
       const n = String(d.n || '').trim().slice(0, 20); if (!n) return null;
-      if (d.far) return { n, far: 1 };
+      const w = /^[\w-]{22}$/.test(d.w?.i) && /^[\w-]{32}$/.test(d.w?.k) ? { i: d.w.i, k: d.w.k } : undefined;
+      if (d.far) return { n, w, far: 1 };
       if (!Number.isFinite(d.x) || !Number.isFinite(d.y) || (d.b && !(d.b in BLD))) return null;
-      return { n, b: d.b || '', f: d.b && d.f in LEVEL[d.b] ? +d.f : null, x: Math.max(-20, Math.min(130, d.x)), y: Math.max(-20, Math.min(160, d.y)), a: Math.round(+d.a) || 0 };
+      return { n, w, b: d.b || '', f: d.b && d.f in LEVEL[d.b] ? +d.f : null, x: Math.max(-20, Math.min(130, d.x)), y: Math.max(-20, Math.min(160, d.y)), a: Math.round(+d.a) || 0 };
     } catch { return null; }
   }
+
+  // OwnTracks verschlüsselt mit NaCl secretbox, das kann der Browser nicht selbst. Die Bibliothek lädt erst, wenn jemand es nutzt.
+  let lib = null;
+  const nacl = () => lib ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'lib/nacl-fast.min.js'; s.onload = () => ok(window.nacl); s.onerror = () => { lib = null; s.remove(); no(new Error('nacl')); }; document.head.append(s); });
+  async function spots(w, list) { // Standorte aus OwnTracks, neuster zuerst
+    const N = await nacl(), key = new Uint8Array(32); key.set(utf(w.k)); const all = [];
+    for (const [t, c] of list) try {
+      const u = raw(c), o = N.secretbox.open(u.slice(24), u.slice(0, 24), key), d = o && JSON.parse(new TextDecoder().decode(o));
+      if (d?._type !== 'location' || ![d.lat, d.lon, d.tst].every(Number.isFinite)) continue;
+      all.push({ t: Math.min(d.tst * 1000, t), lat: d.lat, lon: d.lon, acc: Number.isFinite(d.acc) ? Math.max(5, d.acc) : 50 });
+    } catch {}
+    return all.sort((a, b) => b.t - a.t);
+  }
+  async function merge(items, boxes) { // Standort aus dem Hintergrund übernehmen, wenn die App selbst seit zwei Minuten nichts mehr geschickt hat
+    for (const [, e] of items) {
+      const w = e.d?.w, list = w && boxes.get(w.i); if (!list?.length) continue;
+      // Zu ungenaue überspringen
+      for (const p of await spots(w, list).catch(() => [])) {
+        const a = p.t > e.t + 120000 && LOC.at(p.lat, p.lon, p.acc, e.d.b, e.d.f);
+        if (a) { e.d = { n: e.d.n, w, ...a, g: 1 }; e.t = p.t; break; }
+      }
+    }
+  }
+  const setup = () => 'owntracks:///config?inline=' + encodeURIComponent(btoa(JSON.stringify({ _type: 'configuration', mode: 3, url: `${new URL(API, location.href.split('#')[0])}?r=${keys.room}&i=${G.w.i}`, auth: false, deviceId: 'handy', tid: 'PC', encryptionKey: G.w.k, monitoring: 2, locatorDisplacement: 50, locatorInterval: 180, downgrade: 20, extendedData: false })));
 
   // Als App installiert? Sie hat einen eigenen Speicher, und Links öffnen sich im Browser statt in ihr.
   const APP = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const codeOf = s => /#gruppe=([\w-]{22})(?![\w-])/.exec(s)?.[1] || '';
   const live = () => !!G && G.until > Date.now();
   const color = id => COLORS[[...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
-  const place = d => d.far ? 'nicht auf dem Gelände' : !d.b ? 'draussen bei den Hallen' : `${BLD[d.b]}, ${d.f === null ? 'Stock unbekannt' : FL(d.f)}`;
+  const place = d => d.far ? 'nicht auf dem Gelände' : !d.b ? 'draussen bei den Hallen' : `${BLD[d.b]}, ${d.f === null ? 'Stock unbekannt' : (d.g ? 'zuletzt ' : '') + FL(d.f)}`;
   const age = t => { const n = Math.max(0, Math.floor((Date.now() - shift - t) / 6e4)); return n < 1 ? 'gerade eben' : n < 60 ? `vor ${n} Min.` : n < 1440 ? `vor ${Math.floor(n / 60)} Std.` : n < 2880 ? 'vor 1 Tag' : `vor ${Math.floor(n / 1440)} Tagen`; };
   // Wer drei Minuten lang in keiner Antwort mehr vorkommt, ist weg
   const others = () => [...seen].filter(([id, e]) => e.d && id !== G?.id && got - e.s < 180000).sort((a, b) => a[1].d.n.localeCompare(b[1].d.n));
@@ -47,11 +72,14 @@
   }
   async function take(k, a) {
     const items = await Promise.all(a.m.map(async ([id, t, c]) => [id, { t, d: c ? await unseal(k, id, c) : null }]));
+    const boxes = new Map(a.m.filter(e => Array.isArray(e[3])).map(e => [e[0], e[3]]));
+    await merge(items, boxes);
     if (G?.code !== k.code) return; // inzwischen gewechselt oder verlassen
     shift = Date.now() - a.now;
     got = Date.now();
     for (const [id, e] of items) e.s = got;
     for (const [id, e] of items) if (!seen.has(id) || seen.get(id).t <= e.t) seen.set(id, e);
+    track = boxes.get(G.w?.i)?.at(-1)?.[0] || 0;
     state = '';
   }
   // Alle paar Sekunden: abmelden, eigenen Standort senden oder die anderen abfragen
@@ -60,7 +88,7 @@
     busy = true;
     try {
       for (const x of [...bye]) {
-        const a = await call(x.room, { i: x.id, c: '' }), mine = a.m.find(e => e[0] === x.id);
+        const a = await call(x.room, { i: x.id, c: '', w: x.w && !(live() && G.w?.i === x.w) ? x.w : undefined }), mine = a.m.find(e => e[0] === x.id);
         if (mine && !mine[2] && x.sent) { bye = bye.filter(y => y !== x); } else x.sent = 1;
         save();
       }
@@ -70,9 +98,9 @@
         if (p) {
           const o = last && JSON.parse(last), jump = !o || o.b !== p.b || o.f !== p.f || o.far !== p.far, move = !jump && !p.far && Math.hypot(o.x - p.x, o.y - p.y) * GEO.m > 10;
           if (jump || (move && t - sent > 20000) || t - sent > 90000) {
-            const a = await call(k.room, { i: me.id, k: me.until === ALWAYS ? 1 : 0, c: await seal(k, me.id, { n: me.name, ...p }) });
+            const a = await call(k.room, { i: me.id, k: me.until === ALWAYS ? 1 : 0, w: me.w?.i, c: await seal(k, me.id, { n: me.name, w: me.w, ...p }) });
             // Während des Sendens ausgeschaltet: gleich wieder abmelden
-            if (G !== me || !live()) leave(k.room, me.id); else { sent = t; last = JSON.stringify(p); }
+            if (G !== me || !live()) leave(k.room, me.id, me.w?.i); else { sent = t; last = JSON.stringify(p); }
             await take(k, a);
           }
         }
@@ -81,10 +109,10 @@
     } catch (e) { state = e.message === '409' ? 'Die Gruppe ist voll.' : 'Keine Verbindung. Die App versucht es weiter.'; }
     busy = false; show();
   }
-  function leave(room, id) { if (!bye.some(x => x.id === id && x.room === room)) bye.push({ room, id }); save(); }
+  function leave(room, id, w) { if (!bye.some(x => x.id === id && x.room === room)) bye.push({ room, id, w }); save(); }
   async function hide() { // nicht mehr zeigen
-    const g = G; g.until = 0; last = ''; sent = 0; LOC.shared = false; save(); seen.delete(g.id);
-    leave((await derive(g.code)).room, g.id);
+    const g = G; g.until = 0; track = 0; last = ''; sent = 0; LOC.shared = false; save(); seen.delete(g.id);
+    leave((await derive(g.code)).room, g.id, g.w?.i);
   }
 
   let old = '';
@@ -93,11 +121,18 @@
     if (key !== old) { old = key; showPals(o.filter(([, e]) => !e.d.far).map(([id, e]) => [id, e.d, old30(e) ? ' · ' + age(e.t) : '']).map(([id, d, since]) => ({ name: d.n + since, color: color(id), at: d.b ? (d.f === null ? BLD[d.b] : FL(d.f)) : 'draussen', b: d.b, f: d.f ?? 0, x: d.x, y: d.y }))); }
     if (S.pals && !S.sel && !S.q && !S.cat && document.activeElement?.id !== 'gn' && document.activeElement?.id !== 'gl') { const h = people(); if ($('pan').dataset.h !== h) { const y = $('pan').scrollTop, f = document.activeElement?.dataset?.g; $('pan').innerHTML = h; $('pan').dataset.h = h; $('pan').scrollTop = y; if (f) document.querySelector(`#pan [data-g="${f}"]`)?.focus({ preventScroll: true }); } }
   }
-  const NOTE = '<p class="note">Nur wer den Link hat, sieht euch. Name und Ort werden auf dem Gerät verschlüsselt. Gesendet wird, solange die App offen ist. Danach bleibt dein letzter Standort mit Zeitangabe sichtbar, bis du das Zeigen ausschaltest oder die Gruppe verlässt, höchstens 7 Tage.</p>';
+  const NOTE = () => '<p class="note">Nur wer den Link hat, sieht euch. Name und Ort werden auf dem Gerät verschlüsselt. Gesendet wird, solange die App offen ist' + (G?.w ? ' oder OwnTracks läuft' : '') + '. Danach bleibt dein letzter Standort mit Zeitangabe sichtbar, bis du das Zeigen ausschaltest oder die Gruppe verlässt, höchstens 7 Tage.</p>';
   const HOME = APP ? '' : '<p class="note">Als App aufs Handy: im Browser auf Teilen tippen und «Zum Home-Bildschirm» wählen. Die App hat einen eigenen Speicher, darum dort der Gruppe nochmals beitreten und den Einladungslink einfügen.</p>';
+  // Eine Website darf im Hintergrund keinen Standort lesen. Wer will, lässt das OwnTracks machen.
+  function more() {
+    const s = track ? `OwnTracks hat ${age(track)} gesendet` : G.w ? 'Von OwnTracks ist noch nichts angekommen' : 'Mit der Gratis-App OwnTracks';
+    const b = `<button class="sw" data-g="help" aria-expanded="${help}"><span><b>Auch bei geschlossener App</b><small>${s}</small></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${help ? 'M4 13l6-6 6 6' : 'M4 7l6 6 6-6'}"/></svg></button>`;
+    if (!help) return b;
+    return `${b}<ol class="ol"><li>Lade OwnTracks fürs <a href="https://apps.apple.com/ch/app/owntracks/id692424691" target="_blank" rel="noopener">iPhone</a> oder für <a href="https://play.google.com/store/apps/details?id=org.owntracks.android" target="_blank" rel="noopener">Android</a>, öffne es und erlaube den Standort. Wähle «Immer», sobald das Handy danach fragt.</li><li>Tippe in OwnTracks oben links auf das «i», öffne die Einstellungen und schalte «Allow external configuration» ein.</li><li>Komm hierher zurück und tippe auf «Verbinden». OwnTracks fragt, ob es die Änderungen übernehmen soll.<br>${keys ? `<a class="bt" href="${esc(setup())}">Verbinden</a>` : ''}</li><li>Wähle in OwnTracks auf der Karte «Bewegung» (englisch «Move»).</li><li>Schalte «Allow external configuration» wieder aus. Lass OwnTracks danach im Hintergrund offen und wisch es nicht weg.</li></ol><p class="tx">Das braucht mehr Akku. Unter 20 Prozent sendet OwnTracks nur noch selten. Den Stock kennt es nicht, angezeigt wird der zuletzt gewählte. Nach einem Gruppenwechsel musst du neu verbinden.</p>`;
+  }
   people = () => {
     $('pan').dataset.h = '';
-    const form = (t, x, b) => `<h2 class="ti">${t}</h2><p class="tx">${x}</p><form class="fm" id="gf"><label>Dein Name<input id="gn" maxlength="20" autocomplete="given-name" required value="${esc(G?.name || '')}"></label><button class="bt">${b}</button>${invite ? '<button type="button" class="bt q" data-g="no">Nicht beitreten</button>' : ''}</form>${invite ? '' : '<h2>Schon eingeladen?</h2><form class="fm" id="lf"><label>Einladungslink einfügen<input id="gl" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><p class="tx" id="ge" role="alert" hidden>In diesem Text steckt kein gültiger Einladungslink.</p><button class="bt q">Weiter</button></form>'}${NOTE}${HOME}`;
+    const form = (t, x, b) => `<h2 class="ti">${t}</h2><p class="tx">${x}</p><form class="fm" id="gf"><label>Dein Name<input id="gn" maxlength="20" autocomplete="given-name" required value="${esc(G?.name || '')}"></label><button class="bt">${b}</button>${invite ? '<button type="button" class="bt q" data-g="no">Nicht beitreten</button>' : ''}</form>${invite ? '' : '<h2>Schon eingeladen?</h2><form class="fm" id="lf"><label>Einladungslink einfügen<input id="gl" autocomplete="off" autocapitalize="off" spellcheck="false" required></label><p class="tx" id="ge" role="alert" hidden>In diesem Text steckt kein gültiger Einladungslink.</p><button class="bt q">Weiter</button></form>'}${NOTE()}${HOME}`;
     if (invite) return form('Einladung in eine Gruppe', G ? 'Wenn du beitrittst, verlässt du deine bisherige Gruppe.' : 'Tritt bei und seht auf der Karte, wer wo ist.', 'Beitreten');
     if (!G) return form('Sehen, wer wo ist', 'Erstelle eine Gruppe und schick den Link deinen Freunden.', 'Gruppe erstellen');
     const on = live(), o = others(), until = !on ? '' : G.until === ALWAYS ? ', bis du es ausschaltest' : ', bis ' + new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' }).format(G.until) + ' Uhr';
@@ -105,8 +140,8 @@
     const sw = `<button class="sw" role="switch" aria-checked="${on}" data-g="share"><span><b>Meinen Standort zeigen</b><small>${esc(info)}</small></span><u></u></button>`;
     const them = o.length ? `<h2>Deine Gruppe</h2><div class="gr">${o.map(([id, e]) => `<button class="p pp" data-g="${id}" style="--c:${color(id)}"${e.d.far ? ' disabled' : ''}><i>${esc([...e.d.n][0].toUpperCase())}</i><span><b>${esc(e.d.n)}</b><small>${esc(place(e.d))}</small></span><span class="st">${age(e.t)}</span></button>`).join('')}</div>` : '<p class="tx">Noch zeigt niemand sonst den Standort.</p>';
     // Solange du nicht zeigst, steht der Schalter zuoberst, danach die Leute
-    return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && o.length ? them + '<br>' + sw : sw + them}
-<div class="bts"><button class="bt" data-g="invite">Freunde einladen</button><button class="bt q" data-g="leave">${sure ? 'Wirklich verlassen?' : 'Gruppe verlassen'}</button></div>${NOTE}${HOME}`;
+    return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && o.length ? them + '<br>' + sw + more() : sw + (on ? more() : '') + them}
+<div class="bts"><button class="bt" data-g="invite">Freunde einladen</button><button class="bt q" data-g="leave">${sure ? 'Wirklich verlassen?' : 'Gruppe verlassen'}</button></div>${NOTE()}${HOME}`;
   };
 
   $('pan').addEventListener('submit', async e => {
@@ -119,13 +154,18 @@
     const name = $('gn').value.trim().slice(0, 20); if (!name) return;
     $('gn').blur(); const code = invite || b64(rnd(16));
     if (G && live()) await hide();
-    G = { code, name, id: b64(rnd(16)), until: 0 }; invite = ''; seen.clear(); got = sent = 0; last = ''; sure = false; save(); draw(); sync(true);
+    G = { code, name, id: b64(rnd(16)), until: 0 }; invite = ''; seen.clear(); help = false; track = got = sent = 0; last = ''; sure = false; save(); draw(); sync(true);
   });
   $('pan').addEventListener('click', async e => {
     const b = e.target.closest('[data-g]'), g = b?.dataset.g; if (!g) return;
     if (g !== 'leave') sure = false;
     if (g === 'no') { invite = ''; draw(); }
-    else if (g === 'share') {
+    else if (g === 'help') {
+      help = !help;
+      // Zuerst anmelden, sonst verwirft der Server, was OwnTracks schickt
+      if (help && !G.w) { G.w = { i: b64(rnd(16)), k: b64(rnd(24)) }; last = ''; save(); }
+      show(); sync();
+    } else if (g === 'share') {
       if (live()) { await hide(); LOC.card(); } else { G.id = b64(rnd(16)); /* eine noch laufende Abmeldung gilt der alten Kennung */ G.until = ALWAYS; LOC.shared = true; save(); if (LOC.on && !LOC.err) LOC.card(); else LOC.start(); }
       show(); sync();
     } else if (g === 'invite') {

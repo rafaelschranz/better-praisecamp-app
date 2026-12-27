@@ -1,7 +1,7 @@
 // Offline-Betrieb. Eigene Dateien kommen immer zuerst aus dem Netz, damit ein neues Deployment sofort gilt.
 // Der Speicher springt nur ein, wenn das Netz fehlt oder länger als 2,5 Sekunden braucht.
 const CACHE = 'better-praisecamp-files', WAIT = 2500;
-const FILES = ['./', 'data.js', 'app.js', 'locate.js', 'events.js', 'countdown.js', 'group.js', 'manifest.webmanifest', 'icons/192.png'];
+const FILES = ['./', 'data.js', 'app.js', 'locate.js', 'events.js', 'countdown.js', 'group.js', 'lib/nacl-fast.min.js', 'manifest.webmanifest', 'icons/192.png'];
 const LIBS = ['https://cdnjs.cloudflare.com', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });

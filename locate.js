@@ -110,8 +110,16 @@ let LOC;
       card();
     }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
   }
+  // Für Standorte aus OwnTracks: gleiche Regeln wie oben. Der Stock bleibt der zuletzt gewählte, solange die Halle passt.
+  function at(lat, lon, acc, b, f) {
+    const p = toPlan(lat, lon), all = Object.keys(FOOT).map(b => ({ b, ...nearest(p, FOOT[b]) })).sort((a, b) => a.d - b.d), cur = all.find(a => a.b === b);
+    if (all[0].d - acc > 400) return { far: 1 };
+    if (acc > 300) return null;
+    const hit = cur && cur.d <= Math.max(15, acc * .6) ? cur : all[0].d <= Math.max(25, Math.min(acc, 80)) ? all[0] : null, q = hit ? hit.p : p;
+    return { b: hit?.b || '', f: hit && hit === cur ? f : null, x: q[0], y: q[1], a: Math.round(acc) };
+  }
   // Für group.js: Zustand lesen, einschalten, nach einer Pause neu messen
-  LOC = { shared: false, start, card, get on() { return M.on; }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation) { M.fresh = false; listen(false); } },
+  LOC = { shared: false, start, card, at, get on() { return M.on; }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation) { M.fresh = false; listen(false); } },
     get now() { return M.on && M.fix && M.fresh ? (isFar() ? { far: 1 } : { b: M.b, f: M.f, x: +M.pos[0].toFixed(1), y: +M.pos[1].toFixed(1), a: Math.round(M.fix.acc) }) : null; } };
   $('loc').onclick = () => M.on ? stop() : start();
   $('me').onclick = e => {
