@@ -12,6 +12,7 @@ Live: https://better-praisecamp-app.vercel.app
 - Orte und Seminare suchen, nach Kategorie filtern
 - Öffnungszeiten und was gerade läuft oder als Nächstes kommt
 - Lagepläne zu jedem Bereich
+- "Wo bin ich?": ungefährer Standort mit Genauigkeitskreis, Stock von Hand oder als Vorschlag über die Höhe. Der Standort bleibt auf dem Gerät.
 
 ## Countdown
 
@@ -36,6 +37,7 @@ Danach http://localhost:8000 öffnen. three.js und die Schrift Outfit werden aus
 | `index.html` | Seite und Gestaltung |
 | `app.js` | 3D-Modell, Suche, Liste und Detailansicht |
 | `data.js` | Bereiche, Orte mit Öffnungszeiten und Programm |
+| `locate.js` | Standort, Lage und Höhen der Hallen |
 | `countdown.js` | Countdown, Programmliste und Notizen |
 | `events.js` | Programmpunkte für den Countdown |
 | `plan/` | Lagepläne |

@@ -95,6 +95,8 @@ ${others.length ? `<h3>Auch hier</h3><div class="also">${others.map(x => `<butto
 }
 const UP = '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l6-6 6 6"/></svg>';
 let paint = () => {}, frame = () => {};
+// Eigener Standort auf der Karte; bis das 3D-Modell geladen ist, wird er nur gemerkt
+let lastMe = null, showMe = o => { lastMe = o; };
 function draw(top = true) {
   $('clock').textContent = 'Jetzt ' + now().txt;
   $('cat').innerHTML = Object.entries(CAT).map(([k, [t, c]]) => `<button data-c="${k}" style="--c:${c}" aria-pressed="${S.cat === k}">${ico(k)}${esc(t)}</button>`).join('');
@@ -207,6 +209,13 @@ function start3D() {
   const SHORT = { h1c: 'Shop & Parkour', nord: 'Infodesk', galerie: 'Staff Café', sued: 'Sanität', event: 'Sport', h1c1: 'Teehaus & Cafés', h2b: 'Duschen & Archery', h21: 'Ministry', h2d: 'Staff Unterkunft', h22: 'Hope Space & MoveNow', ccbeg: 'Rooms', h41: 'Halle 4.1', u4: 'Halle 4.U', foyer2: 'Urban Lounge', foyer3: 'Speeddating', essen: 'Essen', piazza: 'Piazza', plenum: 'Plenum', maenner: 'Schlafen Männer', frauen: 'Schlafen Frauen' };
   for (const z of Object.values(Z)) { const [x, y] = SPOT[z.id] || cen(z.id); label(SHORT[z.id] || z.name, '', x, yOf(z.f) + TH + 1 + (z.id === 'galerie' ? 4.2 : 0), y, { k: 'z', z }); }
 
+  // Eigener Standort: Punkt und Genauigkeitskreis, immer über dem Modell sichtbar
+  const me = new THREE.Group(), flat = (r0, r1, col, op, n) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 64), new THREE.MeshBasicMaterial({ color: tint(col), transparent: true, opacity: op, depthTest: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.renderOrder = n; me.add(m); return m; };
+  const mr = flat(0, 1, '#4aa3ff', .24, 8), me1 = flat(.97, 1, '#bcdcff', .9, 9); me.visible = false; sc.add(me);
+  const dot = document.createElement('span'); dot.className = 'me'; dot.style.visibility = 'hidden'; lab.append(dot);
+  showMe = o => { me.visible = !!o; dot.style.visibility = o ? 'visible' : 'hidden'; if (o) { me.position.set(o.x, yOf(o.f) + TH + .3, o.y); mr.scale.set(o.r, o.r, 1); me1.scale.set(o.r, o.r, 1); } kick(); };
+  if (lastMe) queueMicrotask(() => showMe(lastMe));
+
   const HOME = { yaw: -2.05, pitch: .74 };
   const c = { yaw: HOME.yaw, pitch: HOME.pitch, d: 300, t: new THREE.Vector3(52, 10, 72) }, g = { ...c, t: c.t.clone() };
   const place = o => { cam.position.set(o.t.x + o.d * Math.cos(o.pitch) * Math.sin(o.yaw), o.t.y + o.d * Math.sin(o.pitch), o.t.z + o.d * Math.cos(o.pitch) * Math.cos(o.yaw)); cam.lookAt(o.t); cam.updateMatrixWorld(); };
@@ -258,6 +267,7 @@ function start3D() {
     kick();
   };
   function labels() {
+    if (me.visible) { const v = me.position.clone().project(cam); dot.style.transform = `translate(${((v.x + 1) / 2 * W - 11).toFixed(1)}px,${((1 - v.y) / 2 * H - 11).toFixed(1)}px)`; }
     // Platz für die Knöpfe freihalten
     const used = S.b ? [[12, H - 70, 150], [12, H - 52, 150]] : [], right = S.b ? 74 : 4;
     for (const l of L) {
