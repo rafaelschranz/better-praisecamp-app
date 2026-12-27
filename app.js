@@ -319,31 +319,18 @@ const SHAPE = {
   foyer3: [[[7.6, 127.2], [9, 125.1], [11.3, 127.2], [14.6, 123.2], [14.6, 113.6], [16.6, 110.7], [17.4, 110.6], [17.7, 111.8], [19.2, 116.5], [17.1, 117.1], [17.1, 119.4], [19.2, 120.1], [15.9, 122], [14.9, 125.3], [13, 128.2], [12, 127.9], [11.4, 130]]],
   sf: [[[5, 123.3], [5, 113.4], [11.4, 109.7], [14.2, 113.7], [14.2, 123.1], [11, 126.9]]]
 };
-// Rolltreppen: Gebäude, unterer Stock, je Bahn [x, y] unten und [x, y] oben.
-// CCB nach den technischen Plänen von Halle 4.0/4.1, Halle 1 Süd nach dem Plan der Eventhalle.
-// Halle 1 Nord und Halle 2 nur ungefähr: dort zeigen die Pläne bloss ein Symbol.
+// Rolltreppen im Norden von Halle 1: Gebäude, unterer Stock, Fuss (x), Zwischenpodest (x), y vom ersten und vom zweiten Lauf je Bahn.
+// Zuerst hoch zum Podest, dort wenden und zurück in den nächsten Stock. Nach Fotos, die Lage ist ungefähr.
 const ESC = [
-  ['h1', 0, [[43.2, 108.8, 47, 108.8], [53.9, 108.8, 50.1, 108.8]]],
-  ['h1', 0, [[46.6, 124, 50.4, 124], [50.4, 124.7, 46.6, 124.7]]],
-  ['h1', 0, [[43.6, 79.2, 47.4, 79.2], [53.2, 79.2, 49.4, 79.2]]],
-  ['h1', 0, [[51.4, 64.9, 55.4, 64.9]]],
-  ['h1', 1, [[46.4, 66.2, 42.4, 66.2], [50.6, 66.2, 54.6, 66.2]]],
-  ['h1', 1, [[46.4, 122.6, 50.6, 122.6], [50.6, 123.4, 46.4, 123.4]]],
-  ['h2', 0, [[83.6, 74.4, 87.8, 74.4], [87.8, 75.3, 83.6, 75.3]]],
-  ['h2', 1, [[83.6, 76.4, 87.8, 76.4], [87.8, 77.3, 83.6, 77.3]]],
-  ['ccb', -1, [[5.2, 120.4, 5.2, 116.1], [5.7, 116.1, 5.7, 120.4]]],
-  ['ccb', 0, [[5.2, 120.4, 5.2, 116.1], [5.7, 116.1, 5.7, 120.4]]],
-  ['ccb', -1, [[21, 118.9, 24.1, 118.9], [21, 117.6, 24.1, 117.6]]],
-  ['ccb', 0, [[24.1, 119.5, 21, 119.5], [24.1, 117, 21, 117]]],
-  ['ccb', 0, [[24.8, 108.9, 22.1, 110.1], [24.6, 108.4, 21.9, 109.6]]],
-  ['ccb', 1, [[25.1, 109.9, 22.8, 110.9], [25.1, 109.3, 22.6, 110.3]]],
-  ['ccb', 2, [[20.6, 112.5, 18.3, 114.6], [20.2, 112, 17.9, 114]]]
+  ['h1', 0, 48.4, 56.6, [66.9, 65.7], [64.2, 63]], // vom Podest geht es auch hinüber in Halle 2
+  ['h1', 1, 46.6, 39.4, [67.8], [66.2]],
+  ['h1', 1, 49.8, 57, [67.8], [66.2]]
 ];
 // Übrige Flächen ohne eigenen Ort
 const REST = [['h2', 0, H2.A], ['h2', 0, H2.C], ['h2', 0, H2.D], ['h2', 1, H2.A], ['h2', 2, H2.B], ['h2', 2, H2.C]];
 const RING = [box(65.4, 42.7, 106, 83.7), box(76.3, 53.7, 95.2, 72.9)], NORTH = box(35.6, 9.4, 60.9, 84.2), SOUTH = box(35.6, 101, 60.9, 125.3), UPPER = [box(35.6, 9.4, 60.9, 125.3), HOLE];
 const PLATE = [['h1', 0, [NORTH]], ['h1', 0, [SOUTH]], ['h1', 1, UPPER], ['h1', 2, [box(35.6, 64.6, 60.9, 125.3), HOLE]], ['h2', 0, RING], ['h2', 1, RING], ['h2', 2, RING], ...[-1, 0, 1, 2, 3].map(f => ['ccb', f, [CCB]])];
-const GAP = 14, TH = 1.3;
+const GAP = 14, TH = 1.3, REST_H = 7.8; // REST_H: Höhe der Zwischenpodeste
 
 function start3D() {
   const cv = $('c'), view = $('view'), lab = $('lab');
@@ -371,20 +358,33 @@ function start3D() {
   PLATE.forEach(([b, f, s]) => add(s, b, f, '#2b4f3b', null, -.75, .7));
   for (const z of Object.values(Z)) add(SHAPE[z.id], z.b, z.f, CAT[catOf(z.id)][1], z.id, z.id === 'galerie' ? 4.4 : 0);
   REST.forEach(([b, f, s]) => add([s], b, f, '#3d6650', null));
-  // Rolltreppen: über alle Stockwerke durchgehend, auf einem einzelnen Stock nur als kurzes Stück.
-  // Dort steigt der Anfang nach oben an, das Ende von unten liegt flach im Boden. (e: 'all' oder 'one')
-  for (const [b, f, lanes] of ESC) for (const [x0, y0, x1, y1] of lanes) for (const [on, h, e] of [[f, GAP, 'all'], [f, 2.6, 'one'], [f + 1, .3, 'one']]) {
-    const n = 12, len = Math.hypot(x1 - x0, y1 - y0), w = e === 'all' ? .75 : .62, s = new THREE.Shape(), down = on > f; s.moveTo(0, 0);
-    for (let i = 0; i < n; i++) for (const k of [i, i + (down ? .55 : 1)]) { s.lineTo(len * k / n, down && k !== i ? h : h * (down ? 1 : i + 1) / n); if (down && k !== i) s.lineTo(len * k / n, .05), s.lineTo(len * (i + 1) / n, .05); }
-    s.lineTo(len, e === 'all' ? h - 1.6 : 0); if (e === 'all') s.lineTo(.5, 0);
-    const g = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false }); g.translate(0, 0, -w / 2); g.rotateY(-Math.atan2(y1 - y0, x1 - x0)); g.translate(x0, 0, y0);
-    const o = new THREE.Group(), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: tint('#e4eee7'), transparent: true }));
-    m.userData = { b, f: on }; o.add(m); o.position.y = yOf(on) + TH; sc.add(o);
-    parts.push({ o, m, b, f: on, e, zone: null, hex: '#e4eee7', y: o.position.y, up: 0, upTo: 0, op: 0, to: 0 });
+  // Rolltreppen: über alle Stockwerke ganz, auf einem einzelnen Stock nur das Stück, das dort beginnt oder ankommt (e: 'all' oder 'one')
+  for (const [b, f, foot, mid, one, two] of ESC) {
+    const put = (g, on, e) => {
+      const o = new THREE.Group(), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: tint('#e4eee7'), transparent: true }));
+      m.userData = { b, f: on }; o.add(m); o.position.y = yOf(on) + TH; sc.add(o);
+      parts.push({ o, m, b, f: on, e, zone: null, hex: '#e4eee7', y: o.position.y, up: 0, upTo: 0, op: 0, to: 0 });
+    };
+    // Lauf von x0 auf Höhe h0 nach x1 auf Höhe h1, darunter eine glatte Unterseite
+    const run = (x0, x1, y, h0, h1, on, e) => {
+      const n = 14, w = 1, len = Math.abs(x1 - x0), d = e === 'all' ? .9 : 0, s = new THREE.Shape(); s.moveTo(0, h0);
+      for (let i = 0; i < n; i++) { const h = h0 + (h1 - h0) * (i + 1) / n; s.lineTo(len * i / n, h); s.lineTo(len * (i + 1) / n, h); }
+      s.lineTo(len, d ? h1 - d : 0); s.lineTo(d && !h0 ? d : 0, d ? Math.max(0, h0 - d) : 0);
+      const g = new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false }); g.translate(0, 0, -w / 2); if (x1 < x0) g.rotateY(Math.PI); g.translate(x0, 0, y); put(g, on, e);
+    };
+    const flat = (x0, x1, y) => { const n = 12, len = x1 - x0; for (let i = 0; i < n; i++) { const g = new THREE.BoxGeometry(Math.abs(len) / n * .55, .25, 1); g.translate(x0 + len * (i + .5) / n, .12, y); put(g, f + 1, 'one'); } };
+    for (const y of one) { run(foot, mid, y, 0, REST_H, f, 'all'); run(foot, mid, y, 0, 2.4, f, 'one'); }
+    for (const y of two) { run(mid, foot, y, REST_H, GAP, f, 'all'); flat(mid, foot, y); }
+    const ys = [...one, ...two], lo = Math.min(...ys) - .5, hi = Math.max(...ys) + .5, g = new THREE.BoxGeometry(2, .9, hi - lo); g.translate(mid + Math.sign(mid - foot), REST_H - .45, (lo + hi) / 2); put(g, f, 'all');
   }
   // Übergänge zwischen den Hallen
   const br = (r, f) => add([r], 'x', f, '#3d6650', null);
-  br(box(60.6, 65.2, 65.6, 68.3), 1); br([[28.5, 108.6], [35.9, 107.2], [35.9, 110.2], [28.5, 111.7]], 1);
+  br([[28.5, 108.6], [35.9, 107.2], [35.9, 110.2], [28.5, 111.7]], 1);
+  { // Vom Podest zwischen EG und 1. OG in Halle 2, 1. OG
+    const a = [58.6, REST_H], b = [65.8, GAP], s = new THREE.Shape([[a[0], a[1]], [b[0], b[1]], [b[0], b[1] - .9], [a[0], a[1] - .9]].map(p => new THREE.Vector2(...p)));
+    const g = new THREE.ExtrudeGeometry(s, { depth: 2.2, bevelEnabled: false }), o = new THREE.Group(), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: tint('#e4eee7'), transparent: true })); g.translate(0, 0, 65.2);
+    m.userData = { b: 'x', f: 0 }; o.add(m); o.position.y = TH; sc.add(o); parts.push({ o, m, b: 'x', f: 0, e: 'way', zone: null, hex: '#e4eee7', y: TH, up: 0, upTo: 0, op: 0, to: 0 });
+  }
   // Strassen
   const road = (x0, y0, x1, y1) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), new THREE.MeshBasicMaterial({ color: tint('#24503a') })); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, -.95, (y0 + y1) / 2); sc.add(m); };
   road(32, 7.5, 33.2, 134); road(62.5, 7.5, 63.5, 134); road(32, 7, 99, 8.1); road(2, 94, 32, 95.2); road(63.5, 94, 107, 95.2);
@@ -402,10 +402,10 @@ function start3D() {
   const SHORT = { h1c: 'Shop & Parkour', nord: 'Infodesk', galerie: 'Staff Café', sued: 'Sanität', event: 'Sport', h1c1: 'Teehaus & Cafés', h2b: 'Duschen & Archery', h21: 'Ministry', h2d: 'Staff Unterkunft', h22: 'Hope Space & MoveNow', ccbeg: 'Rooms', h41: 'Halle 4.1', u4: 'Halle 4.U', foyer2: 'Urban Lounge', foyer3: 'Speeddating', essen: 'Essen', piazza: 'Piazza', plenum: 'Plenum', maenner: 'Schlafen Männer', frauen: 'Schlafen Frauen' };
   for (const z of Object.values(Z)) { const [x, y] = SPOT[z.id] || cen(z.id); label(SHORT[z.id] || z.name, '', x, yOf(z.f) + TH + 1 + (z.id === 'galerie' ? 4.2 : 0), y, { k: 'z', z }); }
 
-  for (const [b, f, lanes] of ESC) for (const [k, to] of [[0, 1], [2, 0]]) {
-    const at = i => lanes.reduce((n, l) => n + l[i], 0) / lanes.length, on = k ? f + 1 : f, g = f + to;
-    label((k ? '↓ ' : '↑ ') + (g < 0 ? 'UG' : g || 'EG'), 'e', at(k), yOf(on) + TH + 1, at(k + 1), { k: 'e', b, f: on });
-  }
+  for (const [b, f, foot, mid, one, two] of ESC) for (const [on, to, ys] of [[f, f + 1, one], [f + 1, f, two]])
+    label((to > on ? '↑ ' : '↓ ') + (to < 0 ? 'UG' : to || 'EG'), 'e', (foot + mid) / 2, yOf(on) + TH + 1, ys.reduce((a, y) => a + y, 0) / ys.length, { k: 'e', b, f: on });
+
+  label('→ Halle 2', 'e', 58, TH + 1, 66.3, { k: 'e', b: 'h1', f: 0 }); label('→ Halle 1', 'e', 67, yOf(1) + TH + 1, 66.3, { k: 'e', b: 'h2', f: 1 });
 
   // Eigener Standort: Punkt und Genauigkeitskreis, immer über dem Modell sichtbar
   const flat = (r0, col, op, n) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, 1, 64), new THREE.MeshBasicMaterial({ color: tint(col), transparent: true, opacity: op, depthTest: false, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.renderOrder = n; return m; };
@@ -456,7 +456,7 @@ function start3D() {
     const q = S.q || S.cat ? new Set(hits().map(p => p.z)) : null;
     for (const p of parts) {
       const out = S.b && p.b !== S.b, mine = !S.b || p.b === S.b, above = S.f !== null && mine && p.f > S.f, below = S.f !== null && mine && p.f < S.f;
-      let o = p.e ? (p.e === 'all' ? S.f === null && !out : S.f === p.f && !out) ? 1 : 0 : out ? .09 : above ? .02 : below ? .12 : p.b === 'x' ? .5 : 1;
+      let o = p.e ? (p.e === 'way' ? S.f === null && S.b !== 'ccb' : p.e === 'all' ? S.f === null && !out : S.f === p.f && !out) ? 1 : 0 : out ? .09 : above ? .02 : below ? .12 : p.b === 'x' ? .5 : 1;
       if (q && !S.sel && !out && !p.e) o = q.has(p.zone) ? 1 : .13;
       p.to = o;
       const on = S.sel && p.zone === S.sel.z, fade = S.sel && !on && S.f === p.f && p.zone;
@@ -469,7 +469,7 @@ function start3D() {
       if (l.k === 'z') { l.show = S.sel ? l.z.b === S.b && l.z.f === S.f : q ? q.has(l.z.id) : (!S.b || l.z.b === S.b) && (S.f === null || l.z.f === S.f); l.s.classList.toggle('mini', !S.b && S.f === null && !q); l.s.classList.toggle('on', !!S.sel && S.sel.z === l.z.id); l.pr = S.sel && S.sel.z === l.z.id ? 2 : 1; const x = l.pr === 2 ? S.sel.name : l.t; const em = l.s.lastChild; if (em.textContent !== x) { em.textContent = x; l.w = 0; } const mini = !S.b && S.f === null && !q; if (l.mini !== mini) { l.mini = mini; l.w = 0; } }
       else if (l.k === 'e') l.show = S.b === l.b && S.f === l.f;
       else l.show = l.k === 'b' ? !S.b : S.f === null && !q && !S.b;
-      if (l.k === 'b') l.pr = 3; if (l.k === 's') l.pr = 0; if (l.k === 'e') l.pr = l.t[0] === '↑' ? .6 : .5;
+      if (l.k === 'b') l.pr = 3; if (l.k === 's') l.pr = 0; if (l.k === 'e') l.pr = l.t[0] !== '↓' ? .6 : .5;
     }
     L.sort((a, b) => b.pr - a.pr);
     kick();
