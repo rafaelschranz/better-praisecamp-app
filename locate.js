@@ -7,8 +7,8 @@ const LEVEL = { h1: { 0: 0, 1: 12.5, 2: 22.5 }, h2: { 0: 0, 1: 6, 2: 12 }, ccb: 
 // Gelände bei der Messe: 256,7 m ü. M. (swisstopo), dazu das Handy in der Hand auf gut einem Meter.
 // iPhones melden Meter über Meer, Android die Höhe über dem Ellipsoid. Der liegt in Basel rund 48 m tiefer.
 const GROUND = 257.9, GEOID = 48;
-// Handys messen in Gebäuden oft einige Meter falsch. Ohne Abgleich ziehen wir 3 m ab (Annahme, nicht gemessen).
-const BIAS = 3;
+// Handys messen in Gebäuden oft einige Meter falsch. Bis jemand den Stock bestätigt, fragt die App darum nach.
+const BIAS = 0, VALID = 432e5; // Ein Abgleich gilt zwölf Stunden
 function heightOf(alt) { // Höhe über dem Erdgeschoss, null wenn sie nicht zum Gelände passt
   if (!Number.isFinite(alt)) return null;
   const h = (alt > 290 ? alt - GEOID : alt) - GROUND; return h > -20 && h < 40 ? h : null;
@@ -32,7 +32,7 @@ let LOC;
     q.forEach((a, i) => { const b = q[(i + 1) % q.length], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))), n = [a[0] + t * dx, a[1] + t * dy], d = Math.hypot(p[0] - n[0], p[1] - n[1]) * GEO.m; if (d < r.d) r = { p: n, d }; });
     return r;
   };
-  const M = { on: false, quiet: false, fix: null, b: '', f: null, sure: true, off: BIAS, cal: 0, grp: false, pend: false, hs: [], wait: {}, t: 0, lock: false, edit: false, err: '' };
+  const M = { on: false, quiet: false, fix: null, b: '', f: null, sure: true, off: BIAS, cal: 0, refs: {}, picked: 0, grp: false, pend: false, hs: [], wait: {}, t: 0, lock: false, edit: false, err: '' };
   let watch = null;
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
   // iPhones nennen in manchen Gebäuden selbst eine Ebene (floorLevel). Ihre Zählung ist nicht die der Messe:
@@ -40,17 +40,28 @@ let LOC;
   const PLANS = 'better-praisecamp-planes', PRE = { h1: { 0: 0, 2: 1, 3: 2 } };
   let own = {}; try { own = JSON.parse(localStorage.getItem(PLANS)) || {}; } catch {}
   const group = {}, plane = (b, l) => own[b]?.[l] ?? group[b]?.[l] ?? PRE[b]?.[l] ?? null;
-  const save = () => store(KEY, JSON.stringify({ b: M.b, f: M.f, o: M.off, c: M.cal, t: Date.now() }));
+  const save = () => store(KEY, JSON.stringify({ b: M.b, f: M.f, o: M.off, c: M.cal, r: M.refs, t: Date.now() }));
   // Mittlere Höhe der letzten 15 Sekunden, einzelne Ausreisser zählen so nicht
   const height = () => { M.hs = M.hs.filter(x => Date.now() - x.t < 15000); const a = M.hs.map(x => x.h).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
-  const gap = (b, f, g) => Math.abs(LEVEL[b][f] - LEVEL[b][g]) / 2;
+  // Erwartete Messung in einem Stock. Bestätigte Stöcke zählen mit ihrer echten Höhe, die anderen mit dem geschätzten
+  // Abstand zum nächsten bestätigten. So lernt die App mit jeder Bestätigung, wie hoch die Hallen wirklich sind.
+  const level = (b, f) => {
+    const q = M.refs[b] || {}, k = Object.keys(q).sort((x, y) => Math.abs(LEVEL[b][x] - LEVEL[b][f]) - Math.abs(LEVEL[b][y] - LEVEL[b][f]))[0];
+    return k === undefined ? LEVEL[b][f] + M.off : q[k] + LEVEL[b][f] - LEVEL[b][k];
+  };
+  const guess = (b, h) => +Object.keys(LEVEL[b]).reduce((a, f) => Math.abs(level(b, f) - h) < Math.abs(level(b, a) - h) ? f : a);
+  function learn(b, f, h) {
+    const q = M.refs[b] ||= {}; q[f] = h; M.off = h - LEVEL[b][f]; M.cal = Date.now();
+    // Passt ein früher bestätigter Stock nicht mehr dazu, hat sich die Messung verschoben: vergessen
+    for (const k of Object.keys(q)) if (+k !== f) { const real = (q[k] - h) / (LEVEL[b][k] - LEVEL[b][f]); if (real < .5 || real > 2) delete q[k]; }
+  }
   // Ein Wechsel gilt erst, wenn er einige Sekunden bestehen bleibt
   function settled(k, v, ms) {
     const w = M.wait[k]; if (w?.v === v) return Date.now() - w.t >= ms;
     clearTimeout(w?.id); M.wait[k] = { v, t: Date.now(), id: setTimeout(() => { if (M.on && M.fix) { update(); card(); } }, ms + 100) }; return false;
   }
   // Sicher ist der Stock nur nach einem Abgleich, von dir oder von jemandem aus der Gruppe
-  const known = () => !!(M.cal || M.grp) && M.fix.altAcc <= 6;
+  const known = () => !!(M.cal || M.grp) && M.fix.altAcc <= 10;
   const calm = k => { clearTimeout(M.wait[k]?.id); delete M.wait[k]; };
 
   function update() {
@@ -67,20 +78,24 @@ let LOC;
     const h = height();
     if (!M.b) calm('f');
     else if (M.pend) { // gerade von Hand gewählt: gilt sofort, Ebene und Höhe richten sich danach
-      if (Number.isInteger(x.floor)) { (own[M.b] ||= {})[x.floor] = M.f; store(PLANS, JSON.stringify(own)); }
-      if (h !== null) { M.off = M.hs.at(-1).h - LEVEL[M.b][M.f]; M.cal = Date.now(); }
-      if (h !== null || Number.isInteger(x.floor)) { M.pend = false; save(); }
+      const late = Date.now() - M.picked > 60000;
+      if (!late && Number.isInteger(x.floor)) { (own[M.b] ||= {})[x.floor] = M.f; store(PLANS, JSON.stringify(own)); }
+      if (!late && h !== null) learn(M.b, M.f, M.hs.at(-1).h);
+      // Kommt die Höhe erst viel später, bist du vielleicht schon woanders: dann nicht mehr abgleichen
+      if (h !== null || Number.isInteger(x.floor) || late) { M.pend = false; save(); }
     }
     else if (Number.isInteger(x.floor) && plane(M.b, x.floor) in LEVEL[M.b]) {
       const f = plane(M.b, x.floor), sure = own[M.b]?.[x.floor] !== undefined || group[M.b]?.[x.floor] !== undefined;
       if (M.f === null || (f !== M.f && settled('f', f, 4000))) { calm('f'); M.f = f; M.sure = sure; } else if (f === M.f) { calm('f'); M.sure ||= sure; }
     }
     else if (h !== null) {
-      const v = h - M.off, f = floorAt(M.b, v);
+      const f = guess(M.b, h);
       if (M.f === null) { M.f = f; M.sure = known(); }
-      else if (f !== M.f && Math.abs(v - LEVEL[M.b][M.f]) > gap(M.b, f, M.f) + 1.2) { if (settled('f', f, 6000)) { calm('f'); M.f = f; M.sure = known(); } }
+      else if (f !== M.f && Math.abs(h - level(M.b, M.f)) > Math.abs(level(M.b, f) - level(M.b, M.f)) / 2 + 1.2) { if (settled('f', f, 6000)) { calm('f'); M.f = f; M.sure = known(); } }
       else { calm('f'); if (f === M.f && known()) M.sure = true; }
     }
+    // Seit 20 Minuten weder Höhe noch Ebene: Der Stock kann längst ein anderer sein
+    if (M.b && M.sure && h === null && !Number.isInteger(x.floor) && Date.now() - M.picked > 12e5) M.sure = false;
     const pos = M.b ? nearest(x.p, FOOT[M.b]).p : x.p;
     M.pos = pos;
     showMe({ x: pos[0], y: pos[1], f: M.b && M.f !== null ? M.f : 0, r: Math.min(x.acc, 150) / GEO.m });
@@ -98,6 +113,7 @@ let LOC;
   function card() {
     draws(); dispatchEvent(new Event('loc'));
   }
+  const metre = h => `${h.toFixed(1).replace('-', '−').replace('.', ',')} m`;
   function draws() {
     $('loc').setAttribute('aria-pressed', M.on); $('me').hidden = !M.on; document.body.classList.toggle('lo', M.on);
     if (!M.on) { document.body.classList.remove('lm'); return; }
@@ -110,11 +126,18 @@ let LOC;
       // Ohne Höhenmessung lässt sich der Stock nicht erkennen, dann stehen die Stöcke zur Wahl
       const none = !!M.b && M.f === null, late = Date.now() - M.t > 8000;
       open = M.edit || (none && late && !M.quiet);
-      o = `<p><b>${M.b ? BLD[M.b] + (none ? late ? ', Stock unbekannt' : ', Stock wird gesucht …' : `, ${M.sure ? '' : 'wohl '}${FL(M.f)}${area()}`) : 'Ausserhalb der Hallen'}</b><small>± ${Math.round(x.acc)} m, ${LOC.shared ? 'Gruppe sieht dich' : 'automatisch erkannt'}${open && M.b && height() !== null ? `, Höhe ${Math.round(height())} m` : ''}${open && Number.isInteger(x.floor) ? `, Ebene ${x.floor}` : ''}</small></p>`;
-      if (!open) o += chip('ed', 1, 'Ändern', false);
+      o = `<p><b>${M.b ? BLD[M.b] + (none ? late ? ', Stock unbekannt' : ', Stock wird gesucht …' : `, ${M.sure ? '' : 'wohl '}${FL(M.f)}${area()}`) : 'Ausserhalb der Hallen'}</b><small>± ${Math.round(x.acc)} m, ${LOC.shared ? 'Gruppe sieht dich' : 'automatisch erkannt'}${open && M.b ? height() !== null ? `, Höhe ${metre(height())} (± ${Math.round(x.altAcc)})` : ', Höhe fehlt' : ''}${open && Number.isInteger(x.floor) ? `, Ebene ${x.floor}` : ''}</small></p>`;
+      const floors = () => `<div class="rw" role="group" aria-label="Stock">${Object.keys(LEVEL[M.b]).map(Number).sort((a, b) => a - b).map(f => chip('mf', f, FL(f), f === M.f && (open || M.sure))).join('')}</div>`;
+      if (!open) {
+        o += chip('ed', 1, 'Ändern', false);
+        // Unsicher: gleich zum Antippen anbieten, das gleicht die Messung für die nächsten Stunden ab
+        if (M.b && !M.sure && M.f !== null) o += `<p class="ask">In welchem Stock bist du?</p>${floors()}`;
+      }
       else {
         o += `<div class="rw" role="group" aria-label="Halle">${Object.entries(BLD).map(([b, t]) => chip('mb', b, t, b === M.b)).join('')}</div>`;
-        if (M.b) o += `<div class="rw" role="group" aria-label="Stock">${Object.keys(LEVEL[M.b]).map(Number).sort((a, b) => a - b).map(f => chip('mf', f, FL(f), f === M.f)).join('')}</div>`;
+        if (M.b) o += floors();
+        const seen = M.b ? Object.keys(M.refs[M.b] || {}).map(Number).sort((a, b) => a - b).map(f => `${FL(f)} ${metre(M.refs[M.b][f])}`) : [];
+        if (seen.length) o += `<p class="ask">Gemessen: ${seen.join(', ')}</p>`;
       }
       if (none && !late) settled('late', M.b + M.t, 8200);
     }
@@ -123,7 +146,7 @@ let LOC;
     if ($('me').dataset.h !== html) { $('me').innerHTML = html; $('me').dataset.h = html; }
   }
   function go() { S.sel = null; S.cat = ''; S.q = $('q').value = ''; S.b = M.b; S.f = M.f; hash(''); draw(); frame(); }
-  const reset = on => { Object.keys(M.wait).forEach(calm); Object.assign(M, { on, fix: null, b: '', f: null, sure: true, off: BIAS, cal: 0, grp: false, pend: false, hs: [], t: 0, lock: false, edit: false, err: '' }); };
+  const reset = on => { Object.keys(M.wait).forEach(calm); Object.assign(M, { on, fix: null, b: '', f: null, sure: true, off: BIAS, cal: 0, refs: {}, picked: 0, grp: false, pend: false, hs: [], t: 0, lock: false, edit: false, err: '' }); };
   function stop() { if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; reset(false); store(AUTO, '0'); showMe(null); card(); }
   function start(quiet) { // quiet: von selbst beim Öffnen, dann bleibt die Ansicht, wie sie ist
     reset(true); M.quiet = quiet === true;
@@ -136,13 +159,14 @@ let LOC;
     if (watch !== null) navigator.geolocation.clearWatch(watch);
     watch = navigator.geolocation.watchPosition(({ coords: c }) => {
       M.err = ''; M.fresh = true; M.fix = { p: toPlan(c.latitude, c.longitude), acc: c.accuracy, alt: c.altitude ?? null, altAcc: c.altitudeAccuracy > 0 ? c.altitudeAccuracy : 99, floor: c.floorLevel };
-      const h = heightOf(c.altitude); if (h !== null && M.fix.altAcc <= 12) M.hs.push({ h, t: Date.now() });
+      const h = heightOf(c.altitude); if (h !== null && M.fix.altAcc <= 20) M.hs.push({ h, t: Date.now() });
       if (first) {
         first = false;
         store(AUTO, '1');
-        // Gemerkt für drei Stunden: Abgleich der Höhe und, falls die Höhe fehlt, der Stock
+        // Gemerkt für einige Stunden: Abgleich der Höhe und, falls die Höhe fehlt, der Stock
         let old = null; try { old = JSON.parse(localStorage.getItem(KEY)); } catch {}
-        if (old && Date.now() - old.t < 108e5) { if (Math.abs(old.o) <= 40 && old.c && Date.now() - old.c < 108e5) { M.off = old.o; M.cal = old.c; } } else old = null;
+        if (old && Math.abs(old.o) <= 40 && old.c && Date.now() - old.c < VALID) { M.off = old.o; M.cal = old.c; M.refs = old.r || {}; }
+        if (!old || Date.now() - old.t > 108e5) old = null;
         update();
         if (old && old.b === M.b && M.b && M.f === null && old.f in LEVEL[M.b]) { M.f = old.f; M.sure = false; update(); }
         if (M.b && !M.quiet) go();
@@ -178,7 +202,7 @@ let LOC;
     if (d.ed) { M.edit = true; M.quiet = false; }
     if (d.mb && d.mb !== M.b) { calm('b'); calm('f'); Object.assign(M, { b: d.mb, f: null, lock: true, pend: false, t: Date.now(), edit: true }); }
     // Der angetippte Stock gleicht die Höhenmessung ab, danach geht es automatisch weiter
-    if (d.mf) { calm('f'); Object.assign(M, { f: +d.mf, sure: true, pend: true, edit: false }); save(); }
+    if (d.mf) { calm('f'); Object.assign(M, { f: +d.mf, sure: true, pend: true, picked: Date.now(), edit: false }); save(); }
     if (M.fix) { update(); if (!d.ed) go(); }
     card();
   };
