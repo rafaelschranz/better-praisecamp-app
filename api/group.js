@@ -1,7 +1,8 @@
 // Zwischenspeicher für die Gruppen. Er sieht nur eine Raumnummer (Hash des Gruppencodes),
 // zufällige Kennungen und verschlüsselte Texte. Namen und Orte kann er nicht lesen.
 // Pro Person gibt es nur den letzten Eintrag. Mit k bleibt er, bis die Person ihn löscht, höchstens 7 Tage.
-// Abmeldungen und Einträge ohne k (ältere Version der App) verfallen nach einer Stunde.
+// Einträge ohne k (ältere Version der App) verfallen nach einer Stunde. Eine abgemeldete Kennung bleibt gesperrt,
+// damit ein vergessener Tab sie nicht wieder einträgt. Wer neu einschaltet, bekommt eine neue.
 // Wer OwnTracks verbindet, meldet mit w eine zweite Kennung an. Dort landen die Standorte aus dem Hintergrund,
 // mit einem eigenen Schlüssel verschlüsselt. Ohne Anmeldung verwirft der Server sie.
 import { getCache } from '@vercel/functions';
@@ -12,7 +13,7 @@ const json = (data, status = 200) => Response.json(data, { status, headers: { 'C
 
 async function read(room) {
   const now = Date.now(), all = (await getCache().get('group:' + room)) || {};
-  return Object.fromEntries(Object.entries(all).filter(([, e]) => now - e.t < (e.k && (e.c || e.w) ? TTL : SHORT) * 1000));
+  return Object.fromEntries(Object.entries(all).filter(([, e]) => now - e.t < (e.x || (e.k && (e.c || e.w)) ? TTL : SHORT) * 1000));
 }
 const answer = all => json({ now: Date.now(), m: Object.entries(all).map(([i, e]) => e.w ? [i, e.t, '', e.o] : [i, e.t, e.c]) });
 
@@ -46,11 +47,14 @@ export async function POST(req) {
   if (!d || typeof d.c !== 'string' || !ROOM.test(d.r) || !ID.test(d.i) || !TEXT.test(d.c) || (d.w !== undefined && (!ID.test(d.w) || d.w === d.i))) return json({ error: 'input' }, 400);
   return inTurn(d.r, async () => {
     const all = await read(d.r);
-    if (!(d.i in all) && Object.values(all).filter(e => !e.w).length >= MAX) return json({ error: 'full' }, 409);
+    if (!(d.i in all) && d.c && Object.values(all).filter(e => e.c).length >= MAX) return json({ error: 'full' }, 409);
+    if (d.c && all[d.i]?.x) return answer(all);
     // Leerer Text heisst: zeigt den Standort nicht mehr
-    all[d.i] = { t: Date.now(), c: d.c, ...(d.k === 1 && { k: 1 }) };
+    all[d.i] = { t: Date.now(), c: d.c, ...(d.k === 1 && { k: 1 }), ...(!d.c && { x: 1 }) };
+    // Höchstens 200 Sperren aufbewahren, die ältesten fallen weg
+    for (const [i] of Object.entries(all).filter(([, e]) => e.x).sort((a, b) => b[1].t - a[1].t).slice(200)) delete all[i];
     if (d.w && !d.c) { if (all[d.w]?.w) delete all[d.w]; }
-    else if (d.w && !all[d.w] && Object.keys(all).length < 2 * MAX) all[d.w] = { t: Date.now(), c: '', k: 1, w: 1, o: [] };
+    else if (d.w && !all[d.w] && Object.values(all).filter(e => e.w).length < MAX) all[d.w] = { t: Date.now(), c: '', k: 1, w: 1, o: [] };
     await getCache().set('group:' + d.r, all, { ttl: TTL, name: 'group' });
     return answer(all);
   });

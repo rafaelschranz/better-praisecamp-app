@@ -8,7 +8,8 @@
   // G: Gruppe auf diesem Gerät. bye: Abmeldungen, die der Server noch nicht bestätigt hat.
   let G = null, bye = [], invite = '', keys = null, seen = new Map(), shift = 0, state = '', busy = false, sure = false;
   let got = 0, sent = 0, last = '', help = false, edit = false, draft = null, track = 0; // track: wann OwnTracks zuletzt gesendet hat
-  try { const s = JSON.parse(localStorage.getItem(KEY)); G = s?.g || null; bye = s?.bye || []; } catch {}
+  const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); G = s?.g || null; bye = s?.bye || []; } catch {} };
+  load();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ g: G, bye })); } catch {} };
 
   const b64 = u => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -82,6 +83,10 @@
     got = Date.now();
     for (const [id, e] of items) e.s = got;
     for (const [id, e] of items) if (!seen.has(id) || seen.get(id).t <= e.t) seen.set(id, e);
+    // Auf einem anderen Gerät übernommen: hier nicht mehr zeigen
+    if (live() && a.m.some(e => e[0] === G.id && !e[2])) { G.until = 0; last = ''; LOC.shared = false; save(); LOC.card(); }
+    // Gleiche OwnTracks-Verbindung unter einer alten Kennung: das bin sicher ich
+    if (live()) for (const [id, e] of items) if (id !== G.id && e.d?.w && e.d.w.i === G.w?.i) { seen.delete(id); leave(k.room, id); }
     track = boxes.get(G.w?.i)?.at(-1)?.[0] || 0;
     state = '';
   }
@@ -124,6 +129,14 @@
     if (key !== old) { old = key; showPals(o.filter(([, e]) => !e.d.far).map(([id, e]) => [id, e.d, old30(e) ? ' · ' + age(e.t) : '']).map(([id, d, since]) => ({ name: d.n + since, color: color(id, d.h), at: d.b ? (d.f === null ? BLD[d.b] : FL(d.f)) : 'draussen', b: d.b, f: d.f ?? 0, x: d.x, y: d.y }))); }
     if (S.pals && !S.sel && !S.q && !S.cat && document.activeElement?.id !== 'gn' && document.activeElement?.id !== 'nn' && document.activeElement?.id !== 'gl') { const h = people(); if ($('pan').dataset.h !== h) { const y = $('pan').scrollTop, f = document.activeElement?.dataset?.g; $('pan').innerHTML = h; $('pan').dataset.h = h; $('pan').scrollTop = y; if (f) document.querySelector(`#pan [data-g="${f}"]`)?.focus({ preventScroll: true }); } }
   }
+  const twin = o => o.find(([, e]) => e.d.n.toLowerCase() === G.name.toLowerCase());
+  async function join(id) { // Eintrag von einem anderen Tab oder Browser übernehmen, samt OwnTracks
+    const d = seen.get(id)?.d, room = (await derive(G.code)).room; if (!d) return;
+    if (d.w) { if (G.w && live()) leave(room, G.id, G.w.i); G.w = d.w; G.id = b64(rnd(16)); }
+    seen.delete(id); leave(room, id); last = '';
+    if (!live()) { G.id = b64(rnd(16)); G.until = ALWAYS; LOC.shared = true; if (LOC.on && !LOC.err) LOC.card(); else LOC.start(); }
+    save(); show(); sync();
+  }
   const NOTE = () => '<p class="note">Nur wer den Link hat, sieht euch. Name und Ort werden auf dem Gerät verschlüsselt. Gesendet wird, solange die App offen ist' + (G?.w ? ' oder OwnTracks läuft' : '') + '. Danach bleibt dein letzter Standort mit Zeitangabe sichtbar, bis du das Zeigen ausschaltest oder die Gruppe verlässt, höchstens 7 Tage.</p>';
   const HOME = APP ? '' : '<p class="note">Als App aufs Handy: im Browser auf Teilen tippen und «Zum Home-Bildschirm» wählen. Die App hat einen eigenen Speicher, darum dort der Gruppe nochmals beitreten und den Einladungslink einfügen.</p>';
   // Eine Website darf im Hintergrund keinen Standort lesen. Wer will, lässt das OwnTracks machen.
@@ -148,7 +161,8 @@
     const on = live(), o = others(), until = !on ? '' : G.until === ALWAYS ? ', bis du es ausschaltest' : ', bis ' + new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' }).format(G.until) + ' Uhr';
     const info = !on ? 'Zurzeit sieht dich niemand' : LOC.err ? 'Kein Zugriff auf den Standort' : !LOC.now ? 'Standort wird gesucht …' : `Sichtbar als ${G.name}${until}`;
     const sw = `<button class="sw" role="switch" aria-checked="${on}" data-g="share"><span><b>Meinen Standort zeigen</b><small>${esc(info)}</small></span><u></u></button>`;
-    const them = o.length ? `<h2>Deine Gruppe</h2><div class="gr">${o.map(([id, e]) => `<button class="p pp" data-g="${id}" style="--c:${color(id, e.d.h)}"${e.d.far ? ' disabled' : ''}><i>${esc([...e.d.n][0].toUpperCase())}</i><span><b>${esc(e.d.n)}</b><small>${esc(place(e.d))}</small></span><span class="st">${age(e.t)}</span></button>`).join('')}</div>` : '<p class="tx">Noch zeigt niemand sonst den Standort.</p>';
+    const tw = twin(o), dup = tw ? `<p class="tx">«${esc(tw[1].d.n)}» heisst wie du. Bist du das aus einem anderen Tab oder Browser?</p><button class="bt q" data-g="twin">Das bin ich, nur hier zeigen</button>` : '';
+    const them = o.length ? `<h2>Deine Gruppe</h2><div class="gr">${o.map(([id, e]) => `<button class="p pp" data-g="${id}" style="--c:${color(id, e.d.h)}"${e.d.far ? ' disabled' : ''}><i>${esc([...e.d.n][0].toUpperCase())}</i><span><b>${esc(e.d.n)}</b><small>${esc(place(e.d))}</small></span><span class="st">${age(e.t)}</span></button>`).join('')}</div>${dup}` : '<p class="tx">Noch zeigt niemand sonst den Standort.</p>';
     // Solange du nicht zeigst, steht der Schalter zuoberst, danach die Leute
     return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && o.length ? them + '<br>' + sw + mine() + more() : sw + mine() + (on ? more() : '') + them}
 <div class="bts"><button class="bt" data-g="invite">Freunde einladen</button><button class="bt q" data-g="leave">${sure ? 'Wirklich verlassen?' : 'Gruppe verlassen'}</button></div>${NOTE()}${HOME}`;
@@ -175,6 +189,7 @@
     const b = e.target.closest('[data-g]'), g = b?.dataset.g; if (!g) return;
     if (g !== 'leave') sure = false;
     if (g === 'no') { invite = ''; draw(); }
+    else if (g === 'twin') { const t = twin(others()); if (t) await join(t[0]); }
     else if (g === 'edit') { edit = !edit; draft = null; show(); }
     else if (/^c\d$/.test(g)) { G.h = +g[1]; $('nn')?.blur(); save(); tint(); show(); sync(); }
     else if (g === 'help') {
@@ -198,7 +213,14 @@
   // Standort ausgeschaltet heisst auch: nicht mehr zeigen
   let was = false;
   addEventListener('loc', () => { if (was && !LOC.on && live()) hide().then(() => { show(); sync(); }); was = LOC.on; if (G) { show(); sync(); } });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (live()) { last = ''; LOC.renew(); } sync(true); });
+  // Mehrere Tabs teilen sich eine Gruppe. Was in einem geändert wird, gilt auch in den anderen.
+  function adopt() {
+    const id = G?.id, on = live(); load();
+    if (G?.id !== id || live() !== on) { last = ''; sent = 0; if (!G) seen.clear(); LOC.shared = live(); if (live() && !LOC.on && !document.hidden) LOC.start(); else LOC.card(); }
+    tint(); show();
+  }
+  addEventListener('storage', e => { if (e.key === KEY) adopt(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; adopt(); if (live()) { last = ''; LOC.renew(); } sync(true); });
   setInterval(() => {
     if (G?.until && !live()) hide().then(() => { LOC.card(); }); // Zeit abgelaufen
     if (G || bye.length) sync();
