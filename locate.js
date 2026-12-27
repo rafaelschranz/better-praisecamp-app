@@ -35,7 +35,12 @@ let LOC;
   const M = { on: false, quiet: false, fix: null, b: '', f: null, sure: true, off: BIAS, cal: 0, grp: false, pend: false, hs: [], wait: {}, t: 0, lock: false, edit: false, err: '' };
   let watch = null;
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-  const save = () => store(KEY, JSON.stringify({ b: M.b, f: M.f, o: M.off, q: M.cal, t: Date.now() }));
+  // iPhones nennen in manchen Gebäuden selbst eine Ebene (floorLevel). Ihre Zählung ist nicht die der Messe:
+  // Im 1. OG von Halle 1 meldete das iPhone Ebene 2. Wer den Stock von Hand wählt, bringt der App die Zuordnung bei.
+  const PLANS = 'better-praisecamp-planes', PRE = { h1: { 0: 0, 2: 1, 3: 2 } };
+  let own = {}; try { own = JSON.parse(localStorage.getItem(PLANS)) || {}; } catch {}
+  const group = {}, plane = (b, l) => own[b]?.[l] ?? group[b]?.[l] ?? PRE[b]?.[l] ?? null;
+  const save = () => store(KEY, JSON.stringify({ b: M.b, f: M.f, o: M.off, c: M.cal, t: Date.now() }));
   // Mittlere Höhe der letzten 15 Sekunden, einzelne Ausreisser zählen so nicht
   const height = () => { M.hs = M.hs.filter(x => Date.now() - x.t < 15000); const a = M.hs.map(x => x.h).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
   const gap = (b, f, g) => Math.abs(LEVEL[b][f] - LEVEL[b][g]) / 2;
@@ -60,9 +65,16 @@ let LOC;
     M.t ||= Date.now();
     // Stock: nach der Höhe
     const h = height();
-    if (!M.b) { if (h !== null && x.altAcc <= 8 && Math.abs(h) < 10 && !isFar() && !M.cal && !M.grp) M.off = h; } // draussen am Boden: Messfehler abgleichen
-    else if (Number.isInteger(x.floor) && x.floor in LEVEL[M.b] && !M.lock) { M.f = x.floor; M.sure = true; }
-    else if (h !== null && M.pend) { M.off = Math.max(-15, Math.min(15, M.hs.at(-1).h - LEVEL[M.b][M.f])); M.pend = false; M.cal = Date.now(); save(); }
+    if (!M.b) calm('f');
+    else if (M.pend) { // gerade von Hand gewählt: gilt sofort, Ebene und Höhe richten sich danach
+      if (Number.isInteger(x.floor)) { (own[M.b] ||= {})[x.floor] = M.f; store(PLANS, JSON.stringify(own)); }
+      if (h !== null) { M.off = M.hs.at(-1).h - LEVEL[M.b][M.f]; M.cal = Date.now(); }
+      if (h !== null || Number.isInteger(x.floor)) { M.pend = false; save(); }
+    }
+    else if (Number.isInteger(x.floor) && plane(M.b, x.floor) in LEVEL[M.b]) {
+      const f = plane(M.b, x.floor), sure = own[M.b]?.[x.floor] !== undefined || group[M.b]?.[x.floor] !== undefined;
+      if (M.f === null || (f !== M.f && settled('f', f, 4000))) { calm('f'); M.f = f; M.sure = sure; } else if (f === M.f) { calm('f'); M.sure ||= sure; }
+    }
     else if (h !== null) {
       const v = h - M.off, f = floorAt(M.b, v);
       if (M.f === null) { M.f = f; M.sure = known(); }
@@ -98,7 +110,7 @@ let LOC;
       // Ohne Höhenmessung lässt sich der Stock nicht erkennen, dann stehen die Stöcke zur Wahl
       const none = !!M.b && M.f === null, late = Date.now() - M.t > 8000;
       open = M.edit || (none && late && !M.quiet);
-      o = `<p><b>${M.b ? BLD[M.b] + (none ? late ? ', Stock unbekannt' : ', Stock wird gesucht …' : `, ${M.sure ? '' : 'wohl '}${FL(M.f)}${area()}`) : 'Ausserhalb der Hallen'}</b><small>± ${Math.round(x.acc)} m, ${LOC.shared ? 'Gruppe sieht dich' : 'automatisch erkannt'}${open && M.b && height() !== null ? `, Höhe ${Math.round(height())} m` : ''}</small></p>`;
+      o = `<p><b>${M.b ? BLD[M.b] + (none ? late ? ', Stock unbekannt' : ', Stock wird gesucht …' : `, ${M.sure ? '' : 'wohl '}${FL(M.f)}${area()}`) : 'Ausserhalb der Hallen'}</b><small>± ${Math.round(x.acc)} m, ${LOC.shared ? 'Gruppe sieht dich' : 'automatisch erkannt'}${open && M.b && height() !== null ? `, Höhe ${Math.round(height())} m` : ''}${open && Number.isInteger(x.floor) ? `, Ebene ${x.floor}` : ''}</small></p>`;
       if (!open) o += chip('ed', 1, 'Ändern', false);
       else {
         o += `<div class="rw" role="group" aria-label="Halle">${Object.entries(BLD).map(([b, t]) => chip('mb', b, t, b === M.b)).join('')}</div>`;
@@ -130,7 +142,7 @@ let LOC;
         store(AUTO, '1');
         // Gemerkt für drei Stunden: Abgleich der Höhe und, falls die Höhe fehlt, der Stock
         let old = null; try { old = JSON.parse(localStorage.getItem(KEY)); } catch {}
-        if (old && Date.now() - old.t < 108e5) { if (Math.abs(old.o) <= 15 && (old.q || (old.q === undefined && old.o)) && Date.now() - (old.q || old.t) < 108e5) { M.off = old.o; M.cal = old.q || old.t; } } else old = null;
+        if (old && Date.now() - old.t < 108e5) { if (Math.abs(old.o) <= 40 && old.c && Date.now() - old.c < 108e5) { M.off = old.o; M.cal = old.c; } } else old = null;
         update();
         if (old && old.b === M.b && M.b && M.f === null && old.f in LEVEL[M.b]) { M.f = old.f; M.sure = false; update(); }
         if (M.b && !M.quiet) go();
@@ -157,8 +169,8 @@ let LOC;
     return { g, b: hit?.b || '', f: n, x: q[0], y: q[1], a: Math.round(acc) };
   }
   // Für group.js: Zustand lesen, einschalten, nach einer Pause neu messen
-  LOC = { shared: false, start, card, at, learn(o) { if (M.on && !M.cal && Number.isFinite(o)) { M.off = o; M.grp = true; } }, get on() { return M.on; }, get auto() { try { return localStorage.getItem(AUTO); } catch { return null; } }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation) { M.fresh = false; listen(false); } },
-    get now() { return M.on && M.fix && M.fresh ? (isFar() ? { far: 1 } : { b: M.b, f: M.f, x: +M.pos[0].toFixed(1), y: +M.pos[1].toFixed(1), a: Math.round(M.fix.acc), o: +M.off.toFixed(1), q: M.cal ? 1 : undefined }) : null; } };
+  LOC = { shared: false, start, card, at, plane(b, l, f) { (group[b] ||= {})[l] = f; }, learn(o) { if (M.on && !M.cal && Number.isFinite(o)) { M.off = o; M.grp = true; } }, get on() { return M.on; }, get auto() { try { return localStorage.getItem(AUTO); } catch { return null; } }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation) { M.fresh = false; listen(false); } },
+    get now() { return M.on && M.fix && M.fresh ? (isFar() ? { far: 1 } : { b: M.b, f: M.f, x: +M.pos[0].toFixed(1), y: +M.pos[1].toFixed(1), a: Math.round(M.fix.acc), ...(own[M.b]?.[M.fix.floor] === M.f && M.f !== null && { l: M.fix.floor }), ...(M.cal && { o: +M.off.toFixed(1), k: 1 }) }) : null; } };
   $('loc').onclick = () => M.on ? stop() : start();
   $('me').onclick = e => {
     const d = e.target.closest('button')?.dataset; if (!d) return;
