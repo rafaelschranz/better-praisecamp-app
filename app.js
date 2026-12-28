@@ -402,8 +402,8 @@ function start3D() {
     const g = new THREE.ExtrudeGeometry(s, { depth: .12, bevelEnabled: false }); g.rotateX(-Math.PI / 2); put(turn(g, l), b, on, 'one', '#1b3a2b');
   };
   // Toiletten auf halber Höhe: kleine Plattform am Treppenhaus
-  const RISE = id => id in MID ? REST_H : 0;
-  for (const id in MID) for (const [x, y] of WC[id]) for (const [w, h, at] of [[4.2, SLAB, REST_H - SLAB / 2], [2.4, REST_H - SLAB, (REST_H - SLAB) / 2]]) { const g = new THREE.BoxGeometry(w, h, w); g.translate(x, at, y); put(g, Z[id].b, Z[id].f, 'wc'); }
+  const SHAFT = '#6f9680', RISE = id => id in MID ? REST_H : 0;
+  for (const id in MID) for (const [x, y] of WC[id]) for (const [w, h, at] of [[3, .4, REST_H - .2], [1.6, REST_H - .4, (REST_H - .4) / 2]]) { const g = new THREE.BoxGeometry(w, h, w); g.translate(x, at, y); put(g, Z[id].b, Z[id].f, 'wc', SHAFT); }
   const mean = ls => [0, 1, 2, 3].map(k => ls.reduce((a, l) => a + l[k], 0) / ls.length);
   const spots = []; // Stellen mit Rolltreppen je Stock. Was näher als 6 beieinander liegt, bekommt zusammen eine Fläche und ein Schild
   const spot = (b, on, t, l) => {
@@ -426,7 +426,7 @@ function start3D() {
   // Treppenhäuser bei diesen Toiletten: ohne Stockwahl ein schmaler Schacht bis zum obersten Stock, auf den oberen Stockwerken eine Öffnung mit Schild
   const stairs = [];
   for (const id in MID) { const { b, f } = Z[id]; WC[id].forEach(([x, y], i) => {
-    const top = MID[id][i], h = yOf(top, b) - yOf(f, b) + 2.6, g = new THREE.BoxGeometry(2.4, h, 2.4); g.translate(x, h / 2, y); put(g, b, f, 'stair');
+    const top = MID[id][i], h = yOf(top, b) - yOf(f, b) + .25, g = new THREE.BoxGeometry(1.6, h, 1.6); g.translate(x, h / 2, y); put(g, b, f, 'stair', SHAFT);
     for (let n = f + 1; n <= top; n++) { pad([x - 1.6, y, x + 1.6, y], b, n); stairs.push({ b, f: n, id, x, y, t: `${n < top ? `↑ ${n + 1}\u2002` : ''}↓ WC` }); }
   }); }
   spot('h1', 0, '→ Halle 2', [49.8, 65, 57, 65]);
@@ -465,7 +465,7 @@ function start3D() {
 
   for (const l of L) if (l.z && l.z.id in STACK) { const a = STACK[l.z.id]; l.v1 = l.v; l.v2 = a && new THREE.Vector3(a[0], yOf(l.z.f, 'ccb') + TH / 2, a[1]); }
   for (const { b, f, x, y, t } of spots) label(t.sort((p, q) => '↑→↓'.indexOf(p[0]) - '↑→↓'.indexOf(q[0])).join('\u2002'), 'e', x, yOf(f, b) + TH + 1, y, { k: 'e', b, f });
-  for (const { b, f, id, x, y, t } of stairs) label(t, 'e', x, yOf(f, b) + TH + 1, y, { k: 'e', b, f, id });
+  for (const { b, f, id, x, y, t } of stairs) label(t, 'e stg', x, yOf(f, b) + TH + 1, y, { k: 'e', b, f, id });
   label('→ Halle 1', 'e', 67, yOf(1, 'h2') + TH + 1, 66.3, { k: 'e', b: 'h2', f: 1 });
 
   // Eigener Standort: Punkt und Genauigkeitskreis, immer über dem Modell sichtbar
@@ -533,7 +533,7 @@ function start3D() {
     near.visible = S.b === 'um';
     for (const p of parts) {
       const out = S.b && S.b !== 'um' && p.b !== S.b, mine = !S.b || p.b === S.b, above = S.f !== null && S.b !== 'um' && mine && p.f > S.f, below = S.f !== null && S.b !== 'um' && mine && p.f < S.f;
-      let o = p.e ? (p.e === 'way' ? (S.f === null || S.b === 'um') && S.b !== 'ccb' : p.e === 'all' ? S.f === null && !out : p.e === 'wc' ? !out && (S.sel ? S.sel.z in MID : S.cat === 'wc' ? S.f === null || S.f === p.f : S.f === p.f) : p.e === 'stair' ? S.f === null && !out : p.e === 'hall' ? S.f === null && S.b === p.b : S.f === p.f && !out) ? 1 : 0 : out ? .09 : above ? .02 : below ? .12 : p.b === 'x' ? .5 : 1;
+      let o = p.e ? (p.e === 'way' ? (S.f === null || S.b === 'um') && S.b !== 'ccb' : p.e === 'all' ? S.f === null && !out : p.e === 'wc' ? !out && (S.sel ? S.sel.z in MID : S.cat === 'wc' ? S.f === null || S.f === p.f : S.f === p.f) : p.e === 'stair' ? S.f === null && !out : p.e === 'hall' ? S.f === null && S.b === p.b : S.f === p.f && !out) ? p.e === 'stair' ? .4 : p.e === 'wc' ? .6 : 1 : 0 : out ? .09 : above ? .02 : below ? .12 : p.b === 'x' ? .5 : 1;
       if (q && !S.sel && !out && !p.e) o = q.has(p.zone) ? 1 : S.cat === 'wc' ? Math.min(o, .5) : .13;
       p.to = o;
       const on = S.sel && p.zone === S.sel.z, fade = S.sel && S.b !== 'um' && !on && S.f === p.f && p.zone;
