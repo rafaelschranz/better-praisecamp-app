@@ -36,7 +36,7 @@ const PUSH = (() => {
   async function sync() {
     if (busy) return later();
     if (!on() || (window.GROUP?.on && !window.GROUP.ready)) return;
-    const list = [...PLAN.picked(), ...PLAN.must(), ...TREFF.must()].map(x => ({ x, t: start(x) - EARLY + (x.r || 0) })).filter(x => x.t > Date.now()).sort((a, b) => a.t - b.t).slice(0, 80);
+    const list = [...PLAN.picked(), ...PLAN.must(), ...TREFF.must(), ...(typeof NIGHT === 'undefined' ? [] : NIGHT.beds())].map(x => ({ x, t: start(x) - EARLY + (x.r || 0) })).filter(x => x.t > Date.now()).sort((a, b) => a.t - b.t).slice(0, 80);
     const sig = JSON.stringify([D.sub[0], list.map(({ x, t }) => [x.k, t])]); if (sig === D.sig) return;
     busy = true; const me = D;
     try {
@@ -72,7 +72,7 @@ const PUSH = (() => {
   }
   // Die Adresse eines Geräts kann wechseln
   if (on()) subscribe().then(s => { if (D && s[0] !== D.sub[0]) { D.sub = s; D.sig = ''; save(); told(); } later(); }).catch(() => {});
-  for (const e of ['plan', 'meets']) addEventListener(e, () => later());
+  for (const e of ['plan', 'meets', 'night']) addEventListener(e, () => later());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) later(); });
   navigator.serviceWorker?.addEventListener('message', e => { if (typeof e.data?.go === 'string' && /^#[\w-]+$/.test(e.data.go)) location.hash = e.data.go; });
 

@@ -443,6 +443,8 @@ function start3D() {
   road(32, 7.5, 33.2, 134); road(62.5, 7.5, 63.5, 134); road(32, 7, 99, 8.1); road(2, 94, 32, 95.2); road(63.5, 94, 107, 95.2);
 
   const ground = new THREE.Mesh(new THREE.CircleGeometry(112, 72), new THREE.MeshLambertMaterial({ color: tint('#123524'), transparent: true })); ground.rotation.x = -Math.PI / 2; ground.position.set(54, -1.1, 70); ground.receiveShadow = true; sc.add(ground);
+  const soilTint = () => { ground.material.color.copy(tint(document.documentElement.classList.contains('gold') ? '#2a2415' : '#123524')); }; // Nachtlook, siehe night.js
+  addEventListener('night', () => { soilTint(); kick(); });
   { // weicher Rand der Bodenfläche
     const k = document.createElement('canvas'); k.width = k.height = 256; const x = k.getContext('2d'), a = x.createRadialGradient(128, 128, 40, 128, 128, 128); a.addColorStop(0, '#fff'); a.addColorStop(.6, '#999'); a.addColorStop(1, '#000'); x.fillStyle = a; x.fillRect(0, 0, 256, 256); ground.material.alphaMap = new THREE.CanvasTexture(k); ground.material.depthWrite = false; ground.renderOrder = -2;
   }
