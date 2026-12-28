@@ -9,7 +9,7 @@
 import { createHash } from 'node:crypto';
 import { getCache } from '@vercel/functions';
 
-const TTL = 7 * 86400, SHORT = 3600, MAX = 200, ROOM = /^[0-9a-f]{64}$/, ID = /^[\w-]{22}$/, TEXT = /^[\w-]{0,1200}$/, BOX = /^[A-Za-z0-9+/]{60,1200}={0,2}$/, KEEP = 3;
+const TTL = 7 * 86400, SHORT = 3600, MAX = 300, ROOM = /^[0-9a-f]{64}$/, ID = /^[\w-]{22}$/, TEXT = /^[\w-]{0,2600}$/, BOX = /^[A-Za-z0-9+/]{60,1200}={0,2}$/, KEEP = 3;
 const queue = new Map();
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
 
@@ -62,7 +62,7 @@ async function track(req, r, i) {
 
 export async function POST(req) {
   const q = new URL(req.url).searchParams; if (q.has('i')) return track(req, q.get('r') || '', q.get('i'));
-  let d; try { const s = await req.text(); if (s.length > 1800) return json({ error: 'size' }, 413); d = JSON.parse(s); } catch { return json({ error: 'json' }, 400); }
+  let d; try { const s = await req.text(); if (s.length > 3200) return json({ error: 'size' }, 413); d = JSON.parse(s); } catch { return json({ error: 'json' }, 400); }
   const hash = d && ID.test(d.a) ? createHash('sha256').update(d.a).digest('hex') : '';
   if (hash && d.i === undefined && ROOM.test(d.r)) return inTurn(d.r, async () => { // Admin werden, solange es keinen gibt, oder als Admin den Code wechseln (n)
     const all = await read(d.r), next = ID.test(d.n) ? createHash('sha256').update(d.n).digest('hex') : '';

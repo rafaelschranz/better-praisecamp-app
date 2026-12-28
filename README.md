@@ -28,6 +28,12 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 - OwnTracks verschlüsselt mit einem eigenen Schlüssel (NaCl secretbox), den nur die Gruppe kennt. Der Server behält die letzten drei Meldungen, solange die Person ihren Standort zeigt, und verwirft sonst alles.
 - Sparmodus: Wer eine Minute am gleichen Ort bleibt, wird nur noch etwa ein Viertel der Zeit gemessen. Im Programm und ohne Berührung fragt die App seltener nach neuen Standorten. Im Hintergrund misst sie nicht.
 
+## Treffpunkte
+
+- Ort und Zeit abmachen, für alle, eine Kleingruppe (z. B. Mädels, Jungs) oder einzelne Personen. Zusagen laufen über «Ich gehe hin».
+- Jeder Treffpunkt ist ein eigener verschlüsselter Eintrag in der Gruppe. Treffpunkte für einzelne Personen blendet die App bei den anderen aus, verschlüsselt sind sie mit dem gemeinsamen Gruppenschlüssel.
+- Eine Stunde nach Beginn verschwinden sie.
+
 ## Fotos
 
 - Fotos und Videos ins gemeinsame Immich-Album laden, mit Fortschritt, zwei gleichzeitig und bei Unterbruch von selbst nochmals. Darunter die neusten Aufnahmen, antippen öffnet sie gross.
@@ -67,6 +73,7 @@ Danach http://localhost:8000 öffnen. Die Gruppen brauchen zusätzlich die Funkt
 |---|---|
 | `index.html` | Seite und Gestaltung |
 | `plan.js` | «Ich gehe hin»: Angebote auswählen, wer aus der Gruppe wohin geht |
+| `treff.js` | Treffpunkte und Kleingruppen |
 | `app.js` | 3D-Modell, Suche, Liste und Detailansicht |
 | `info.js` | Beschreibungen, Speaker und Leitende zum Programm |
 | `data.js` | Bereiche, Orte mit Öffnungszeiten und Programm |

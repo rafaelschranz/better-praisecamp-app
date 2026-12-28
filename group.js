@@ -37,6 +37,9 @@
     try {
       const u = raw(c), d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12), additionalData: utf(id) }, k.key, u.slice(12))));
       const n = String(d.n || '').trim().slice(0, 20); if (!n) return null;
+      const text = (s, l) => String(s || '').trim().slice(0, l);
+      if (Number.isFinite(d.tp?.at)) { const m = d.tp, own = m.b in BLD && [m.x, m.y].every(Number.isFinite); return P.some(p => p.slug === m.z) || own ? { n, tp: { at: m.at, z: P.some(p => p.slug === m.z) ? m.z : '', g: text(m.g, 22), o: text(m.o, 60), ...(Array.isArray(m.m) && { m: m.m.slice(0, 40).map(x => [text(x?.[0], 8), text(x?.[1], 20)]).filter(x => x[1]) }), ...(own && { b: m.b, f: m.f in LEVEL[m.b] ? +m.f : null, x: +m.x, y: +m.y }) } } : null; } // Treffpunkt
+      if (d.kg) return text(d.kg.name, 20) && Array.isArray(d.kg.m) ? { n, kg: { name: text(d.kg.name, 20), m: d.kg.m.slice(0, 40).map(m => [text(m?.[0], 8), text(m?.[1], 20)]).filter(m => m[1]) } } : null; // Kleingruppe
       if (typeof d.p === 'string') return { n, h: PICK[d.h] ? +d.h : 0, m: String(d.m || ''), plan: new Set(d.p.split('.').slice(0, 80)), al: album(d.al), gl: album(d.gl) }; // Auswahl im Programm, Links zum Camp-Album (al) und zum Album der Gruppe (gl)
       const w = /^[\w-]{22}$/.test(d.w?.i) && /^[\w-]{32}$/.test(d.w?.k) ? { i: d.w.i, k: d.w.k } : undefined;
       const h = PICK[d.h] ? +d.h : undefined; // selbst gewählte Farbe
@@ -80,7 +83,7 @@
   const place = d => d.far ? 'nicht auf dem Gelände' : !d.b ? 'draussen bei den Hallen' : `${BLD[d.b]}, ${d.f === null ? 'Stock unbekannt' : (d.g ? 'zuletzt ' : '') + FL(d.f)}`;
   const age = t => { const n = Math.max(0, Math.floor((Date.now() - shift - t) / 6e4)); return n < 1 ? 'gerade eben' : n < 60 ? `vor ${n} Min.` : n < 1440 ? `vor ${Math.floor(n / 60)} Std.` : n < 2880 ? 'vor 1 Tag' : `vor ${Math.floor(n / 1440)} Tagen`; };
   // Wer drei Minuten lang in keiner Antwort mehr vorkommt, ist weg
-  const others = () => [...seen].filter(([id, e]) => e.d && !e.d.plan && id !== G?.id && got - e.s < 180000).sort((a, b) => a[1].d.n.localeCompare(b[1].d.n));
+  const others = () => [...seen].filter(([id, e]) => e.d && !e.d.plan && !e.d.tp && !e.d.kg && id !== G?.id && got - e.s < 180000).sort((a, b) => a[1].d.n.localeCompare(b[1].d.n));
 
   // Name und Auswahl im Programm: ein eigener Eintrag pro Person, auch wenn sie leer ist. So sieht die Gruppe alle, auch ohne Standort
   const same = (a, b) => a.toLowerCase() === b.toLowerCase();
@@ -95,6 +98,19 @@
     const a = await call(k.room, { i: g.pid, k: 1, c: await seal(k, g.pid, d) }); if (G !== g) { leave(k.room, g.pid); return; }
     planLast = s; planAt = Date.now(); await take(k, a);
   }
+
+  // Treffpunkte und Kleingruppen (treff.js): je ein eigener Eintrag. Eigene bleiben auf dem Gerät, bis sie sicher
+  // angekommen sind, und gehen nochmals hinaus, wenn der Speicher sie verliert
+  const gone = new Set(), extras = () => [...seen].filter(([id, e]) => (e.d?.tp || e.d?.kg) && !gone.has(id) && (G?.mine?.[id] || got - e.s < 180000)).map(([id, e]) => ({ id, n: e.d.n, own: !!G?.mine?.[id], tp: e.d.tp, kg: e.d.kg }));
+  async function sendExtras(k) {
+    const g = G; for (const [id, o] of Object.entries(g.mine || {})) {
+      if (o.d.tp && o.d.tp.at < Date.now() - 108e5) { delete g.mine[id]; seen.delete(id); leave(k.room, id); continue; }
+      if (o.s) continue;
+      const v = o.d.v, a = await call(k.room, { i: id, k: 1, c: await seal(k, id, { n: g.name, ...o.d }) }); if (G !== g) { leave(k.room, id); return; }
+      if (g.mine[id] && g.mine[id].d.v === v) Object.assign(g.mine[id], { s: 1, a: Date.now() }); save(); await take(k, a); if (G !== g) return;
+    }
+  }
+  const quit = room => { for (const id of Object.keys(G?.mine || {})) leave(room, id); };
 
   async function call(room, body) {
     // In vollen Hallen hängen Anfragen manchmal, nach zwölf Sekunden lieber neu versuchen
@@ -124,6 +140,7 @@
     got = Date.now(); try { localStorage.setItem(PAST, JSON.stringify({ room: k.room, m: a.m })); } catch {}
     for (const [id, e] of items) e.s = got;
     for (const [id, e] of items) if (!seen.has(id) || seen.get(id).t <= e.t) seen.set(id, e);
+    for (const [id, o] of Object.entries(G.mine || {})) { const e = a.m.find(e => e[0] === id); if (e && !e[2]) { delete G.mine[id]; seen.delete(id); save(); } else if (!e && o.s && Date.now() - o.a > 10000) o.s = 0; }
     // Fotoalbum: Der neuste Link in der Gruppe gilt, jedes Handy schickt ihn mit und hält ihn so am Leben
     for (const w of ['al', 'gl']) {
       const l = items.map(([, e]) => e.d?.[w]).filter(l => l && l[1] < Date.now() + 864e5).sort((x, y) => y[1] - x[1])[0];
@@ -183,6 +200,7 @@
           }
         }
         if (G === me) await sendPlan(k);
+        if (G === me) await sendExtras(k);
         if (now || Date.now() - got > every()) await take(k, await call(k.room));
         if (G?.a && !adm && G.code === k.code) await take(k, await call(k.room, { a: G.a }));
       }
@@ -198,7 +216,7 @@
 
   let old = '';
   function show() {
-    spread();
+    spread(); TREFF.update();
     const o = others(), old30 = e => Date.now() - shift - e.t > 18e5, key = JSON.stringify(o.map(([id, e]) => [id, e.d, old30(e) && age(e.t)]));
     if (key !== old) { old = key; showPals(o.filter(([, e]) => !e.d.far).map(([id, e]) => [id, e.d, old30(e) ? ' · ' + age(e.t) : '']).map(([id, d, since]) => ({ id, name: d.n + since, color: color(id, d.h), at: d.b ? (d.f === null ? BLD[d.b] : FL(d.f)) : 'draussen', b: d.b, f: d.f ?? 0, x: d.x, y: d.y }))); }
     if (S.pals && !S.sel) fill($('pan'), $('pan'), people);
@@ -270,7 +288,7 @@
     const tw = twin(o), dup = tw ? `<p class="tx">«${esc(tw[1].d.n)}» heisst wie du. Bist du das aus einem anderen Tab oder Browser?</p><button class="bt q" data-g="twin">Das bin ich, nur hier zeigen</button>` : '';
     const only = planOnly();
     const them = o.length || only.length ? `<h2>Deine Gruppe</h2><div class="gr">${[...o, ...only].map(([id, e]) => `<button class="p pp" ${manage ? `data-g="kick" data-k="${id}"` : `data-g="${id}"`} style="--c:${color(id, e.d.h)}"${(e.d.far || e.d.plan) && !manage ? ' disabled' : ''}><i>${esc([...e.d.n][0].toUpperCase())}</i><span><b>${esc(e.d.n)}</b><small>${e.d.plan ? 'zeigt keinen Standort' : esc(place(e.d))}</small></span><span class="st${manage ? ' rm' : ''}">${!manage ? (e.d.plan ? '' : age(e.t)) : ask === id ? 'Wirklich entfernen?' : 'Entfernen'}</span></button>`).join('')}</div>${boss() ? `<button class="bt q" data-g="manage">${manage ? 'Fertig' : 'Personen entfernen'}</button>` : ''}${dup}` : `<p class="tx">${got ? 'Noch ist niemand sonst da. Wer der Gruppe beitritt, erscheint hier.' : 'Deine Freunde werden geladen …'}</p>`;
-    return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && LOC.err ? '<p class="tx" role="status">Dein Standort fehlt der Gruppe. Mehr dazu in den Einstellungen.</p>' : ''}${sw}${them}${PLAN.list()}
+    return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && LOC.err ? '<p class="tx" role="status">Dein Standort fehlt der Gruppe. Mehr dazu in den Einstellungen.</p>' : ''}${sw}${TREFF.html()}${them}${PLAN.list()}
 <div class="bts"><button class="bt" data-g="invite">Freunde einladen</button></div>${manage ? '<p class="note">Wer entfernt wurde, kann mit dem Einladungslink wieder beitreten. Willst du das verhindern, erstelle eine neue Gruppe.</p>' : ''}`;
   };
   const flip = (g, on, t, x) => `<button class="sw" role="switch" aria-checked="${on}" data-g="${g}"><span><b>${t}</b><small>${esc(x)}</small></span><u></u></button>`;
@@ -304,7 +322,7 @@ ${G ? `<h2>Profil</h2><div class="bx">${mine()}</div>` : ''}
     const name = $('gn').value.trim().slice(0, 20); if (!name) return;
     const secret = $('gp')?.value.trim() || ''; document.activeElement?.blur(); const code = invite || b64(rnd(16)), first = !invite, a = first ? secret ? await fromPw(secret, code) : b64(rnd(16)) : undefined;
     if (G && live()) await hide();
-    if (G?.pid) leave((await derive(G.code)).room, G.pid);
+    if (G?.pid) { const r = (await derive(G.code)).room; leave(r, G.pid); quit(r); }
     planLast = ''; G = { code, name, h: G?.h, id: b64(rnd(16)), until: 0, a, p: first && secret ? 1 : undefined }; pw = null; pwErr = ''; edit = manage = out = false; adm = ''; draft = null; invite = ''; seen.clear(); help = false; track = got = sent = 0; last = ''; sure = false; save(); draw(); sync(true);
   });
   box.addEventListener('input', e => { if (e.target.id === 'nn') draft = e.target.value; if (e.target.id === 'np') pw = e.target.value; });
@@ -341,7 +359,7 @@ ${G ? `<h2>Profil</h2><div class="bx">${mine()}</div>` : ''}
       try { await navigator.clipboard.writeText(url); b.textContent = 'Link kopiert'; } catch { b.textContent = url; }
     } else if (g === 'leave') {
       if (!sure) { sure = true; show(); return; }
-      sure = false; if (live()) await hide(); if (G.pid) leave((await derive(G.code)).room, G.pid); planLast = ''; G = null; forget(); edit = manage = false; pw = null; tint(); seen.clear(); LOC.card(); save(); show(); sync();
+      sure = false; if (live()) await hide(); { const r = (await derive(G.code)).room; if (G.pid) leave(r, G.pid); quit(r); } planLast = ''; G = null; forget(); edit = manage = false; pw = null; tint(); seen.clear(); LOC.card(); save(); show(); sync();
     } else { const d = seen.get(g)?.d; if (d) { S.b = d.b; S.f = d.b ? d.f : null; draw(); frame(); namePal(g); } }
   });
   }
@@ -366,7 +384,10 @@ ${G ? `<h2>Profil</h2><div class="bx">${mine()}</div>` : ''}
   }, 5000);
 
   // Für fotos.js
-  window.GROUP = { get on() { return !!G; }, get name() { return G?.name || ''; }, get boss() { return !!G && boss(); }, album: w => G?.[w] || null,
+  addEventListener('meets', show);
+  window.GROUP = { get on() { return !!G; }, get pid() { return G?.pid || ''; }, extras, members: () => plans().map(([pid, e]) => ({ pid, name: e.d.n })),
+    post(id, d) { id ||= b64(rnd(16)); d.v = Date.now(); (G.mine ||= {})[id] = { d, s: 0 }; seen.set(id, { t: Date.now() - shift, s: Date.now(), d: { n: G.name, ...d } }); save(); sync(); return id; },
+    async drop(id) { gone.add(id); if (G.mine) delete G.mine[id]; seen.delete(id); save(); leave((await derive(G.code)).room, id); sync(); }, get name() { return G?.name || ''; }, get boss() { return !!G && boss(); }, album: w => G?.[w] || null,
     setAlbum(w, l) { if (!G) return; G[w] = [l, Date.now()]; save(); sync(); },
     // Kennung für das eigene Album. Aus ihr lässt sich der Gruppencode nicht zurückrechnen
     async albumId() { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', utf('album:' + G.code)))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 32); } };

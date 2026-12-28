@@ -94,6 +94,7 @@ function detail(p) {
   let d = 0;
   return `<button class="bk" data-back>‹ ${{ programm: 'Programm', gruppe: 'Gruppe', ort: 'Zurück' }[S.from] || 'Alle Orte'}</button><div class="hd" style="--c:${CAT[p.cat][1]}"><i>${ico(p.cat)}</i><div><h2 class="ti" tabindex="-1">${esc(p.name)}</h2><div class="wo">${esc(where(z))}</div></div></div>${s ? `<div class="pl${s.open ? ' o' : ''}">${s.open ? 'Jetzt ' + s.txt : s.txt === 'geschlossen' ? 'Geschlossen' : 'Öffnet ' + s.txt}</div>` : ''}
 <p class="tx">${esc(p.text)}</p>
+${TREFF.at(p)}
 <div class="im">${z.plans.map(f => `<button data-img="${f}" class="${/^(CCB|Event)/.test(f) ? 'l' : ''}" aria-label="Lageplan vergrössern"><img src="plan/${f}.webp" loading="lazy" alt="Lageplan ${esc(where(z))}"></button>`).join('')}</div>
 ${days.length ? `<h3>Öffnungszeiten</h3><dl class="hr">${days.map(x => `<dt class="${x === n.day ? 't' : ''}">${DAY[x]}</dt><dd class="${x === n.day ? 't' : ''}">${p.hours.filter(h => h[0] === x).map(h => h[1] === '00:00' && h[2] === '24:00' ? 'rund um die Uhr' : h[1] + '–' + h[2]).join(', ')}</dd>`).join('')}</dl>` : ''}
 ${evs.length ? `<h3>Programm in diesem Bereich</h3>${evs.map(e => (d !== e[0] ? (d = e[0], `<h2>${DAY[d]}</h2>`) : '') + evRow(e, n)).join('')}` : ''}
@@ -107,6 +108,8 @@ let lastMe = null, showMe = o => { lastMe = o; };
 // Farbe des eigenen Punkts, leer heisst Blau
 let meColor = '', tintMe = c => { meColor = c; document.documentElement.style.setProperty('--me', c || '#2f8fff'); };
 // Leute aus der Gruppe (group.js): Punkte auf der Karte und Liste im Bereich "Gruppe"
+// Treffpunkte (treff.js) als Schilder auf der Karte
+let lastMeets = [], showMeets = a => { lastMeets = a; };
 let lastPals = [], showPals = a => { lastPals = a; }, people = () => '', namePal = () => {};
 function draw(top = true) {
   $('cat').innerHTML = Object.entries(CAT).map(([k, [t, c]]) => `<button data-c="${k}" style="--c:${c}" aria-pressed="${S.cat === k}">${ico(k)}${esc(t)}</button>`).join('');
@@ -457,7 +460,12 @@ function start3D() {
   let pals = [], named = new Set();
   namePal = id => { named = new Set([id]); kick(); };
   showPals = a => { pals.forEach(p => p.s.remove()); pals = a.map(p => { const s = document.createElement('span'); s.className = 'pal'; s.style.setProperty('--c', p.color); s.innerHTML = '<em></em>'; lab.append(s); return { ...p, s, v: new THREE.Vector3(p.x, yOf(p.f, p.b) + TH + .3, p.y) }; }); kick(); };
-  queueMicrotask(() => { tintMe(meColor); if (lastMe) showMe(lastMe); showPals(lastPals); });
+  queueMicrotask(() => { tintMe(meColor); if (lastMe) showMe(lastMe); showPals(lastPals); showMeets(lastMeets); });
+  showMeets = a => {
+    for (let i = L.length; i--;) if (L[i].k === 'm') { L[i].s.remove(); L.splice(i, 1); }
+    for (const m of a) { const c = m.z && L.find(l => l.k === 'z' && l.z.id === m.z), at = c && (c.v1 || c.v); if (!at && !Number.isFinite(m.x)) continue; label(m.t, 'mt', at ? at.x : m.x, (at ? at.y : yOf(m.f ?? 0, m.b) + TH + 1) + 2.5, at ? at.z : m.y, { k: 'm', b: m.b, f: m.f ?? 0 }); }
+    paint();
+  };
 
   const HOME = { yaw: -2.05, pitch: .74 };
   const c = { yaw: HOME.yaw, pitch: HOME.pitch, d: 300, t: new THREE.Vector3(52, 10, 72) }, g = { ...c, t: c.t.clone() };
@@ -508,6 +516,7 @@ function start3D() {
     for (const l of L) {
       if (l.k === 'z') { l.show = S.sel ? l.z.b === S.b && l.z.f === S.f : q ? q.has(l.z.id) : (!S.b || l.z.b === S.b) && (S.f === null || l.z.f === S.f); if (l.v1) { const st = S.b === 'ccb' && S.f === null && !q; l.v = st && l.v2 || l.v1; if (st && !l.v2) l.show = false; } l.s.classList.toggle('mini', !S.b && S.f === null && !q); l.s.classList.toggle('on', !!S.sel && S.sel.z === l.z.id); l.pr = S.sel && S.sel.z === l.z.id ? 2 : 1; const x = l.pr === 2 ? S.sel.name : l.t; const em = l.s.lastChild; if (em.textContent !== x) { em.textContent = x; l.w = 0; } const mini = !S.b && S.f === null && !q; if (l.mini !== mini) { l.mini = mini; l.w = 0; } }
       else if (l.k === 'e') l.show = S.b === l.b && S.f === l.f;
+      else if (l.k === 'm') { l.show = !q && (!S.b || S.b === l.b) && (S.f === null || S.f === l.f); l.pr = 4; }
       else l.show = l.k === 'b' ? !S.b : S.f === null && !q && !S.b;
       if (l.k === 'b') l.pr = 3; if (l.k === 's') l.pr = 0; if (l.k === 'e') l.pr = l.t[0] !== '↓' ? .6 : .5;
     }

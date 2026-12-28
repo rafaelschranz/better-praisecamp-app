@@ -29,11 +29,14 @@ const PLAN = (() => {
   const tick = k => { const on = mine.has(k); return `<button class="go" data-pick="${k}" aria-pressed="${on}" aria-label="${on ? 'Du gehst hin' : 'Ich gehe hin'}: ${esc(ITEMS.get(k).t)}"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${on ? 'M4 10.500l4 4 8-9' : 'M10 4v12M4 10h12'}"/></svg></button>`; };
   // Übersicht für den Bereich "Gruppe"
   function list() {
-    const a = [...ITEMS.values()].filter(x => open(x) && who(x.k).length).sort((x, y) => x.d - y.d || x.a.localeCompare(y.a) || who(y.k).length - who(x.k).length);
+    const a = [...ITEMS.values()].filter(x => open(x) && who(x.k).length && !x.meet).sort((x, y) => x.d - y.d || x.a.localeCompare(y.a) || who(y.k).length - who(x.k).length);
     return `<h2>Wer geht wohin</h2>${a.length ? `<div class="gr">${a.map(x => `<button class="p wh" ${x.slug ? `data-p="${x.slug}"` : 'data-g="prog"'}><time>${SHORT[x.d]}<br>${x.a}</time><span><b>${esc(x.t)}</b>${crowd(x.k)}</span></button>`).join('')}</div>` : ''}<button class="bt q" data-g="prog">Im Programm auswählen</button>`;
   }
   return {
-    id, add, same, CHOICE, who, crowd, clash, tick, list,
+    id, add, same, CHOICE,
+    // Treffpunkte aus treff.js: kommen und gehen
+    meet(a) { for (const [k, x] of ITEMS) if (x.meet) ITEMS.delete(k); for (const x of a) ITEMS.set(x.k, x); this.last = ''; tell(); },
+    who, crowd, clash, tick, list,
     toggle(k) { if (!ITEMS.has(k)) return; mine.has(k) ? mine.delete(k) : mine.add(k); try { localStorage.setItem(KEY, JSON.stringify([...mine])); } catch {} tell(); },
     // Nur was noch kommt, höchstens 60 Einträge
     get pack() { return [...mine].filter(k => ITEMS.has(k) && open(ITEMS.get(k))).slice(-60).join('.'); },
