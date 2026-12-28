@@ -427,7 +427,7 @@ function start3D() {
   const stairs = [];
   for (const id in MID) { const { b, f } = Z[id]; WC[id].forEach(([x, y], i) => {
     const top = MID[id][i], h = yOf(top, b) - yOf(f, b) + 2.6, g = new THREE.BoxGeometry(2.4, h, 2.4); g.translate(x, h / 2, y); put(g, b, f, 'stair');
-    for (let n = f + 1; n <= top; n++) { const v = n === 2 ? Math.max(y, 66.8) : y; /* das 2. OG beginnt erst hier */ pad([x - 1.6, v, x + 1.6, v], b, n); stairs.push({ b, f: n, id, x, y: v, t: `${n < top ? `↑ ${n + 1}\u2002` : ''}↓ WC` }); }
+    for (let n = f + 1; n <= top; n++) { pad([x - 1.6, y, x + 1.6, y], b, n); stairs.push({ b, f: n, id, x, y, t: `${n < top ? `↑ ${n + 1}\u2002` : ''}↓ WC` }); }
   }); }
   spot('h1', 0, '→ Halle 2', [49.8, 65, 57, 65]);
   // Übergänge zwischen den Hallen
