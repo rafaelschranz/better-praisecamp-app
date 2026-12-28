@@ -461,10 +461,15 @@ function start3D() {
   namePal = id => { named = new Set([id]); kick(); };
   showPals = a => { pals.forEach(p => p.s.remove()); pals = a.map(p => { const s = document.createElement('span'); s.className = 'pal'; s.style.setProperty('--c', p.color); s.innerHTML = '<em></em>'; lab.append(s); return { ...p, s, v: new THREE.Vector3(p.x, yOf(p.f, p.b) + TH + .3, p.y) }; }); kick(); };
   queueMicrotask(() => { tintMe(meColor); if (lastMe) showMe(lastMe); showPals(lastPals); showMeets(lastMeets); });
+  // Pin mit Name und Zeit über dem Ort
+  let pins = [];
   showMeets = a => {
-    for (let i = L.length; i--;) if (L[i].k === 'm') { L[i].s.remove(); L.splice(i, 1); }
-    for (const m of a) { const c = m.z && L.find(l => l.k === 'z' && l.z.id === m.z), at = c && (c.v1 || c.v); if (!at && !Number.isFinite(m.x)) continue; label(m.t, 'mt', at ? at.x : m.x, (at ? at.y : yOf(m.f ?? 0, m.b) + TH + 1) + 2.5, at ? at.z : m.y, { k: 'm', b: m.b, f: m.f ?? 0 }); }
-    paint();
+    pins.forEach(p => p.s.remove());
+    pins = a.map(m => {
+      const at = m.z && L.find(l => l.k === 'z' && l.z.id === m.z); if (!at && !Number.isFinite(m.x)) return null;
+      const s = document.createElement('span'); s.className = `mt${m.mine ? '' : ' other'}${m.soon ? ' soon' : ''}`; s.innerHTML = '<b></b><i></i>'; s.firstChild.textContent = m.t; s.lastChild.textContent = m.sub; lab.append(s);
+      return { ...m, s, at, f: m.f ?? 0, v: at ? null : new THREE.Vector3(m.x, yOf(m.f ?? 0, m.b) + TH + 1, m.y) };
+    }).filter(Boolean); kick();
   };
 
   const HOME = { yaw: -2.05, pitch: .74 };
@@ -516,7 +521,6 @@ function start3D() {
     for (const l of L) {
       if (l.k === 'z') { l.show = S.sel ? l.z.b === S.b && l.z.f === S.f : q ? q.has(l.z.id) : (!S.b || l.z.b === S.b) && (S.f === null || l.z.f === S.f); if (l.v1) { const st = S.b === 'ccb' && S.f === null && !q; l.v = st && l.v2 || l.v1; if (st && !l.v2) l.show = false; } l.s.classList.toggle('mini', !S.b && S.f === null && !q); l.s.classList.toggle('on', !!S.sel && S.sel.z === l.z.id); l.pr = S.sel && S.sel.z === l.z.id ? 2 : 1; const x = l.pr === 2 ? S.sel.name : l.t; const em = l.s.lastChild; if (em.textContent !== x) { em.textContent = x; l.w = 0; } const mini = !S.b && S.f === null && !q; if (l.mini !== mini) { l.mini = mini; l.w = 0; } }
       else if (l.k === 'e') l.show = S.b === l.b && S.f === l.f;
-      else if (l.k === 'm') { l.show = !q && (!S.b || S.b === l.b) && (S.f === null || S.f === l.f); l.pr = 4; }
       else l.show = l.k === 'b' ? !S.b : S.f === null && !q && !S.b;
       if (l.k === 'b') l.pr = 3; if (l.k === 's') l.pr = 0; if (l.k === 'e') l.pr = l.t[0] !== '↓' ? .6 : .5;
     }
@@ -546,6 +550,18 @@ function start3D() {
       let top = y - 14; for (const o of [0, 30, -30, 60, -60, 90, -90]) if (!taken.some(q => left < q[0] + q[2] && q[0] < left + w && Math.abs(y - 14 + o - q[1]) < 28)) { top += o; break; }
       taken.push([left, top, w]); used.push([left, top, w]);
       em.style.transform = `translate(${(left - x + 7).toFixed(1)}px,${(top - y + 7).toFixed(1)}px)`;
+    }
+    // Treffpunkte haben Vorrang vor den Ortsnamen. Stehen mehrere am selben Ort, rücken sie nach oben
+    const set = [];
+    for (const p of pins) {
+      const v = (p.at ? p.at.v : p.v).clone().project(cam), here = (!S.b || p.b === S.b) && (S.f === null || p.f === S.f), x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * F - (p.at?.show && !p.at.s.classList.contains('mini') ? 21 : 12);
+      const w = p.w || (p.w = p.s.offsetWidth), h = 46, left = Math.max(4, Math.min(W - w - right, x - w / 2)); let top = y - h - 14, on = false;
+      p.up = !S.q && !S.cat && (here || !S.b) && x > 6 && x < W - 6 && y > 20 && y < H - 6 && v.z < 1;
+      if (p.up) for (let q; (q = set.find(r => left < r[0] + r[2] + 4 && r[0] < left + w + 4 && top < r[1] + h + 4 && r[1] < top + h + 4));) { top = q[1] - h - 8; on = Math.abs(q[3] - x) < 2; }
+      p.up &&= top > -h / 2; if (p.up) { top = Math.max(4, top); set.push([left, top, w, x]); used.push([left, top, w], [left, top + h - 26, w]); }
+      p.box = [left, top, w, h]; p.s.style.visibility = p.up ? 'visible' : 'hidden'; p.s.style.opacity = here ? 1 : .6;
+      p.s.style.transform = `translate(${left.toFixed(1)}px,${top.toFixed(1)}px)`;
+      p.s.style.setProperty('--x', `${Math.max(12, Math.min(w - 12, x - left)).toFixed(1)}px`); p.s.style.setProperty('--h', `${on ? 8 : Math.max(0, y - top - h).toFixed(1)}px`); p.s.classList.toggle('on2', on);
     }
     for (const l of L) {
       let vis = l.show;
@@ -653,7 +669,9 @@ function start3D() {
     if (calm || pt.size || moved <= 6 || e.timeStamp - seen > 60) still(); else kick();
     if (e.type !== 'pointerup' || moved > 6 || pt.size) return;
     const r = cv.getBoundingClientRect(), tx = e.clientX - r.left, ty = e.clientY - r.top;
-    // Zuerst die Leute: Antippen zeigt den Namen, bei mehreren an derselben Stelle alle
+    const pin = pins.find(p => p.up && tx > p.box[0] - 4 && tx < p.box[0] + p.box[2] + 4 && ty > p.box[1] - 4 && ty < p.box[1] + p.box[3] + 8);
+    if (pin) { dispatchEvent(new CustomEvent('pin', { detail: pin.id })); return; }
+    // Dann die Leute: Antippen zeigt den Namen, bei mehreren an derselben Stelle alle
     const near = pals.filter(p => p.up).map(p => [Math.hypot(p.x2 - tx, p.y2 - ty), p]).sort((a, b) => a[0] - b[0])[0];
     if (near && near[0] < 22) {
       const o = near[1]; named = named.has(o.id) ? new Set() : new Set(pals.filter(p => p.up && Math.hypot(p.x2 - o.x2, p.y2 - o.y2) < 16).map(p => p.id)); kick(); return;
