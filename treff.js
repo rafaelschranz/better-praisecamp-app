@@ -13,7 +13,7 @@ const TREFF = (() => {
   const sub = id => subs.find(s => s.id === id), inSub = (s, p) => s.m.some(([i, n]) => (p.pid && i === short(p.pid)) || same(n, p.name));
   const self = () => ({ pid: window.GROUP.pid, name: window.GROUP.name }), forMe = m => m.m ? m.own || inSub(m, self()) : !m.g || m.own || !sub(m.g) || inSub(sub(m.g), self());
   const spot = m => P.find(p => p.slug === m.z), site = m => { const p = spot(m), b = p ? Z[p.z].b : m.b, f = p ? Z[p.z].f : m.f; return b === 'um' && !p ? 'Draussen' : b ? f === null ? `${BLD[b]}, Stock unbekannt` : spotName(b, f) : 'draussen'; };
-  const place = m => spot(m)?.name || (m.p ? site(m) : '') || `Bei ${m.own ? 'dir' : m.n}`;
+  const place = m => spot(m)?.name || (m.p || m.r ? site(m) : '') || `Bei ${m.own ? 'dir' : m.n}`;
   const left = m => { const n = Math.round((m.at - Date.now()) / 6e4); return n < 0 ? `seit ${-n} Min.` : n < 1 ? 'jetzt' : n < 60 ? `in ${n} Min.` : dayOf(m.at) === dayOf(Date.now()) ? `in ${Math.floor(n / 60)} Std.${n % 60 ? ` ${n % 60} Min.` : ''}` : DAYS[dayOf(m.at)]; };
 
   // Serie: tp.r sind die Tage, die Uhrzeit kommt aus tp.at. Jeder Tag ist ein eigener Termin mit eigener Zusage und Erinnerung.
@@ -27,7 +27,7 @@ const TREFF = (() => {
     const all = window.GROUP?.on ? window.GROUP.extras() : [], live = tp => turns(tp).filter(t => t > Date.now() - 36e5), s = JSON.stringify([all, all.map(e => e.tp ? live(e.tp).length : 0)]); if (s === sig) return badge(); sig = s;
     subs = all.filter(e => e.kg).map(e => ({ id: e.id, own: e.own, ...e.kg })).sort((a, b) => a.name.localeCompare(b.name));
     meets = all.filter(e => e.tp).flatMap(e => live(e.tp).map(at => ({ id: e.id, own: e.own, n: e.n, ...e.tp, at, at0: e.tp.at, k: key(e.id) + (e.tp.r ? dayOf(at) : ''), nk: key(e.id), ...(e.tp.p === 2 && { b: 'um', f: 0 }) }))).filter(m => !m.m || forMe(m)).sort((a, b) => a.at - b.at);
-    PLAN.meet(meets.map(m => ({ k: m.k, d: dayOf(m.at), a: clock(m.at), b: dayOf(m.at + 9e5) === dayOf(m.at) ? clock(m.at + 9e5) : '', t: m.t || `Treffen: ${place(m)}`, slug: m.z, meet: true, r: m.p ? Math.abs(Math.round(m.x * 977 + m.y * 131)) % 30000 : 0 })));
+    PLAN.meet(meets.map(m => ({ k: m.k, d: dayOf(m.at), a: clock(m.at), b: dayOf(m.at + 9e5) === dayOf(m.at) ? clock(m.at + 9e5) : '', t: m.t || `Treffen: ${place(m)}`, slug: m.z, meet: true, must: m.q === 'p' && forMe(m), r: m.p ? Math.abs(Math.round(m.x * 977 + m.y * 131)) % 30000 : 0 })));
     showMeets(next().map(m => { const p = spot(m); return { id: m.id, mine: forMe(m), soon: m.at - Date.now() < 18e5, t: m.t || 'Treffpunkt', day: !!m.r, /* Serie: kleines Schild, nur Name und Zeit */ sub: m.r ? `${dayOf(m.at) === dayOf(Date.now()) ? '' : DAYS[dayOf(m.at)].slice(0, 3)}${clock(m.at)}` : `${clock(m.at)} · ${m.m ? 'nur ihr' : sub(m.g)?.name || 'alle'}${m.q === 'p' ? ' · Pflicht' : ''}`, z: p?.z, b: p ? Z[p.z].b : m.b, f: p ? Z[p.z].f : m.f, x: m.x, y: m.y, mv: m.own || window.GROUP.boss, by: m.n }; }));
     badge(); if (S.sel) draw(false); dispatchEvent(new Event('meets'));
   }
@@ -38,8 +38,8 @@ const TREFF = (() => {
   }
   // one: nur dieser Tag (Programm), sonst bei einer Serie der nächste Termin mit allen Tagen
   function card(m, one) {
-    const all = one ? [m] : row(m), ser = all.length > 1, rest = row(m).length > 1, s = m.m ? { m: m.m, name: m.m.map(x => x[1]).join(', ') } : sub(m.g), yes = PLAN.who(m.k).map(p => p.name === 'Du' ? window.GROUP.name : p.name), wait = s || m.q === 'p' ? (s ? s.m : everyone()).map(x => x[1]).filter(n => !yes.some(y => same(y, n))) : [];
-    return `<div class="or tr"><button data-tr="go" data-id="${m.id}"><span><b>${clock(m.at)} · ${esc(m.t || place(m))}${m.q ? `<em class="q${m.q}">${m.q === 'p' ? 'Pflicht' : 'Optional'}</em>` : ''}</b><small>${esc([rest ? run(row(m).map(x => dayOf(x.at))) : '', s ? 'Für ' + s.name : 'Für alle', left(m), m.t ? place(m) : '', m.z ? site(m) : ''].filter(Boolean).join(' · '))}</small>${m.o ? `<small class="no">${esc(m.o)}</small>` : ''}${PLAN.crowd(m.k, ser ? DAYS[dayOf(m.at)] : '')}${wait.length ? `<small>Noch offen: ${esc(wait.join(', '))}</small>` : ''}${PLAN.clash(m.k)}</span></button>${PLAN.tick(m.k, all.map(x => x.k))}${ser ? `<div class="sd" role="group" aria-label="Tage, an denen du kommst">${all.map(x => `<button data-pick="${x.k}" aria-pressed="${PLAN.has(x.k)}">${DAYS[dayOf(x.at)]}</button>`).join('')}</div>` : ''}${m.own || window.GROUP.boss ? off(m, rest) : ''}</div>`;
+    const all = one ? [m] : row(m), ser = all.length > 1, rest = row(m).length > 1, must = m.q === 'p', s = m.m ? { m: m.m, name: m.m.map(x => x[1]).join(', ') } : sub(m.g), yes = PLAN.who(m.k).map(p => p.name === 'Du' ? window.GROUP.name : p.name), wait = s && !must ? s.m.map(x => x[1]).filter(n => !yes.some(y => same(y, n))) : [];
+    return `<div class="or tr${must ? ' pf' : ''}"><button data-tr="go" data-id="${m.id}"><span><b>${clock(m.at)} · ${esc(m.t || place(m))}${m.q ? `<em class="q${m.q}">${m.q === 'p' ? 'Pflicht' : 'Optional'}</em>` : ''}</b><small>${esc([rest ? run(row(m).map(x => dayOf(x.at))) : '', s ? 'Für ' + s.name : 'Für alle', left(m), m.t ? place(m) : '', m.z ? site(m) : ''].filter(Boolean).join(' · '))}</small>${m.o ? `<small class="no">${esc(m.o)}</small>` : ''}${must ? '' /* Pflicht braucht keine Zusage */ : PLAN.crowd(m.k, ser ? DAYS[dayOf(m.at)] : '')}${wait.length ? `<small>Noch offen: ${esc(wait.join(', '))}</small>` : ''}${PLAN.clash(m.k)}</span></button>${must ? '' : PLAN.tick(m.k, all.map(x => x.k))}${ser && !must ? `<div class="sd" role="group" aria-label="Tage, an denen du kommst">${all.map(x => `<button data-pick="${x.k}" aria-pressed="${PLAN.has(x.k)}">${DAYS[dayOf(x.at)]}</button>`).join('')}</div>` : ''}${m.own || window.GROUP.boss ? off(m, rest) : ''}</div>`;
   }
   const off = (m, rest) => {
     const b = (t, x) => `<button class="ab0" data-tr="off" data-id="${m.id}" data-k="${m.k}"${x ? ` data-x="${x}"` : ''}>${t}</button>`;
@@ -89,7 +89,7 @@ const TREFF = (() => {
 <fieldset><legend>Wann</legend><div id="tw">${when()}</div></fieldset>
 <div id="ta">${again()}</div>
 <fieldset class="for"><legend>Für wen</legend><div class="ch">${[['', 'Alle'], ['@', 'Einzelne'], ...subs.map(s => [s.id, `${s.name} (${s.m.length})`])].map(([i, t]) => `<button type="button" data-tr="for" data-id="${i}" aria-pressed="${F.g === i}">${esc(t)}</button>`).join('')}<button type="button" class="pl0" data-tr="sub">+ Kleingruppe</button></div></fieldset>
-<fieldset><legend>Müssen alle kommen?</legend><p class="qk two">${[['o', 'Optional'], ['p', 'Pflicht']].map(([q, t]) => `<button type="button" data-tr="must" data-q="${q}" aria-pressed="${F.q === q}">${t}</button>`).join('')}</p><p class="tx sm">${F.q === 'p' ? 'Alle Eingeladenen werden 10 Minuten vorher erinnert, wenn sie Meldungen eingeschaltet haben.' : 'Erinnert wird nur, wer zusagt.'}</p></fieldset>
+<fieldset><legend>Müssen alle kommen?</legend><p class="qk two">${[['o', 'Optional'], ['p', 'Pflicht']].map(([q, t]) => `<button type="button" data-tr="must" data-q="${q}" aria-pressed="${F.q === q}">${t}</button>`).join('')}</p><p class="tx sm">${F.q === 'p' ? 'Zusagen braucht es nicht. Alle Eingeladenen werden 10 Minuten vorher erinnert, wenn sie Meldungen eingeschaltet haben.' : 'Erinnert wird nur, wer zusagt.'}</p></fieldset>
 ${F.g === '@' ? F.all.length > 1 ? `<fieldset class="who"><legend>Mit wem</legend>${boxes(F.all, F.m).replace(/^<label>.*?<\/label>/, '')}</fieldset><p class="tx sm">Nur ihr seht diesen Treffpunkt in der App.</p>` : '<p class="tx">Noch ist niemand sonst in der Gruppe.</p>' : ''}${sub(F.g) ? `<p class="tx sm">${esc(sub(F.g).m.map(m => m[1]).join(', '))} <button type="button" class="ln" data-tr="edit">Ändern</button></p>` : ''}
 <div class="end">${err}<button class="bt">Abmachen</button></div>`;
     $('tz').value = F.z; if (!$('tz').value) $('tz').selectedIndex = 0;
@@ -114,7 +114,7 @@ ${F.g === '@' ? F.all.length > 1 ? `<fieldset class="who"><legend>Mit wem</legen
     if (F.z === '@' && !here?.b) { F.err = 'Dein Standort ist gerade nicht bekannt. Wähle einen Ort.'; return paintForm(); }
     if (F.g === '@' && !F.m.length) { F.err = 'Wähle mindestens eine Person.'; return paintForm(); }
     const me = self(), id = window.GROUP.post('', { tp: { at, ...(ds.length > 1 && { r: ds }), t: F.n.trim(), q: F.q, g: F.g === '@' ? '' : F.g, ...(F.g === '@' && { m: [[short(me.pid), me.name], ...F.m] }), o: F.o.trim(), v: Date.now(), ...(F.z === '@' ? { z: '', b: here.b, f: here.f, x: here.x, y: here.y } : { z: F.z }) } });
-    dlg.close(); update(); const m = meets.find(m => m.id === id); if (m) { if (forMe({ ...m, own: false })) PLAN.toggle(row(m).map(x => x.k).join(' ')); notify(m); }
+    dlg.close(); update(); const m = meets.find(m => m.id === id); if (m) { if (m.q !== 'p' && forMe({ ...m, own: false })) PLAN.toggle(row(m).map(x => x.k).join(' ')); notify(m); }
     S.from = ''; if (S.view !== 'gruppe') { view('gruppe'); hash(''); } else dispatchEvent(new Event('meets'));
     $('pan').scrollTop = 0;
   }

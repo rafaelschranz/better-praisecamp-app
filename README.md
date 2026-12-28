@@ -31,7 +31,7 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 
 ## Treffpunkte
 
-- Ort und Zeit abmachen, für alle, eine Kleingruppe (z. B. Mädels, Jungs) oder einzelne Personen. Zusagen laufen über «Ich gehe hin».
+- Ort und Zeit abmachen, für alle, eine Kleingruppe (z. B. Mädels, Jungs) oder einzelne Personen. Zusagen laufen über «Ich gehe hin», bei Pflicht braucht es keine.
 - Jeder Treffpunkt ist ein eigener verschlüsselter Eintrag in der Gruppe. Treffpunkte für einzelne Personen blendet die App bei den anderen aus, verschlüsselt sind sie mit dem gemeinsamen Gruppenschlüssel.
 - Ein Treffpunkt kann sich jeden Tag oder an einzelnen Tagen wiederholen. Zusage, Erinnerung und Absage gelten pro Tag.
 - Eine Stunde nach Beginn verschwinden sie.
