@@ -5,7 +5,7 @@ if (!document.querySelector('#side #grip')) {
 }
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const CAT = { prog: ['Bühnen & Räume', '#f2a07b'], food: ['Essen & Kaffee', '#f3c969'], akt: ['Aktivitäten', '#7ccdb8'], gebet: ['Gebet & Gespräch', '#d79ac9'], schlaf: ['Schlafen & Duschen', '#8aa9e6'], hilfe: ['Hilfe', '#ee6c62'], staff: ['Staff', '#a9b697'], nah: ['In der Umgebung', '#e9b7a6'] };
+const CAT = { prog: ['Bühnen & Räume', '#f2a07b'], food: ['Essen & Kaffee', '#f3c969'], akt: ['Aktivitäten', '#7ccdb8'], gebet: ['Gebet & Gespräch', '#d79ac9'], schlaf: ['Schlafen & Duschen', '#8aa9e6'], hilfe: ['Hilfe', '#ee6c62'], staff: ['Staff', '#a9b697'], nah: ['In der Umgebung', '#e9b7a6'], wc: ['Toiletten', '#dfe9e2'] };
 const ICON = {
   prog: '<path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
   food: '<path d="M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10.5h1.5a2.7 2.7 0 0 1 0 5.4H16M7.5 3v2.5M12 3v2.5"/>',
@@ -14,6 +14,7 @@ const ICON = {
   schlaf: '<path d="M20 14.500A8.300 8.300 0 0 1 9.500 4 8.300 8.300 0 1 0 20 14.500z"/>',
   hilfe: '<path d="M9.500 3.500h5v6h6v5h-6v6h-5v-6h-6v-5h6z"/>',
   nah: '<path d="M5 8h14l-1 12H6zM8.500 8V7a3.500 3.500 0 0 1 7 0v1"/>',
+  wc: '<circle cx="7" cy="4.500" r="1.500"/><circle cx="17" cy="4.500" r="1.500"/><path d="M4.500 9h5v6h-5zM7 15v6M17 9l-3.500 7h7zM17 16v5"/>',
   staff: '<circle cx="12" cy="8" r="3.700"/><path d="M4.500 20.500c.6-4 3.700-6 7.500-6s6.900 2 7.500 6"/>'
 };
 const ico = c => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[c]}</svg>`;
@@ -21,7 +22,7 @@ const BLD = { h1: 'Halle 1', h2: 'Halle 2', ccb: 'CCB', um: 'Umgebung' };
 const FL = f => f < 0 ? 'UG' : f ? f + '. OG' : 'EG';
 const DAY = { 27: 'Sonntag, 27.12.', 28: 'Montag, 28.12.', 29: 'Dienstag, 29.12.', 30: 'Mittwoch, 30.12.', 31: 'Donnerstag, 31.12.', 32: 'Freitag, 1.1.' };
 const Z = Object.fromEntries(ZONES.map(([id, b, f, name, plans]) => [id, { id, b, f, name, plans }]));
-const P = PLACES.map(([name, z, cat, hours, text]) => ({ name, z, cat, hours, text, slug: name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }));
+const P = PLACES.map(([name, z, cat, hours, text]) => ({ name, z, cat, hours, text, slug: (cat === 'wc' ? name + ' ' + z.slice(2) : name).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }));
 { const old = P.find(p => p.z === 'mplatz'); if (location.hash === '#maennerschlafplatz') history.replaceState(null, '', '#' + old.slug); } // hiess am 28.12. kurz anders
 const spotName = (b, f) => b === 'um' ? BLD.um : `${BLD[b]}, ${FL(f)}`; // Halle und Stock, draussen ohne Stock
 const where = z => `${spotName(z.b, z.f)}, ${z.name}`.replace(', EG, Erdgeschoss', ', Erdgeschoss');
@@ -56,7 +57,7 @@ function hits() {
   const q = norm(S.q.trim());
   return P.filter(p => {
     const z = Z[p.z];
-    return (!S.cat || p.cat === S.cat) && (q || !S.b || z.b === S.b) && (q || S.f === null || z.f === S.f) && (!q || norm(p.name + ' ' + p.text + ' ' + where(z)).includes(q));
+    return (!S.cat || p.cat === S.cat) && (q || !S.b || z.b === S.b) && (q || S.f === null || z.f === S.f) && (!q || norm(p.name + (p.cat === 'wc' ? ' WC Klo ' : ' ') + p.text + ' ' + where(z)).includes(q));
   });
 }
 const row = p => {
@@ -87,7 +88,7 @@ function list() {
     let d = 0;
     if (ev.length) o += '<h3>Im Programm</h3>' + ev.map(e => (d !== e[0] ? (d = e[0], `<h2>${DAY[d]}</h2>`) : '') + evRow(e, n, 1).replace('<div class="e', `<div data-z="${e[4]}" class="e`)).join('');
   }
-  return (o || `<p class="tx">Nichts gefunden${S.q ? ' für «' + esc(S.q) + '»' : ' auf diesem Stock'}. ${S.q || S.cat ? 'Versuch ein anderes Wort oder nimm den Filter heraus.' : ''}</p>`) + '<p class="note">Stand 27.12.2026, Quelle app.praisecamp.ch, Umgebung nach Angaben von Coop und Verzeichnissen, Stand 28.12.2026. Das 3D-Modell ist schematisch, massgebend sind die Lagepläne beim jeweiligen Ort.</p>';
+  return (o || `<p class="tx">${S.cat === 'wc' && !S.q ? 'Für diesen Stock haben wir keinen Plan mit Toiletten' : `Nichts gefunden${S.q ? ' für «' + esc(S.q) + '»' : ' auf diesem Stock'}`}. ${S.q || S.cat ? 'Versuch ein anderes Wort oder nimm den Filter heraus.' : ''}</p>`) + (S.cat === 'wc' ? '<p class="note">Aus Messeplänen von 2025 und 2026 abgelesen, die Stellen sind ungefähr. Für Halle 1 im 1. und 2. OG, Halle 2 im 2. OG und das CCB im UG, 2. und 3. Stock haben wir keinen Plan mit Toiletten.</p>' : '') + '<p class="note">Stand 27.12.2026, Quelle app.praisecamp.ch, Umgebung nach Angaben von Coop und Verzeichnissen, Stand 28.12.2026. Das 3D-Modell ist schematisch, massgebend sind die Lagepläne beim jeweiligen Ort.</p>';
 }
 function detail(p) {
   const z = Z[p.z], s = status(p), n = now(), others = P.filter(x => x.z === p.z && x !== p);
@@ -97,7 +98,7 @@ function detail(p) {
   let d = 0;
   return `<button class="bk" data-back>‹ ${{ programm: 'Programm', gruppe: 'Gruppe', ort: 'Zurück' }[S.from] || 'Alle Orte'}</button><div class="hd" style="--c:${CAT[p.cat][1]}"><i>${ico(p.cat)}</i><div><h2 class="ti" tabindex="-1">${esc(p.name)}</h2><div class="wo">${esc(where(z))}</div></div></div>${s ? `<div class="pl${s.open ? ' o' : ''}">${s.open ? 'Jetzt ' + s.txt : s.txt === 'geschlossen' ? 'Geschlossen' : 'Öffnet ' + s.txt}</div>` : ''}
 <p class="tx">${esc(p.text)}</p>
-${NEAR[p.z] ? `<p class="tx">${NEAR[p.z].way} ab Messeplatz</p><a class="bt q foa" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${encodeURIComponent(p.name + ', ' + NEAR[p.z].to)}" target="_blank" rel="noopener noreferrer">Weg anzeigen</a>` : ''}${typeof TREFF === 'undefined' ? '' /* Direktlink: treff.js kommt erst noch */ : TREFF.at(p)}
+${NEAR[p.z] ? `<p class="tx">${NEAR[p.z].way} ab Messeplatz</p><a class="bt q foa" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${encodeURIComponent(p.name + ', ' + NEAR[p.z].to)}" target="_blank" rel="noopener noreferrer">Weg anzeigen</a>` : ''}${typeof TREFF === 'undefined' || p.cat === 'wc' ? '' /* Direktlink: treff.js kommt erst noch */ : TREFF.at(p)}
 <div class="im">${z.plans.map(f => `<button data-img="${f}" class="${/^(CCB|Event)/.test(f) ? 'l' : ''}" aria-label="Lageplan vergrössern"><img src="plan/${f}.webp" loading="lazy" alt="Lageplan ${esc(where(z))}"></button>`).join('')}</div>
 ${days.length ? `<h3>Öffnungszeiten</h3><dl class="hr">${days.map(x => `<dt class="${x === n.day ? 't' : ''}">${DAY[x]}</dt><dd class="${x === n.day ? 't' : ''}">${p.hours.filter(h => h[0] === x).map(h => h[1] === '00:00' && h[2] === '24:00' ? 'rund um die Uhr' : h[1] + '–' + h[2]).join(', ')}</dd>`).join('')}</dl>` : ''}
 ${evs.length ? `<h3>Programm in diesem Bereich</h3>${evs.map(e => (d !== e[0] ? (d = e[0], `<h2>${DAY[d]}</h2>`) : '') + evRow(e, n)).join('')}` : ''}
@@ -120,8 +121,8 @@ function draw(top = true) {
   // Ohne Halle gilt der Stock für das ganze Gelände
   const fs = [...new Set(ZONES.filter(z => !S.b || z[1] === S.b).map(z => z[2]))].sort((a, b) => a - b);
   $('fl').hidden = !!S.q || S.b === 'um'; $('rst').hidden = !S.b && !S.sel;
-  $('fl').innerHTML = fs.map(f => `<button data-f="${f}" aria-label="${FL(f)}" aria-pressed="${S.f === f}">${f < 0 ? 'UG' : f || 'EG'}</button>`).join('');
-  $('clr').hidden = !S.q; $('cat').hidden = !S.filter && !S.cat; $('flt').setAttribute('aria-expanded', !$('cat').hidden); $('flt').classList.toggle('on', !!S.cat);
+  $('fl').innerHTML = fs.reverse().map( /* oberster Stock zuoberst, wie im Haus */ f => `<button data-f="${f}" aria-label="${FL(f)}" aria-pressed="${S.f === f}">${f < 0 ? 'UG' : f || 'EG'}</button>`).join('');
+  $('clr').hidden = !S.q; $('cat').hidden = !!S.sel || !S.filter && !S.cat; $('flt').setAttribute('aria-expanded', !$('cat').hidden); $('flt').classList.toggle('on', !!S.cat);
   // Suche und Details brauchen mehr Platz, sonst gehört er der Karte
   document.body.classList.toggle('mid', !!(S.q || S.sel)); document.body.classList.toggle('gp', !!S.pals);
   $('pan').innerHTML = S.sel ? detail(S.sel) : S.pals ? people() : list();
@@ -162,14 +163,14 @@ function select(p, from = S.view !== 'karte' ? S.view : S.sel ? 'ort' : 'liste')
 function reset() { S.sel = null; S.b = ''; S.f = null; hash(''); draw(); frame(); }
 
 $('cat').onclick = e => { const b = e.target.closest('button'); if (!b) return; openUp(); const x = $('cat').scrollLeft; S.cat = S.cat === b.dataset.c ? '' : b.dataset.c; S.sel = null; S.b = ''; S.f = null; hash(''); draw(); $('cat').scrollLeft = x; frame(); };
-// Unterer Bereich in drei Stufen: ganz eingeklappt (samt Navigation), normal, gross
+// Unterer Bereich in drei Stufen: bis auf den Griff eingeklappt, normal, gross. Die Navigation darunter bleibt immer stehen
 const level = () => { const c = document.body.classList; return c.contains('min') ? 0 : c.contains('big') ? 2 : 1; };
 let settle = () => {};
 function size(n) {
   const c = document.body.classList, low = document.activeElement?.closest('#side,#nav');
   c.toggle('min', n === 0); c.toggle('big', n === 2);
   $('grip').setAttribute('aria-expanded', n > 0);
-  $('grip').setAttribute('aria-label', n ? 'Liste verkleinern' : 'Liste und Navigation einblenden');
+  $('grip').setAttribute('aria-label', n ? 'Liste verkleinern' : 'Liste einblenden');
   if (low && !n) $('grip').focus({ preventScroll: true });
   settle();
 }
@@ -179,24 +180,22 @@ const openUp = () => { if (!level()) size(1); };
 {
   const side = $('side'), nav = $('nav'), pan = $('pan'), grip = $('grip'), head = document.querySelector('header'), c = document.body.classList;
   const phone = matchMedia('(max-width:759px)'), calm = matchMedia('(prefers-reduced-motion: reduce)'), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-  const inner = [$('bl'), $('me'), pan];
+  const inner = [$('me'), pan];
   let T = 0, v = 0, raf = 0, last = 0, hold = null, stops = [0, 0, 0], navH = 0, block = 0, was = false;
   function measure() {
     const all = document.body.clientHeight; navH = nav.offsetHeight;
     const max = all - head.offsetHeight - 10, part = c.contains('mid') || c.contains('lm') ? .42 : c.contains('fr') ? .38 : .27;
-    // Geschlossen nur so hoch, dass der Griff über dem Strich des iPhones liegt
-    stops = [30 + Math.max(0, parseFloat(getComputedStyle(nav).paddingBottom) - 6) * .4, Math.min(max, navH + 16 + part * all), max];
+    stops = [navH + 36, Math.min(max, navH + 16 + part * all), max];
   }
   // Beim Bewegen nur verschieben, die Höhe ändert sich erst in Ruhe
   function put(moving) {
-    const [lo, mid, max] = stops, near = clamp((T - lo) / 60), free = $('view').clientHeight - T + 16;
-    side.style.paddingBottom = (moving ? navH : Math.min(navH, T - 24)) + 'px'; // sonst drückt der Abstand die geschlossene Leiste auf
+    const [lo, , max] = stops, near = clamp((T - lo) / 60), free = $('view').clientHeight - T + 16;
+    side.style.paddingBottom = navH + 'px';
     side.style.height = (moving ? max : T) + 'px'; side.style.transform = moving ? `translate3d(0,${max - T}px,0)` : '';
-    nav.style.transform = T < mid ? `translate3d(0,${clamp((mid - T) / (mid - lo)) * navH}px,0)` : '';
     for (const e of inner) e.style.opacity = near < 1 ? near : '';
     side.classList.toggle('mv', moving); document.body.dataset.shut = !moving && !level() ? '1' : '';
-    under = T - 16;
-    for (const id of ['rst', 'loc', 'fl']) { const e = $(id).style, o = clamp((free - 130) / 50); e.transform = id === 'rst' ? '' : `translateY(${-under}px)`; e.opacity = o; e.visibility = o ? '' : 'hidden'; }
+    under = T - 16; $('lab').style.opacity = $('c').style.opacity = clamp((free - 60) / 60); // von einem schmalen Streifen Karte sieht man nichts Brauchbares
+    for (const id of ['rst', 'loc', 'fl']) { const e = $(id).style, o = clamp((free - (id === 'fl' ? $('fl').childElementCount * 42 + 26 : 130)) / 50); e.transform = id === 'rst' ? '' : `translateY(${-under}px)`; e.opacity = o; e.visibility = o ? '' : 'hidden'; }
     cover();
   }
   function step(t) {
@@ -211,7 +210,7 @@ const openUp = () => { if (!level()) size(1); };
   settle = jump => {
     if (!phone.matches) {
       cancelAnimationFrame(raf); raf = 0; hold = null; T = under = 0; document.body.dataset.shut = '';
-      for (const e of [side, nav, ...inner, $('rst'), $('loc'), $('fl')]) for (const k of ['height', 'transform', 'opacity', 'visibility', 'paddingBottom']) e.style[k] = '';
+      for (const e of [side, ...inner, $('rst'), $('loc'), $('fl'), $('lab'), $('c')]) for (const k of ['height', 'transform', 'opacity', 'visibility', 'paddingBottom']) e.style[k] = '';
       cover(); return;
     }
     if (hold) return;
@@ -241,7 +240,7 @@ const openUp = () => { if (!level()) size(1); };
   }
   // Griff, Hallen und Standortkarte: direkt ziehen
   let at = null;
-  side.addEventListener('pointerdown', e => { if (phone.matches && e.isPrimary && !e.button && !pan.contains(e.target)) at = e.clientY; });
+  side.addEventListener('pointerdown', e => { if (phone.matches && e.isPrimary && !e.button && !pan.contains(e.target)) { at = e.clientY; if (grip.contains(e.target)) grip.setPointerCapture(e.pointerId); } });
   side.addEventListener('pointermove', e => {
     if (at === null || !e.isPrimary) return;
     if (!hold) { if (Math.abs(e.clientY - at) < 5) return; side.setPointerCapture(e.pointerId); grab(e.clientY, e.timeStamp); }
@@ -453,7 +452,7 @@ function start3D() {
   // CCB ohne Stockwahl: Schilder an der sichtbaren Kante. Sydney und Singapore liegen unter dem 3. Stock und bleiben dann weg.
   const STACK = { u4: [25, 127], ccbeg: [16, 131.5], h41: [9, 134.5], foyer2: [23.5, 122.5], montreal: [8, 132], foyer3: [12.3, 128.6], sydney: null, singapore: null };
   const SHORT = { mplatz: 'Schlafplatz Männer MK', migros: 'Migros', klara: 'Klara', coop: 'Coop', pronto: 'Coop Pronto', mcd: 'McDonald’s', bk: 'Burger King', h1c: 'Shop & Parkour', nord: 'Infodesk', galerie: 'Staff Café', sued: 'Sanität', event: 'Sport', h1c1: 'Teehaus & Cafés', h2b: 'Duschen & Archery', h21: 'Ministry', h2d: 'Staff Unterkunft', h22: 'Hope Space & MoveNow', ccbeg: 'Rooms', h41: 'Halle 4.1', u4: 'Halle 4.U', foyer2: 'Urban Lounge', foyer3: 'Speeddating', essen: 'Essen', piazza: 'Piazza', plenum: 'Plenum', maenner: 'Schlafen Männer', frauen: 'Schlafen Frauen' };
-  for (const z of Object.values(Z)) { const [x, y] = SPOT[z.id] || cen(z.id); label(SHORT[z.id] || z.name, '', x, yOf(z.f, z.b) + TH + 1 + (z.id === 'galerie' ? 4.2 : 0), y, { k: 'z', z }); }
+  for (const z of Object.values(Z)) { if (WC[z.id]) { for (const [x, y] of WC[z.id]) label('WC', 'w', x, yOf(z.f, z.b) + TH + 1, y, { k: 'w', b: z.b, f: z.f, id: z.id }); continue; } const [x, y] = SPOT[z.id] || cen(z.id); label(SHORT[z.id] || z.name, '', x, yOf(z.f, z.b) + TH + 1 + (z.id === 'galerie' ? 4.2 : 0), y, { k: 'z', z }); }
 
   for (const l of L) if (l.z && l.z.id in STACK) { const a = STACK[l.z.id]; l.v1 = l.v; l.v2 = a && new THREE.Vector3(a[0], yOf(l.z.f, 'ccb') + TH / 2, a[1]); }
   for (const { b, f, x, y, t } of spots) label(t.sort((p, q) => '↑→↓'.indexOf(p[0]) - '↑→↓'.indexOf(q[0])).join('\u2002'), 'e', x, yOf(f, b) + TH + 1, y, { k: 'e', b, f });
@@ -500,8 +499,8 @@ function start3D() {
     })();
     new THREE.Box3().setFromPoints(pts).getCenter(g.t);
     // Bei hoher Karte (Handy) steiler und diagonal, damit das Gelände die Fläche füllt
-    const tall = cam.aspect < 1.3, home = tall ? { yaw: -2.4, pitch: .9 } : HOME;
-    g.yaw = { h1: tall ? -2.45 : -1.15, h2: -.62, ccb: .5 }[S.b] ?? home.yaw; g.pitch = S.f !== null && S.b ? .92 : S.b ? (tall ? .8 : .62) : home.pitch;
+    const tall = cam.aspect < 1.3, up = tall ? Math.max(0, Math.min(1, (.95 - cam.aspect) / .35)) : 0, home = tall ? { yaw: -2.4 - .45 * up, pitch: .9 + .1 * up } : HOME; // je höher der Platz, desto mehr steht die lange Halle auf
+    g.yaw = { h1: tall ? -2.45 - .4 * up : -1.15, h2: -.62, ccb: .5 }[S.b] ?? home.yaw; g.pitch = S.f !== null && S.b ? .92 : S.b ? (tall ? .8 : .62) : home.pitch;
     const fit = () => { let lo = 30, hi = 1500; for (let i = 0; i < 18; i++) { const d = (lo + hi) / 2; place({ ...g, d }); const ok = pts.every(p => { const v = tmp.copy(p).project(cam); return Math.abs(v.x) < (S.b ? .86 : .92) && v.y < .84 && v.y > -.9; }); ok ? hi = d : lo = d; } return hi; };
     // Bildmitte nachführen, damit das Modell den Platz ausfüllt
     for (let i = 0; i < 3; i++) {
@@ -510,8 +509,12 @@ function start3D() {
       const s = g.d * Math.tan(cam.fov * Math.PI / 360), e = cam.matrixWorld.elements, cx = (a[0] + a[2]) / 2, cy = (a[1] + a[3]) / 2;
       g.t.addScaledVector(new THREE.Vector3(e[0], e[1], e[2]), cx * s * cam.aspect).addScaledVector(new THREE.Vector3(e[4], e[5], e[6]), cy * s);
     }
-    g.d = fit();
-    if (sel && !um) { const [x, y] = SPOT[sel] || cen(sel); g.t.lerp(new THREE.Vector3(x, yOf(S.f, S.b), y), .55); g.d *= .82; }
+    { // Rechts unten steht die Stockwahl: das Modell rückt nach links, soweit dort Platz ist
+      place(g); const n = $('fl').hidden ? 0 : $('fl').childElementCount, top = (n * 42 + 40) / H * 2 - 1, edge = 1 - 124 / W; let l = 9, r = -9;
+      for (const p of pts) { const v = tmp.copy(p).project(cam); l = Math.min(l, v.x); if (v.y < top) r = Math.max(r, v.x); }
+      const e = cam.matrixWorld.elements, by = Math.max(0, Math.min(r - edge, l + (S.b ? .93 : .97))); if (n) g.t.addScaledVector(new THREE.Vector3(e[0], e[1], e[2]), by * g.d * Math.tan(cam.fov * Math.PI / 360) * cam.aspect);
+    }
+    if (sel && !um && !WC[sel]) { const [x, y] = SPOT[sel] || cen(sel); g.t.lerp(new THREE.Vector3(x, yOf(S.f, S.b), y), .55); g.d *= .82; }
     g.yaw = c.yaw + Math.atan2(Math.sin(g.yaw - c.yaw), Math.cos(g.yaw - c.yaw));
     cut(); place(c); kick();
   };
@@ -521,7 +524,7 @@ function start3D() {
     for (const p of parts) {
       const out = S.b && S.b !== 'um' && p.b !== S.b, mine = !S.b || p.b === S.b, above = S.f !== null && S.b !== 'um' && mine && p.f > S.f, below = S.f !== null && S.b !== 'um' && mine && p.f < S.f;
       let o = p.e ? (p.e === 'way' ? (S.f === null || S.b === 'um') && S.b !== 'ccb' : p.e === 'all' ? S.f === null && !out : p.e === 'hall' ? S.f === null && S.b === p.b : S.f === p.f && !out) ? 1 : 0 : out ? .09 : above ? .02 : below ? .12 : p.b === 'x' ? .5 : 1;
-      if (q && !S.sel && !out && !p.e) o = q.has(p.zone) ? 1 : .13;
+      if (q && !S.sel && !out && !p.e) o = q.has(p.zone) ? 1 : S.cat === 'wc' ? Math.min(o, .5) : .13;
       p.to = o;
       const on = S.sel && p.zone === S.sel.z, fade = S.sel && S.b !== 'um' && !on && S.f === p.f && p.zone;
       const hex = on ? '#f7d68a' : p.zone && q && !S.sel && S.cat && q.has(p.zone) ? CAT[S.cat][1] : p.hex;
@@ -530,7 +533,8 @@ function start3D() {
       p.m.material.color.copy(tint(hex, w, dark));
     }
     for (const l of L) {
-      if (l.k === 'z') { l.show = S.sel ? l.z.b === S.b && l.z.f === S.f : q ? q.has(l.z.id) : (!S.b || l.z.b === S.b) && (S.f === null || l.z.f === S.f); if (l.v1) { const st = S.b === 'ccb' && S.f === null && !q; l.v = st && l.v2 || l.v1; if (st && !l.v2) l.show = false; } l.s.classList.toggle('mini', !S.b && S.f === null && !q); l.s.classList.toggle('on', !!S.sel && S.sel.z === l.z.id); l.pr = S.sel && S.sel.z === l.z.id ? 2 : 1; const x = l.pr === 2 ? S.sel.name : l.t; const em = l.s.lastChild; if (em.textContent !== x) { em.textContent = x; l.w = 0; } const mini = !S.b && S.f === null && !q; if (l.mini !== mini) { l.mini = mini; l.w = 0; } }
+      if (l.k === 'z') { l.show = S.sel ? l.z.b === S.b && l.z.f === S.f : q ? q.has(l.z.id) : (S.b ? l.z.b === S.b : l.z.b !== 'um') && (S.f === null || l.z.f === S.f); if (l.v1) { const st = S.b === 'ccb' && S.f === null && !q; l.v = st && l.v2 || l.v1; if (st && !l.v2) l.show = false; } l.s.classList.toggle('mini', !S.b && S.f === null && !q); l.s.classList.toggle('on', !!S.sel && S.sel.z === l.z.id); l.pr = S.sel && S.sel.z === l.z.id ? 2 : 1; const x = l.pr === 2 ? S.sel.name : l.t; const em = l.s.lastChild; if (em.textContent !== x) { em.textContent = x; l.w = 0; } const mini = !S.b && S.f === null && !q; if (l.mini !== mini) { l.mini = mini; l.w = 0; } }
+      else if (l.k === 'w') { const on = S.sel?.z === l.id; l.show = on || !S.sel && (q ? q.has(l.id) : S.b === l.b && S.f === l.f); l.s.classList.toggle('on', on); l.pr = on || q ? 2 : .8; }
       else if (l.k === 'e') l.show = S.b === l.b && S.f === l.f;
       else l.show = l.k === 'b' ? !S.b || S.b === 'um' : S.f === null && !q && !S.b;
       if (l.k === 'b') l.pr = 3; if (l.k === 's') l.pr = 0; if (l.k === 'e') l.pr = l.t[0] !== '↓' ? .6 : .5;
@@ -542,7 +546,7 @@ function start3D() {
     let late = false;
     if (me.visible) { const v = me.position.clone().project(cam); dot.style.transform = `translate(${((v.x + 1) / 2 * W - 11).toFixed(1)}px,${((1 - v.y) / 2 * F - 11).toFixed(1)}px)`; }
     // Platz für die Knöpfe freihalten
-    const used = S.b === 'um' ? [[W - 66, H - 66, 60], [W - 66, H - 40, 60]] : [[12, H - 70, 250], [12, H - 52, 250]], right = 4, taken = [], dots = [];
+    const used = [[8, H - 66, 58], [8, H - 40, 58], ...S.b === 'um' ? [] : Array.from({ length: Math.ceil($('fl').childElementCount * 42 / 26) + 1 }, (_, i) => [W - 60, H - 52 - i * 26, 56])], right = 4, col = S.b === 'um' ? right : 62 /* Stockwahl am rechten Rand */, taken = [], dots = [];
     if (me.visible) { const v = me.position.clone().project(cam); dots.push([(v.x + 1) / 2 * W, (1 - v.y) / 2 * F]); }
     for (const p of pals) {
       const v = p.v.clone().project(cam), here = (!S.b || p.b === S.b) && (S.f === null || p.f === S.f), t = here && S.f !== null ? p.name : `${p.name} · ${p.at}`, em = p.s.lastChild;
@@ -566,7 +570,7 @@ function start3D() {
     const set = [];
     for (const p of pins) {
       const v = (p.at ? p.at.v : p.v).clone().project(cam), here = (!S.b || p.b === S.b) && (S.f === null || p.f === S.f), x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * F - (p.at?.show && !p.at.s.classList.contains('mini') ? 21 : 12);
-      const w = p.w || (p.w = p.s.offsetWidth), h = p.day ? 26 : 46, left = Math.max(4, Math.min(W - w - right, x - w / 2)); let top = y - h - 14, on = false;
+      const w = p.w || (p.w = p.s.offsetWidth), h = p.day ? 26 : 46, left = Math.max(4, Math.min(W - w - col, x - w / 2)); let top = y - h - 14, on = false;
       p.up = !S.q && !S.cat && (here || !S.b) && x > 6 && x < W - 6 && y > 20 && y < H - 6 && v.z < 1;
       if (p.up) for (let q; (q = set.find(r => left < r[0] + r[2] + 4 && r[0] < left + w + 4 && top < r[1] + r[4] + 4 && r[1] < top + h + 4));) { top = q[1] - h - 8; on = Math.abs(q[3] - x) < 2; }
       p.up &&= top > -h / 2; if (p.up) { top = Math.max(4, top); set.push([left, top, w, x, h]); used.push([left, top, w], [left, top + h - 26, w]); }
@@ -577,6 +581,13 @@ function start3D() {
     }
     for (const l of L) {
       let vis = l.show;
+      if (l.k === 'w') { // Toiletten: kleines Zeichen genau an der Stelle, weicht nur anderen Schildern
+        const v = l.v.clone().project(cam), x = (v.x + 1) / 2 * W - 13, y = (1 - v.y) / 2 * F - 11;
+        vis &&= v.z < 1 && x > 0 && x < W - 26 && y > 0 && y < H - 26;
+        const o = vis && [[0, 0], [0, 24], [0, -24], [28, 0], [-28, 0], [28, 24], [-28, 24], [28, -24], [-28, -24]].find(([a, b]) => !used.some(r => x + a < r[0] + r[2] + 1 && r[0] < x + a + 27 && y + b < r[1] + 26 && r[1] < y + b + 23)); vis &&= !!o;
+        if (vis) { const a = x + o[0], b = y + o[1]; l.x2 = a + 13; l.y2 = b + 11; used.push([a, b - 2, 26]); l.s.style.transform = `translate(${a.toFixed(1)}px,${b.toFixed(1)}px)`; }
+        l.up = vis; l.s.style.visibility = vis ? 'visible' : 'hidden'; continue;
+      }
       if (vis && l.k === 'e') { // Rolltreppen: auf der Fläche, sonst daneben, wo Platz ist
         const v = l.v.clone().project(cam), w = l.w || (l.w = l.s.offsetWidth), ax = (v.x + 1) / 2 * W - w / 2, ay = (1 - v.y) / 2 * F - 13;
         const free = ([dx, dy], pad) => { const x = ax + dx, y = ay + dy; return x > 4 && x + w < W - right && y > 0 && y < H - 26 && !used.some(r => x < r[0] + r[2] + 2 + pad && r[0] < x + w + 2 + pad && y < r[1] + 26 + pad && r[1] < y + 26 + pad); };
@@ -739,6 +750,7 @@ function start3D() {
       const o = near[1]; named = named.has(o.id) ? new Set() : new Set(pals.filter(p => p.up && Math.hypot(p.x2 - o.x2, p.y2 - o.y2) < 16).map(p => p.id)); kick(); return;
     }
     if (named.size) { named = new Set(); kick(); }
+    const wc = L.find(l => l.up && l.k === 'w' && Math.abs(tx - l.x2) < 17 && Math.abs(ty - l.y2) < 17); if (wc) return select(P.find(p => p.z === wc.id));
     const shop = L.find(l => l.up && l.k === 'z' && l.z.b === 'um' && Math.abs(tx - l.x2) < l.w / 2 + 6 && Math.abs(ty - l.y2) < 22); if (shop) return select(P.find(p => p.z === shop.z.id));
     ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam);
     const h = ray.intersectObjects(parts.filter(p => p.to > .3 && p.b !== 'x' && !p.e && (p.zone || !S.b)).map(p => p.m))[0]; if (!h) return;

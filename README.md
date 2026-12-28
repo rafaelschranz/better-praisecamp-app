@@ -15,6 +15,8 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 - Lagepläne zu jedem Bereich
 - "Wo bin ich?": ungefährer Standort mit Genauigkeitskreis, Halle und Stock erkennt die App selbst (Lage und gemessene Höhe), von Hand lässt es sich korrigieren. Wer den Standort einmal erlaubt hat, sieht ihn beim Öffnen sofort. Der Standort bleibt auf dem Gerät, ausser du zeigst ihn in einer Gruppe.
 - Rolltreppen in `app.js`: `ESC` (Halle 1 Nord, mit Zwischenpodest, von dort eben hinüber in Halle 2) und `RUNS` (CCB nach den technischen Plänen, Halle 2 ungefähr). Ohne Stockwahl glatte Rampen, auf einem Stock pro Stelle eine Öffnung im Boden und ein Schild (`↑ 1 ↓ UG`)
+- Toiletten: `WC` in `data.js` (Lage je Stock) und Orte mit Kategorie `wc`. Abgelesen aus Messeplänen, für Halle 1 im 1. und 2. OG, Halle 2 im 2. OG und das CCB im UG, 2. und 3. Stock fehlt ein Plan.
+- Hallen stehen als Reihe über der Karte, die Stockwerke senkrecht am rechten Rand (oberster zuoberst). Die Navigation unten bleibt immer stehen, nur die Liste klappt zu.
 - «Umgebung»: Supermärkte und Fast Food (Coop, Migros, McDonald's, Klara und weitere) rund um die Messe mit Öffnungszeiten und Fussweg (`NEAR` und Orte mit Kategorie `nah` in `data.js`).
 
 ## Gruppe

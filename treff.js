@@ -53,7 +53,7 @@ const TREFF = (() => {
 
   // Abmachen
   const dlg = $('trd'), form = $('trf'); let F = null, keyed = false; // keyed: mit der Tastatur bedient, dann bleibt der Fokus beim Knopf
-  const opts = () => { let h = F.ed && !F.ed.m.z ? `<option value="=">Bisheriger Ort (${esc(site(F.ed.m))})</option>` : ''; h += LOC.now?.b ? '<option value="@">Hier, wo ich gerade bin</option>' : ''; for (const b of Object.keys(BLD)) for (const f of [-1, 0, 1, 2, 3]) { const a = P.filter(p => Z[p.z].b === b && Z[p.z].f === f); if (a.length) h += `<optgroup label="${spotName(b, f)}">${a.map(p => `<option value="${p.slug}">${esc(p.name)}</option>`).join('')}</optgroup>`; } return h; };
+  const opts = () => { let h = F.ed && !F.ed.m.z ? `<option value="=">Bisheriger Ort (${esc(site(F.ed.m))})</option>` : ''; h += LOC.now?.b ? '<option value="@">Hier, wo ich gerade bin</option>' : ''; for (const b of Object.keys(BLD)) for (const f of [-1, 0, 1, 2, 3]) { const a = P.filter(p => p.cat !== 'wc' && Z[p.z].b === b && Z[p.z].f === f); if (a.length) h += `<optgroup label="${spotName(b, f)}">${a.map(p => `<option value="${p.slug}">${esc(p.name)}</option>`).join('')}</optgroup>`; } return h; };
   const pad = n => String(n).padStart(2, '0');
   const quick = min => Math.ceil((Date.now() + min * 6e4) / 3e5) * 3e5, first = () => Math.min(32, Math.max(27, dayOf(Date.now())));
   function setTime(t) { F.d = Math.min(32, Math.max(first(), dayOf(t))); F.t = clock(t); }

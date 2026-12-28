@@ -31,7 +31,12 @@ const ZONES=[
 ["mcd", "um", 0, "Schwarzwaldallee 183", []],
 ["bk", "um", 0, "Centralbahnplatz 10", []],
 ["migros", "um", 0, "Untere Rebgasse 11", []],
-["klara", "um", 0, "Clarastrasse 13", []]
+["klara", "um", 0, "Clarastrasse 13", []],
+["wc10", "h1", 0, "an beiden Längsseiten und im Foyer Nord", []],
+["wc20", "h2", 0, "in den Ecken aussen", []],
+["wc21", "h2", 1, "in den Ecken aussen", []],
+["wc40", "ccb", 0, "im schrägen Anbau", []],
+["wc41", "ccb", 1, "im schrägen Anbau", []]
 ];
 // Läden in der Umgebung ("um"): Lage auf dem Plan (aus den amtlichen Adresskoordinaten), Adresse, Weg ab Messeplatz (Luftlinie mal 1,3)
 const NEAR={
@@ -44,6 +49,14 @@ klara: { at: [-52.8, 98.4], side: "r", to: "Clarastrasse 13, 4058 Basel", way: "
 };
 // Einzelne Punkte ohne eigene Fläche, Lage auf dem Plan
 const POINT={ mplatz: [42.75, 116.75] };
+// Toiletten je Stock, abgelesen aus den Plänen der Art Basel 2025 (Halle 1 und 2) und der ABIM 2026 (CCB). Für die übrigen Stockwerke fehlt ein Plan.
+const WC={
+wc10: [[37.2, 32.9], [59.3, 32.9], [37.2, 64.2], [59.3, 64.2], [53.8, 80.7]],
+wc20: [[80, 44.8], [91.9, 44.8], [80, 81.6], [91.9, 81.6]],
+wc21: [[78.2, 44.8], [93.9, 44.8], [77.6, 81.6], [93.9, 81.6]],
+wc40: [[6, 131]],
+wc41: [[6, 131]]
+};
 // Ort: Name, Zone, Kategorie, Zeiten [Tag, von, bis], Text
 const PLACES=[
 ["Plenum", "plenum", "prog", [], "Der grosse Saal für Opener, Plenum und Konzerte."],
@@ -92,7 +105,12 @@ const PLACES=[
 ["Klara", "klara", "nah", [[28, "11:00", "24:00"], [29, "11:00", "24:00"], [30, "11:00", "24:00"], [31, "11:00", "24:00"], [32, "11:00", "24:00"]], "Halle mit neun Küchen aus aller Welt, gut für Gruppen. Am 31.12. und 1.1. können die Zeiten abweichen."],
 ["Coop Pronto", "pronto", "nah", [[28, "05:00", "23:00"], [29, "05:00", "23:00"], [30, "05:00", "23:00"], [31, "05:00", "23:00"], [32, "05:00", "23:00"]], "Beim Badischen Bahnhof, sonst jeden Tag offen. Für den 31.12. und 1.1. sind keine eigenen Zeiten angegeben."],
 ["McDonald’s", "mcd", "nah", [[28, "08:00", "24:00"], [29, "08:00", "24:00"], [30, "08:00", "24:00"], [31, "08:00", "24:00"], [32, "08:00", "24:00"]], "Beim Badischen Bahnhof. Am 31.12. und 1.1. können die Zeiten abweichen."],
-["Burger King", "bk", "nah", [[28, "00:00", "01:00"], [28, "10:00", "24:00"], [29, "00:00", "01:00"], [29, "10:00", "24:00"], [30, "00:00", "01:00"], [30, "10:00", "24:00"], [31, "00:00", "01:00"], [31, "10:00", "24:00"], [32, "00:00", "01:00"], [32, "10:00", "24:00"]], "Beim Bahnhof SBB. Die Filiale am Claraplatz gibt es nicht mehr. Am 31.12. und 1.1. können die Zeiten abweichen."]
+["Burger King", "bk", "nah", [[28, "00:00", "01:00"], [28, "10:00", "24:00"], [29, "00:00", "01:00"], [29, "10:00", "24:00"], [30, "00:00", "01:00"], [30, "10:00", "24:00"], [31, "00:00", "01:00"], [31, "10:00", "24:00"], [32, "00:00", "01:00"], [32, "10:00", "24:00"]], "Beim Bahnhof SBB. Die Filiale am Claraplatz gibt es nicht mehr. Am 31.12. und 1.1. können die Zeiten abweichen."],
+["Toiletten", "wc10", "wc", [], "Links und rechts in der langen Halle, je einmal vorne beim Plenum und einmal beim Durchgang zum Foyer. Weitere sind beim Aufgang im Foyer Nord."],
+["Toiletten", "wc20", "wc", [], "Je zwei auf der Seite zum Messeplatz und auf der Seite gegenüber. Das Rollstuhl-Zeichen steht im Plan gegenüber vom Messeplatz, auf der Seite zu Halle 1."],
+["Toiletten", "wc21", "wc", [], "Je zwei auf der Seite zum Messeplatz und auf der Seite gegenüber. Das Rollstuhl-Zeichen steht im Plan gegenüber vom Messeplatz, auf der Seite zu Halle 1."],
+["Toiletten", "wc40", "wc", [], "In der Ecke auf der Seite zur Strasse, weg von Halle 1."],
+["Toiletten", "wc41", "wc", [], "In der Ecke auf der Seite zur Strasse, weg von Halle 1."]
 ];
 // Programm: Tag, von, bis, Titel, Zone, Zusatz
 const EVENTS=[
