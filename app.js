@@ -570,7 +570,8 @@ function start3D() {
       p.up = !S.q && !S.cat && (here || !S.b) && x > 6 && x < W - 6 && y > 20 && y < H - 6 && v.z < 1;
       if (p.up) for (let q; (q = set.find(r => left < r[0] + r[2] + 4 && r[0] < left + w + 4 && top < r[1] + h + 4 && r[1] < top + h + 4));) { top = q[1] - h - 8; on = Math.abs(q[3] - x) < 2; }
       p.up &&= top > -h / 2; if (p.up) { top = Math.max(4, top); set.push([left, top, w, x]); used.push([left, top, w], [left, top + h - 26, w]); }
-      p.box = [left, top, w, h]; p.tip = [x, y]; p.s.style.visibility = p.up ? 'visible' : 'hidden'; p.s.style.opacity = here ? 1 : .6;
+      p.box = [left, top, w, h]; p.tip = [x, y]; p.s.style.zIndex = 40 - pins.indexOf(p); // Stiele der oberen Schilder laufen hinter den unteren durch
+      p.s.style.visibility = p.up ? 'visible' : 'hidden'; p.s.style.opacity = here ? 1 : .6;
       p.s.style.transform = `translate(${left.toFixed(1)}px,${top.toFixed(1)}px)`;
       p.s.style.setProperty('--x', `${Math.max(12, Math.min(w - 12, x - left)).toFixed(1)}px`); p.s.style.setProperty('--h', `${on ? 8 : Math.max(0, y - top - h).toFixed(1)}px`); p.s.classList.toggle('on2', on);
     }

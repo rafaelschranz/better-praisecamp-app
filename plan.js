@@ -39,6 +39,7 @@ const PLAN = (() => {
     who, crowd, clash, tick, list,
     toggle(k) { if (!ITEMS.has(k)) return; mine.has(k) ? mine.delete(k) : mine.add(k); try { localStorage.setItem(KEY, JSON.stringify([...mine])); } catch {} tell(); },
     // Für die Erinnerungen in push.js
+    has: k => mine.has(k), item: k => ITEMS.get(k),
     picked: () => [...mine].map(k => ITEMS.get(k)).filter(Boolean),
     // Nur was noch kommt, höchstens 60 Einträge
     get pack() { return [...mine].filter(k => ITEMS.has(k) && open(ITEMS.get(k))).slice(-60).join('.'); },
