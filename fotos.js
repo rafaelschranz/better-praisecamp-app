@@ -19,8 +19,8 @@
   const local = new Map(); // eben hochgeladen: Vorschau vom Handy, bis Immich seine eigene hat
 
   const API = { link: 'shared-links/me', buckets: 'timeline/buckets', bucket: 'timeline/bucket' };
-  // Antwortet der Server, nur dürfen wir die Antwort nicht lesen?
-  const barred = () => fetch(`${HOST}/api/server/ping`, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).then(() => true, () => false);
+  // Antwortet der Server, nur dürfen wir die Antwort nicht lesen? Nur Bildadressen darf eine fremde Seite überhaupt anfragen (CORP)
+  const barred = () => fetch(`${HOST}/api/assets/00000000-0000-4000-8000-000000000000/thumbnail?${cur}`, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).then(() => true, () => false);
   async function ask(path, q = '') {
     const stop = new AbortController(), id = setTimeout(() => stop.abort(), 15000);
     try { const r = await fetch(`${HOST}/api/${API[path]}?${cur}${q}`, { signal: stop.signal, cache: 'no-store', credentials: 'omit' }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(id); }
@@ -42,6 +42,8 @@
       months = m; const all = []; let i = 0;
       while (i < months.length && all.length < shown) all.push(...await month(i++, l));
       if (cur !== l) return;
+      // Immich macht Vorschaubilder erst nach dem Upload: fehlende nochmals versuchen
+      box.querySelectorAll('.fog img[hidden]').forEach(im => { im.src = `${im.src.split('&neu=')[0]}&neu=${Date.now()}`; });
       shots = all; err = ''; closed = false; at = Date.now();
     } catch (e) { if (e.name === 'TypeError' && !album && navigator.onLine !== false && await barred()) { if (cur === l) { closed = true; at = Date.now(); } } else if (cur === l) err = /^40[0134]$/.test(e.message) || e.message === 'album' ? 'Dieser Album-Link gilt nicht mehr.' : 'Das Album ist gerade nicht erreichbar.'; }
     finally { busy = false; }
@@ -140,7 +142,7 @@
     const g = $('fog'), have = new Map([...g.children].map(e => [e.dataset.id, e])), see = shots.slice(0, shown);
     see.forEach((s, i) => {
       let e = have.get(s.id); have.delete(s.id);
-      if (!e) { e = document.createElement('button'); e.dataset.id = s.id; e.setAttribute('aria-label', (s.v ? 'Video' : 'Foto') + ' ansehen'); e.innerHTML = `<img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">${s.v ? PLAY : ''}`; const im = e.firstChild; im.onerror = () => { im.hidden = true; }; im.src = local.get(s.id) || pic(s.id, 'thumbnail'); }
+      if (!e) { e = document.createElement('button'); e.dataset.id = s.id; e.setAttribute('aria-label', (s.v ? 'Video' : 'Foto') + ' ansehen'); e.innerHTML = `<img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">${s.v ? PLAY : ''}<span>${s.v ? 'Video' : 'Foto'}<br>noch ohne Vorschau</span>`; const im = e.firstChild; im.onerror = () => { im.hidden = true; }; im.onload = () => { im.hidden = false; }; im.src = local.get(s.id) || pic(s.id, 'thumbnail'); }
       if (g.children[i] !== e) g.insertBefore(e, g.children[i] || null);
     });
     for (const e of have.values()) e.remove();
@@ -152,9 +154,9 @@
   const dlg = $('fod'), reel = $('for');
   const near = () => { const i = Math.round(reel.scrollLeft / (reel.clientWidth || 1)); [...reel.children].forEach((e, k) => { if (Math.abs(k - i) < 2 && !e.firstChild) fillShot(e); if (k !== i) e.querySelector('video')?.pause(); }); $('fot').textContent = `${i + 1} von ${reel.children.length}`; };
   function fillShot(e) {
-    const { id, v } = e.dataset, still = local.get(id) || pic(id, 'preview');
-    if (v) { const x = document.createElement('video'); Object.assign(x, { controls: true, playsInline: true, preload: 'none', src: `${HOST}/api/assets/${id}/video/playback?${cur}` }); if (!local.has(id)) x.poster = still; e.append(x); }
-    else { const x = new Image(); x.alt = ''; x.referrerPolicy = 'no-referrer'; x.src = still; e.append(x); }
+    const { id, v } = e.dataset, still = local.get(id) || pic(id, 'preview'), whole = `${HOST}/api/assets/${id}/original?${cur}`; // solange Immich noch nichts vorbereitet hat
+    if (v) { const x = document.createElement('video'); Object.assign(x, { controls: true, playsInline: true, preload: 'none', src: `${HOST}/api/assets/${id}/video/playback?${cur}` }); if (!local.has(id)) x.poster = still; x.onerror = () => { x.onerror = null; x.src = whole; }; e.append(x); }
+    else { const x = new Image(); x.alt = ''; x.referrerPolicy = 'no-referrer'; x.onerror = () => { x.onerror = null; x.src = whole; }; x.src = still; e.append(x); }
   }
   function big(id) {
     const see = shots.slice(0, shown); reel.innerHTML = see.map(s => `<div data-id="${esc(s.id)}" data-v="${s.v ? 1 : ''}"></div>`).join('');

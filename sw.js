@@ -2,8 +2,8 @@
 // Der Speicher springt nur ein, wenn das Netz fehlt oder länger als 2,5 Sekunden braucht.
 // Die Skripte tragen eine Prüfsumme (?v=…, siehe stamp.mjs). Seite und Skripte werden nur zusammen gespeichert,
 // so passen sie immer zueinander. VERSION sorgt dafür, dass der Browser jede neue Seite bemerkt.
-const CACHE = 'better-praisecamp-files', WAIT = 2500, VERSION = '768477c498';
-const FILES = ['./', 'info.js?v=6e35d2c0ed', 'data.js?v=d87c4a058e', 'app.js?v=bb5d7fc729', 'locate.js?v=e2948efe12', 'events.js?v=c5088c3637', 'plan.js?v=69a9191f38', 'countdown.js?v=55f7079505', 'group.js?v=36f9d27ad2', 'fotos.js?v=1038b2783b', 'lib/nacl-fast.min.js', 'manifest.webmanifest', 'icons/192.png'];
+const CACHE = 'better-praisecamp-files', WAIT = 2500, VERSION = '248eaa0fef';
+const FILES = ['./', 'info.js?v=6e35d2c0ed', 'data.js?v=d87c4a058e', 'app.js?v=bb5d7fc729', 'locate.js?v=e2948efe12', 'events.js?v=c5088c3637', 'plan.js?v=69a9191f38', 'countdown.js?v=55f7079505', 'group.js?v=36f9d27ad2', 'fotos.js?v=24e6916f1b', 'lib/nacl-fast.min.js', 'manifest.webmanifest', 'icons/192.png'];
 const LIBS = ['https://cdnjs.cloudflare.com', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
 // Während ein Deployment anläuft, kann ein Server zur neuen Adresse (?v=…) noch die alte Datei liefern. Darum gilt ein
