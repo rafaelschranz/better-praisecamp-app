@@ -2,8 +2,8 @@
 // Der Speicher springt nur ein, wenn das Netz fehlt oder länger als 2,5 Sekunden braucht.
 // Die Skripte tragen eine Prüfsumme (?v=…, siehe stamp.mjs). Seite und Skripte werden nur zusammen gespeichert,
 // so passen sie immer zueinander. VERSION sorgt dafür, dass der Browser jede neue Seite bemerkt.
-const CACHE = 'better-praisecamp-files', WAIT = 2500, VERSION = '7439f68a7f';
-const FILES = ['./', 'info.js?v=b6aff644f3', 'data.js?v=69379fe880', 'app.js?v=0185aacf78', 'locate.js?v=708ab395c2', 'events.js?v=c5088c3637', 'plan.js?v=5b1d76d21b', 'push.js?v=183853d4ec', 'treff.js?v=afb1461e8e', 'countdown.js?v=c30187d2fd', 'group.js?v=13fbfa65de', 'fotos.js?v=03afb4ddd4', 'lib/nacl-fast.min.js', 'manifest.webmanifest', 'icons/192.png'];
+const CACHE = 'better-praisecamp-files', WAIT = 2500, VERSION = 'b98776f6c4';
+const FILES = ['./', 'info.js?v=b6aff644f3', 'data.js?v=69379fe880', 'app.js?v=0185aacf78', 'locate.js?v=708ab395c2', 'events.js?v=c5088c3637', 'plan.js?v=305a2f6196', 'push.js?v=183853d4ec', 'treff.js?v=19037a3d43', 'countdown.js?v=c30187d2fd', 'group.js?v=1ae64548b2', 'fotos.js?v=03afb4ddd4', 'lib/nacl-fast.min.js', 'manifest.webmanifest', 'icons/192.png'];
 const LIBS = ['https://cdnjs.cloudflare.com', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
 // Während ein Deployment anläuft, kann ein Server zur neuen Adresse (?v=…) noch die alte Datei liefern. Darum gilt ein
@@ -64,7 +64,16 @@ self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch {}
   e.waitUntil((async () => {
     const id = `/abgesagt/${encodeURIComponent(d.g || '')}`;
-    try { const c = await caches.open(OFF); if (d.x) for (const k of [d.g, ...(Array.isArray(d.x) ? d.x : [])]) await c.put(`/abgesagt/${encodeURIComponent(k || '')}`, new Response(d.t)); else { const off = await c.match(id); if (off) d.t = await off.text(); } } catch {}
+    try { const c = await caches.open(OFF); if (d.x) for (const k of [d.g, ...(Array.isArray(d.x) ? d.x : [])]) await c.put(`/abgesagt/${encodeURIComponent(k || '')}`, new Response(d.t)); else {
+      const name = String(d.t || '').replace(/^[^:]*: /, ''), day = ((+new Date().toLocaleDateString('en', { day: 'numeric', timeZone: 'Europe/Zurich' }) + 5) % 31) + 26; // 27 bis 31, 1. Januar als 32
+      if (Array.isArray(d.n)) for (const [k, on, at] of d.n) await c.put(`/neu/${encodeURIComponent(k)}`, new Response(JSON.stringify([on, at])));
+      else {
+        const off = await c.match(id), to = await (await c.match(id.replace('abgesagt', 'neu')))?.json(); if (off) d.t = await off.text();
+        // Die geplante Erinnerung stammt von vor der Änderung
+        else if (to && !to[0]) d.t = `Findet nicht statt: ${name}`;
+        else if (to && (to[0] !== day || !String(d.b).startsWith(to[1]))) { d.b = `Neu: ${to[0] === day ? 'heute' : to[0] === day + 1 ? 'morgen' : to[0] === 32 ? 'am 1. Januar' : `am ${to[0]}. Dezember`} um ${to[1]}`; d.t = `Geändert: ${name}`; }
+      }
+    } } catch {}
     await self.registration.showNotification(String(d.t || 'PraiseCamp'), { body: String(d.b || ''), tag: String(d.g || 'info'), renotify: true, icon: 'icons/192.png', badge: 'icons/192.png', lang: 'de-CH', data: { u: /^#[\w-]+$/.test(d.u) ? d.u : '' } });
   })());
 });

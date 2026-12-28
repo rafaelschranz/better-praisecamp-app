@@ -27,7 +27,7 @@ const TREFF = (() => {
     const all = window.GROUP?.on ? window.GROUP.extras() : [], live = tp => turns(tp).filter(t => t > Date.now() - 36e5), s = JSON.stringify([all, all.map(e => e.tp ? live(e.tp).length : 0)]); if (s === sig) return badge(); sig = s;
     subs = all.filter(e => e.kg).map(e => ({ id: e.id, own: e.own, ...e.kg })).sort((a, b) => a.name.localeCompare(b.name));
     meets = all.filter(e => e.tp).flatMap(e => live(e.tp).map(at => ({ id: e.id, own: e.own, n: e.n, ...e.tp, at, at0: e.tp.at, k: key(e.id) + (e.tp.r ? dayOf(at) : ''), nk: key(e.id), ...(e.tp.p === 2 && { b: 'um', f: 0 }) }))).filter(m => !m.m || forMe(m)).sort((a, b) => a.at - b.at);
-    PLAN.meet(meets.map(m => ({ k: m.k, d: dayOf(m.at), a: clock(m.at), b: dayOf(m.at + 9e5) === dayOf(m.at) ? clock(m.at + 9e5) : '', t: m.t || `Treffen: ${place(m)}`, slug: m.z, meet: true, must: m.q === 'p' && forMe(m), r: m.p ? Math.abs(Math.round(m.x * 977 + m.y * 131)) % 30000 : 0 })));
+    PLAN.meet(meets.map(m => ({ k: m.k, d: dayOf(m.at), a: clock(m.at), b: dayOf(m.at + 9e5) === dayOf(m.at) ? clock(m.at + 9e5) : '', t: m.t || `Treffen: ${place(m)}`, slug: m.z, meet: true, o: m.u || (m.r ? dayOf(m.at) === dayOf(m.at0) ? m.nk : '' : m.nk + dayOf(m.at)) /* frühere Kennung, wenn aus einem Termin eine Serie wurde oder umgekehrt */, must: m.q === 'p' && forMe(m), r: m.p ? Math.abs(Math.round(m.x * 977 + m.y * 131)) % 30000 : 0 })));
     showMeets(next().map(m => { const p = spot(m); return { id: m.id, mine: forMe(m), soon: m.at - Date.now() < 18e5, t: m.t || 'Treffpunkt', day: !!m.r, /* Serie: kleines Schild, nur Name und Zeit */ sub: m.r ? `${dayOf(m.at) === dayOf(Date.now()) ? '' : DAYS[dayOf(m.at)].slice(0, 3)}${clock(m.at)}` : `${clock(m.at)} · ${m.m ? 'nur ihr' : sub(m.g)?.name || 'alle'}${m.q === 'p' ? ' · Pflicht' : ''}`, z: p?.z, b: p ? Z[p.z].b : m.b, f: p ? Z[p.z].f : m.f, x: m.x, y: m.y, mv: m.own || window.GROUP.boss, by: m.n }; }));
     badge(); if (S.sel) draw(false); dispatchEvent(new Event('meets'));
   }
@@ -43,7 +43,7 @@ const TREFF = (() => {
   }
   const off = (m, rest) => {
     const b = (t, x) => `<button class="ab0" data-tr="off" data-id="${m.id}" data-k="${m.k}"${x ? ` data-x="${x}"` : ''}>${t}</button>`;
-    return sure !== m.k ? b('Absagen') : rest ? `<span class="ab1">${b(`Nur ${DAYS[dayOf(m.at)]} absagen`, 'day')}${b('Alle Tage absagen', 'all')}</span>` : b('Wirklich absagen?', 'all');
+    return sure !== m.k ? `<span class="ab1"><button class="ab0" data-tr="chg" data-k="${m.k}">Ändern</button>${b('Absagen')}</span>` : rest ? `<span class="ab1">${b(`Nur ${DAYS[dayOf(m.at)]} absagen`, 'day')}${b('Alle Tage absagen', 'all')}</span>` : b('Wirklich absagen?', 'all');
   };
   const NEW = z => `<button class="bt q" data-tr="new"${z ? ` data-z="${z}"` : ''}>${z ? 'Hier treffen' : 'Treffpunkt abmachen'}</button>`;
   // Für die Seite "Gruppe": zuerst, was dich angeht
@@ -53,7 +53,7 @@ const TREFF = (() => {
 
   // Abmachen
   const dlg = $('trd'), form = $('trf'); let F = null, keyed = false; // keyed: mit der Tastatur bedient, dann bleibt der Fokus beim Knopf
-  const opts = () => { let h = LOC.now?.b ? '<option value="@">Hier, wo ich gerade bin</option>' : ''; for (const b of Object.keys(BLD)) for (const f of [-1, 0, 1, 2, 3]) { const a = P.filter(p => Z[p.z].b === b && Z[p.z].f === f); if (a.length) h += `<optgroup label="${spotName(b, f)}">${a.map(p => `<option value="${p.slug}">${esc(p.name)}</option>`).join('')}</optgroup>`; } return h; };
+  const opts = () => { let h = F.ed && !F.ed.m.z ? `<option value="=">Bisheriger Ort (${esc(site(F.ed.m))})</option>` : ''; h += LOC.now?.b ? '<option value="@">Hier, wo ich gerade bin</option>' : ''; for (const b of Object.keys(BLD)) for (const f of [-1, 0, 1, 2, 3]) { const a = P.filter(p => Z[p.z].b === b && Z[p.z].f === f); if (a.length) h += `<optgroup label="${spotName(b, f)}">${a.map(p => `<option value="${p.slug}">${esc(p.name)}</option>`).join('')}</optgroup>`; } return h; };
   const pad = n => String(n).padStart(2, '0');
   const quick = min => Math.ceil((Date.now() + min * 6e4) / 3e5) * 3e5, first = () => Math.min(32, Math.max(27, dayOf(Date.now())));
   function setTime(t) { F.d = Math.min(32, Math.max(first(), dayOf(t))); F.t = clock(t); }
@@ -69,7 +69,7 @@ const TREFF = (() => {
   // Wiederholen: w '' einmal, 'all' jeden Tag bis zum Lagerende, 'pick' einzelne Tage (x). Der erste Tag ist immer der gewählte
   const later = () => Object.keys(DAYS).map(Number).filter(d => d > F.d && stamp(d, F.t) < CAMP_END), days = () => [F.d, ...later().filter(d => F.w === 'all' || (F.w === 'pick' && F.x.includes(d)))];
   function again() {
-    const l = later(), ds = days(); if (!l.length) return '';
+    const l = later(), ds = days(); if (!l.length || F.ed?.one) return '';
     return `<fieldset><legend>Wiederholen</legend><p class="qk two tri">${[['', 'Einmal'], ['all', 'Jeden Tag'], ['pick', 'Tage wählen']].map(([w, t]) => `<button type="button" data-tr="rep" data-w="${w}" aria-pressed="${F.w === w}">${t}</button>`).join('')}</p>${F.w === 'pick' ? `<p class="qk rd">${l.map(d => `<button type="button" data-tr="rd" data-d="${d}" aria-pressed="${F.x.includes(d)}">${DAYS[d]}</button>`).join('')}</p>` : ''}${F.w ? `<p class="tx sm">${ds.length > 1 ? `${ds.map(d => DAYS[d]).join(', ')}, jeweils um ${F.t}` : `Wähle, an welchen Tagen nach ${DAYS[F.d]} ihr euch wieder trefft.`}</p>` : ''}</fieldset>`;
   }
   const paintWhen = f => { $('tw').innerHTML = when(); $('ta').innerHTML = again(); if (f && keyed) form.querySelector(f)?.focus({ preventScroll: true }); };
@@ -77,7 +77,7 @@ const TREFF = (() => {
   const boxes = (all, on) => all.map(([i, n], x) => `<label><input type="checkbox" name="m" value="${x}"${on.some(m => (i && m[0] === i) || same(m[1], n)) ? ' checked' : ''}><span>${esc(n)}${x ? '' : ' (du)'}</span></label>`).join('');
   const ticked = () => [...form.querySelectorAll('[name=m]:checked')].map(x => F.all[x.value]);
   function paintForm() {
-    $('trt').textContent = F.sub ? F.sub.id ? 'Kleingruppe ändern' : 'Neue Kleingruppe' : 'Treffpunkt abmachen';
+    $('trt').textContent = F.sub ? F.sub.id ? 'Kleingruppe ändern' : 'Neue Kleingruppe' : F.ed ? 'Treffpunkt ändern' : 'Treffpunkt abmachen';
     const err = F.err ? `<p class="tx" role="alert">${F.err}</p>` : '';
     if (F.sub) {
       const all = everyone();
@@ -85,17 +85,17 @@ const TREFF = (() => {
       F.all = all; return;
     }
     if (F.g === '@') F.all = everyone();
-    form.innerHTML = `<div class="cd2"><label>Name<input id="tn" maxlength="30" autocomplete="off" placeholder="Mittagessen (freiwillig)" value="${esc(F.n)}"></label><label>Wo<select id="tz" required>${opts()}</select></label><label>Genauer<input id="to" maxlength="60" autocomplete="off" placeholder="Eingang links (freiwillig)" value="${esc(F.o)}"></label></div>
+    form.innerHTML = `${F.ed?.ser ? `<fieldset><legend>Was willst du ändern?</legend><p class="qk two">${[['', 'Alle Tage'], ['1', `Nur ${DAYS[dayOf(F.ed.m.at)]}`]].map(([v, t]) => `<button type="button" data-tr="one" data-v="${v}" aria-pressed="${!!v === F.ed.one}">${t}</button>`).join('')}</p></fieldset>` : ''}<div class="cd2"><label>Name<input id="tn" maxlength="30" autocomplete="off" placeholder="Mittagessen (freiwillig)" value="${esc(F.n)}"></label><label>Wo<select id="tz" required>${opts()}</select></label><label>Genauer<input id="to" maxlength="60" autocomplete="off" placeholder="Eingang links (freiwillig)" value="${esc(F.o)}"></label></div>
 <fieldset><legend>Wann</legend><div id="tw">${when()}</div></fieldset>
 <div id="ta">${again()}</div>
 <fieldset class="for"><legend>Für wen</legend><div class="ch">${[['', 'Alle'], ['@', 'Einzelne'], ...subs.map(s => [s.id, `${s.name} (${s.m.length})`])].map(([i, t]) => `<button type="button" data-tr="for" data-id="${i}" aria-pressed="${F.g === i}">${esc(t)}</button>`).join('')}<button type="button" class="pl0" data-tr="sub">+ Kleingruppe</button></div></fieldset>
 <fieldset><legend>Müssen alle kommen?</legend><p class="qk two">${[['o', 'Optional'], ['p', 'Pflicht']].map(([q, t]) => `<button type="button" data-tr="must" data-q="${q}" aria-pressed="${F.q === q}">${t}</button>`).join('')}</p><p class="tx sm">${F.q === 'p' ? 'Zusagen braucht es nicht. Alle Eingeladenen werden 10 Minuten vorher erinnert, wenn sie Meldungen eingeschaltet haben.' : 'Erinnert wird nur, wer zusagt.'}</p></fieldset>
 ${F.g === '@' ? F.all.length > 1 ? `<fieldset class="who"><legend>Mit wem</legend>${boxes(F.all, F.m).replace(/^<label>.*?<\/label>/, '')}</fieldset><p class="tx sm">Nur ihr seht diesen Treffpunkt in der App.</p>` : '<p class="tx">Noch ist niemand sonst in der Gruppe.</p>' : ''}${sub(F.g) ? `<p class="tx sm">${esc(sub(F.g).m.map(m => m[1]).join(', '))} <button type="button" class="ln" data-tr="edit">Ändern</button></p>` : ''}
-<div class="end">${err}<button class="bt">Abmachen</button></div>`;
+<div class="end">${err}<button class="bt">${F.ed ? 'Speichern' : 'Abmachen'}</button></div>`;
     $('tz').value = F.z; if (!$('tz').value) $('tz').selectedIndex = 0;
   }
   const keep = () => { if (!F.sub && $('tz')) Object.assign(F, { z: $('tz').value, o: $('to').value, n: $('tn').value }); if (!F.sub && F.g === '@') F.m = ticked(); F.err = ''; };
-  function openForm(z) { F = { z: z || '', q: 'o', w: '', x: [], g: '', n: '', m: [], o: '', err: '', sub: null }; soon(15); paintForm(); dlg.showModal(); }
+  function openForm(z) { F = { ed: null, z: z || '', q: 'o', w: '', x: [], g: '', n: '', m: [], o: '', err: '', sub: null }; soon(15); paintForm(); dlg.showModal(); }
   // Hinweise stehen beim Knopf, der immer zu sehen ist. Weiter oben im Formular blieben sie verdeckt, und der Knopf schien nichts zu tun
   form.noValidate = true;
   form.addEventListener('submit', e => { e.preventDefault(); try { send(); } catch (x) { F.err = `Das hat nicht geklappt (${esc(String(x?.message || x))}).`; paintForm(); } });
@@ -113,10 +113,37 @@ ${F.g === '@' ? F.all.length > 1 ? `<fieldset class="who"><legend>Mit wem</legen
     const ds = days(); if (F.w === 'pick' && ds.length < 2 && later().length) { F.err = 'Wähle mindestens einen weiteren Tag oder «Einmal».'; return paintForm(); }
     if (F.z === '@' && !here?.b) { F.err = 'Dein Standort ist gerade nicht bekannt. Wähle einen Ort.'; return paintForm(); }
     if (F.g === '@' && !F.m.length) { F.err = 'Wähle mindestens eine Person.'; return paintForm(); }
+    if (F.ed) return change(at, ds);
     const me = self(), id = window.GROUP.post('', { tp: { at, ...(ds.length > 1 && { r: ds }), t: F.n.trim(), q: F.q, g: F.g === '@' ? '' : F.g, ...(F.g === '@' && { m: [[short(me.pid), me.name], ...F.m] }), o: F.o.trim(), v: Date.now(), ...(F.z === '@' ? { z: '', b: here.b, f: here.f, x: here.x, y: here.y } : { z: F.z }) } });
     dlg.close(); update(); const m = meets.find(m => m.id === id); if (m) { if (m.q !== 'p' && forMe({ ...m, own: false })) PLAN.toggle(row(m).map(x => x.k).join(' ')); notify(m); }
     S.from = ''; if (S.view !== 'gruppe') { view('gruppe'); hash(''); } else dispatchEvent(new Event('meets'));
     $('pan').scrollTop = 0;
+  }
+  function change(at, ds) {
+    const { m, one } = F.ed, me = self(), old = one ? [m] : row(m), rest = one ? row(m).filter(x => x.k !== m.k) : [], here = LOC.now, all = F.all || [];
+    if (!old.length || !meets.some(x => old.some(y => y.k === x.k))) { F.err = 'Diesen Treffpunkt gibt es nicht mehr.'; return paintForm(); }
+    // Wer schon eingeladen war und hier nicht zur Wahl steht (du selbst, wer eingeladen hat, wer gerade fehlt), bleibt dabei
+    const mine = x => x[0] === short(me.pid) || same(x[1], me.name), stay = m.m ? m.m.filter((x, i) => !i || mine(x) || !all.some(([a, n]) => a === x[0] || same(n, x[1]))) : [[short(me.pid), me.name]];
+    const p = pack(m, m), to = F.z === '=' ? { z: '', b: p.b, f: p.f, x: p.x, y: p.y, ...(p.p && { p: p.p }) } : F.z === '@' ? { z: '', b: here.b, f: here.f, x: here.x, y: here.y } : { z: F.z };
+    const tp = { at, t: F.n.trim(), q: F.q, g: F.g === '@' ? '' : F.g, o: F.o.trim(), v: Date.now(), ...(F.g === '@' && { m: [...stay, ...F.m.filter(x => !stay.some(y => y[0] === x[0] || same(y[1], x[1])))] }), ...to };
+    if (back?.id === m.id) { tell = null; flush(); }
+    let id = m.id;
+    if (rest.length) { window.GROUP.post(m.id, { tp: { ...p, at: rest[0].at, r: rest.map(x => dayOf(x.at)) } }); id = window.GROUP.post('', { tp: { ...tp, u: m.k } }); }
+    else window.GROUP.post(id, { tp: { ...tp, ...(ds.length > 1 ? { r: ds } : m.u && { u: m.u }) } });
+    dlg.close(); update();
+    const now = meets.filter(x => x.id === id), n = now[0]; if (!n) return;
+    known.add(n.nk);
+    // Schon geplante Erinnerungen kennen den alten Termin. Das Gerät merkt sich darum den neuen (sw.js)
+    const list = old.map(x => { const y = one || (old.length < 2 && now.length < 2) ? n : now.find(y => dayOf(y.at) === dayOf(x.at)); return [x.k, y ? dayOf(y.at) : 0, y ? clock(y.at) : '']; }); for (const y of now) if (!list.some(x => x[0] === y.k)) list.push([y.k, dayOf(y.at), clock(y.at)]);
+    const moved = list.some((x, i) => i < old.length && (x[1] !== dayOf(old[i].at) || x[2] !== clock(old[i].at))) || now.length !== old.length;
+    if (moved || place(n) !== place(m) || site(n) !== site(m) || n.o !== m.o || (n.q === 'p') !== (m.q === 'p')) notify(n, false, false, false, list);
+    if (S.sel) draw(false); else dispatchEvent(new Event('meets'));
+  }
+  // Ändern: one nur dieser Tag einer Serie, sonst alle, die noch kommen
+  function openEdit(m, one) {
+    const r = row(m), all = r.filter(x => x.at > Date.now() - 6e5), n = one || !all.length ? m : all[0], ds = all.map(x => dayOf(x.at));
+    F = { ...F, d: dayOf(n.at), t: clock(n.at), w: '', x: [], ed: { m, one, ser: r.length > 1 } };
+    if (!one && ds.length > 1) { F.x = ds.slice(1); F.w = later().length === F.x.length ? 'all' : 'pick'; }
   }
   form.addEventListener('change', e => { if (e.target.id === 'tt') { if (e.target.value) F.t = e.target.value; paintWhen(); } });
   form.addEventListener('click', e => { if (e.target.id === 'tt') try { e.target.showPicker(); } catch {} });
@@ -126,6 +153,8 @@ ${F.g === '@' ? F.all.length > 1 ? `<fieldset class="who"><legend>Mit wem</legen
     const b = e.target.closest('[data-tr]'), t = b?.dataset.tr, id = b?.dataset.id; if (!t) return; keyed = !e.detail;
     if (t !== 'off') sure = '';
     if (t === 'new') openForm(b.dataset.z);
+    if (t === 'chg') { const m = meets.find(m => m.k === b.dataset.k); if (m) { F = { q: m.q || 'o', z: m.z || '=', g: m.m ? '@' : sub(m.g) ? m.g : '', n: m.t, m: m.m || [], o: m.o, err: '', sub: null }; openEdit(m, false); paintForm(); dlg.showModal(); form.scrollTop = 0; } }
+    if (t === 'one') { keep(); openEdit(F.ed.m, !!b.dataset.v); paintForm(); if (keyed) form.querySelector(`[data-tr=one][data-v="${b.dataset.v}"]`).focus({ preventScroll: true }); }
     if (t === 'soon') { soon(+b.dataset.m); paintWhen(`[data-tr=soon][data-m="${b.dataset.m}"]`); }
     if (t === 'day') { F.d = +b.dataset.d; paintWhen(`[data-tr=day][data-d="${F.d}"]`); }
     if (t === 'rep') { F.w = b.dataset.w; paintWhen(`[data-tr=rep][data-w="${F.w}"]`); }
@@ -150,9 +179,9 @@ ${F.g === '@' ? F.all.length > 1 ? `<fieldset class="who"><legend>Mit wem</legen
     if (t === 'go') go(id);
   });
   // Meldung an alle, die der Treffpunkt angeht und die Meldungen eingeschaltet haben
-  function notify(m, off, moved, one) {
+  function notify(m, off, moved, one, list) {
     const ds = one ? [] : row(m).filter(x => x.at > Date.now()).map(x => dayOf(x.at)), s = m.m ? m : sub(m.g), to = window.GROUP.members().filter(p => p.ps && (!s || inSub(s, p))).map(p => p.ps), d = dayOf(m.at), day = d === dayOf(Date.now()) ? 'Heute' : d === dayOf(Date.now()) + 1 ? 'Morgen' : DAYS[d];
-    PUSH.tell(to, { t: `${off ? 'Abgesagt' : moved ? 'Verschoben' : 'Treffpunkt'}: ${m.t || place(m)}`, b: [`${ds.length > 1 ? run(ds) : day}, ${clock(m.at)}`, m.q === 'p' ? 'Pflicht' : m.q && !off ? 'Optional' : '', m.t ? place(m) : '', m.z ? site(m) : ''].filter(Boolean).join(' · ') + (off ? '' : `. Von ${window.GROUP.name}`), g: one ? m.k : m.nk, u: '#gruppe', ...(off && { x: ds.length > 1 ? row(m).map(x => x.k) : [m.k] }) /* so heissen die geplanten Erinnerungen */ }, Math.max(600, (m.at - Date.now()) / 1000));
+    PUSH.tell(to, { t: `${off ? 'Abgesagt' : moved ? 'Verschoben' : list ? 'Geändert' : 'Treffpunkt'}: ${m.t || place(m)}`, b: [`${ds.length > 1 ? run(ds) : day}, ${clock(m.at)}`, m.q === 'p' ? 'Pflicht' : m.q && !off ? 'Optional' : '', m.t ? place(m) : '', m.z ? site(m) : ''].filter(Boolean).join(' · ') + (off ? '' : `. Von ${window.GROUP.name}`), g: one ? m.k : m.nk, u: '#gruppe', ...(list && { n: list }), ...(off && { x: ds.length > 1 ? row(m).map(x => x.k) : [m.k] }) /* so heissen die geplanten Erinnerungen */ }, Math.max(600, (m.at - Date.now()) / 1000));
   }
   const go = id => {
     const m = meets.find(m => m.id === id), p = m && spot(m); if (!m) return;

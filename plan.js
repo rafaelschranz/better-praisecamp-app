@@ -37,7 +37,11 @@ const PLAN = (() => {
   return {
     id, add, same, CHOICE,
     // Treffpunkte aus treff.js: kommen und gehen
-    meet(a) { for (const [k, x] of ITEMS) if (x.meet) ITEMS.delete(k); for (const x of a) ITEMS.set(x.k, x); this.last = ''; tell(); },
+    meet(a) { for (const [k, x] of ITEMS) if (x.meet) ITEMS.delete(k); for (const x of a) ITEMS.set(x.k, x);
+      // Geänderte Treffpunkte haben eine neue Kennung, die Zusage zieht mit
+      let n = 0; for (const x of a) if (x.o && !ITEMS.has(x.o)) { OLD[x.k] = x.o; if (mine.delete(x.o)) { mine.add(x.k); n++; } } else delete OLD[x.k];
+      if (n) try { localStorage.setItem(KEY, JSON.stringify([...mine])); } catch {}
+      this.last = ''; tell(); },
     who, crowd, clash, tick, list,
     toggle(k) { const ks = k.split(' ').filter(i => ITEMS.has(i)), on = ks.every(i => mine.has(i)); if (!ks.length) return; for (const i of ks) on ? mine.delete(i) : mine.add(i); try { localStorage.setItem(KEY, JSON.stringify([...mine])); } catch {} tell(); },
     // Für die Erinnerungen in push.js
