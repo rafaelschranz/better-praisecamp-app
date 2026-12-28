@@ -22,9 +22,9 @@ const TREFF = (() => {
   const run = ds => ds.length < 2 ? DAYS[ds[0]] : ds.every((d, i) => !i || d === ds[i - 1] + 1) ? ds.length === 2 ? `${DAYS[ds[0]]} und ${DAYS[ds[1]]}` : `Täglich bis ${DAYS[ds.at(-1)]}` : ds.map(d => DAYS[d].slice(0, 2)).join(', ');
   const row = m => meets.filter(x => x.id === m.id), next = () => meets.filter((m, i) => meets.findIndex(x => x.id === m.id) === i);
 
-  // Auf der Karte: Einzelne Treffpunkte bis 15 Minuten nach dem Beginn. Serien nur am selben Tag und erst 30 Minuten vorher gross
+  // Auf der Karte: Einzelne Treffpunkte bis 15 Minuten nach dem Beginn. Von einer Serie der nächste Termin, als Punkt und erst 30 Minuten vorher gross
   const big = t => t - Date.now() < 18e5, over = t => t < Date.now() - 9e5;
-  const shown = () => { const a = meets.filter(m => !over(m.at)); return a.filter((m, i) => a.findIndex(x => x.id === m.id) === i && (!m.r || big(m.at) || dayOf(m.at) === dayOf(Date.now()))); };
+  const shown = () => { const a = meets.filter(m => !over(m.at)); return a.filter((m, i) => a.findIndex(x => x.id === m.id) === i); };
 
   // Neuer Stand aus der Gruppe
   function update() {
@@ -32,7 +32,7 @@ const TREFF = (() => {
     subs = all.filter(e => e.kg).map(e => ({ id: e.id, own: e.own, ...e.kg })).sort((a, b) => a.name.localeCompare(b.name));
     meets = all.filter(e => e.tp).flatMap(e => live(e.tp).map(at => ({ id: e.id, own: e.own, n: e.n, ...e.tp, at, at0: e.tp.at, k: key(e.id) + (e.tp.r ? dayOf(at) : ''), nk: key(e.id), ...(e.tp.p === 2 && { b: 'um', f: 0 }) }))).filter(m => !m.m || forMe(m)).sort((a, b) => a.at - b.at);
     PLAN.meet(meets.map(m => ({ k: m.k, d: dayOf(m.at), a: clock(m.at), b: dayOf(m.at + 9e5) === dayOf(m.at) ? clock(m.at + 9e5) : '', t: m.t || `Treffen: ${place(m)}`, slug: m.z, meet: true, o: m.u || (m.r ? dayOf(m.at) === dayOf(m.at0) ? m.nk : '' : m.nk + dayOf(m.at)) /* frühere Kennung, wenn aus einem Termin eine Serie wurde oder umgekehrt */, must: m.q === 'p' && forMe(m), r: m.p ? Math.abs(Math.round(m.x * 977 + m.y * 131)) % 30000 : 0 })));
-    showMeets(shown().map(m => { const p = spot(m); return { id: m.id, mine: forMe(m), soon: big(m.at), t: m.t || 'Treffpunkt', day: !!m.r && !big(m.at), /* Serie: vorher nur ein Punkt */ sub: m.r && !big(m.at) ? clock(m.at) : `${clock(m.at)} · ${m.m ? 'nur ihr' : sub(m.g)?.name || 'alle'}${m.q === 'p' ? ' · Pflicht' : ''}`, z: p?.z, b: p ? Z[p.z].b : m.b, f: p ? Z[p.z].f : m.f, x: m.x, y: m.y, mv: m.own || window.GROUP.boss, by: m.n }; }));
+    showMeets(shown().map(m => { const p = spot(m); return { id: m.id, mine: forMe(m), soon: big(m.at), t: m.t || 'Treffpunkt', day: !!m.r && !big(m.at), /* Serie: vorher nur ein Punkt */ sub: m.r && !big(m.at) ? `${dayOf(m.at) === dayOf(Date.now()) ? '' : DAYS[dayOf(m.at)].slice(0, 3)}${clock(m.at)}` : `${clock(m.at)} · ${m.m ? 'nur ihr' : sub(m.g)?.name || 'alle'}${m.q === 'p' ? ' · Pflicht' : ''}`, z: p?.z, b: p ? Z[p.z].b : m.b, f: p ? Z[p.z].f : m.f, x: m.x, y: m.y, mv: m.own || window.GROUP.boss, by: m.n }; }));
     badge(); if (S.sel) draw(false); dispatchEvent(new Event('meets'));
   }
   // Punkt an der Navigation: ein Treffpunkt für dich, den du noch nicht gesehen hast

@@ -57,7 +57,7 @@ function hits() {
   const q = norm(S.q.trim());
   return P.filter(p => {
     const z = Z[p.z];
-    return (!S.cat || p.cat === S.cat) && (q || !S.b || z.b === S.b) && (q || S.f === null || z.f === S.f) && (!q || norm(p.name + (p.cat === 'wc' ? ' WC Klo ' : ' ') + p.text + ' ' + where(z)).includes(q));
+    return (!S.cat || p.cat === S.cat) && (q || !S.b || z.b === S.b) && (q || S.f === null || z.f === S.f || (z.id in MID && S.cat && S.f > z.f && S.b === z.b)) && (!q || norm(p.name + (p.cat === 'wc' ? ' WC Klo ' : ' ') + p.text + ' ' + where(z)).includes(q));
   });
 }
 const row = p => {
@@ -88,7 +88,7 @@ function list() {
     let d = 0;
     if (ev.length) o += '<h3>Im Programm</h3>' + ev.map(e => (d !== e[0] ? (d = e[0], `<h2>${DAY[d]}</h2>`) : '') + evRow(e, n, 1).replace('<div class="e', `<div data-z="${e[4]}" class="e`)).join('');
   }
-  return (o || `<p class="tx">${S.cat === 'wc' && !S.q ? 'Für diesen Stock haben wir keinen Plan mit Toiletten' : `Nichts gefunden${S.q ? ' für «' + esc(S.q) + '»' : ' auf diesem Stock'}`}. ${S.q || S.cat ? 'Versuch ein anderes Wort oder nimm den Filter heraus.' : ''}</p>`) + (S.cat === 'wc' ? '<p class="note">Aus Messeplänen von 2025 und 2026 abgelesen, die Stellen sind ungefähr. Für Halle 1 im 1. und 2. OG, Halle 2 im 2. OG und das CCB im UG, 2. und 3. Stock haben wir keinen Plan mit Toiletten.</p>' : '') + '<p class="note">Stand 27.12.2026, Quelle app.praisecamp.ch, Umgebung nach Angaben von Coop und Verzeichnissen, Stand 28.12.2026. Das 3D-Modell ist schematisch, massgebend sind die Lagepläne beim jeweiligen Ort.</p>';
+  return (o || `<p class="tx">${S.cat === 'wc' && !S.q ? 'Für diesen Stock haben wir keinen Plan mit Toiletten' : `Nichts gefunden${S.q ? ' für «' + esc(S.q) + '»' : ' auf diesem Stock'}`}. ${S.q || S.cat ? 'Versuch ein anderes Wort oder nimm den Filter heraus.' : ''}</p>`) + (S.cat === 'wc' ? '<p class="note">Aus Messeplänen von 2025 und 2026 abgelesen, die Stellen sind ungefähr. In Halle 1 führen Treppenhäuser bei den Toiletten vom EG bis oben. Für Halle 2 im 2. OG und das CCB im UG, 2. und 3. Stock haben wir keinen Plan mit Toiletten.</p>' : '') + '<p class="note">Stand 27.12.2026, Quelle app.praisecamp.ch, Umgebung nach Angaben von Coop und Verzeichnissen, Stand 28.12.2026. Das 3D-Modell ist schematisch, massgebend sind die Lagepläne beim jeweiligen Ort.</p>';
 }
 function detail(p) {
   const z = Z[p.z], s = status(p), n = now(), others = P.filter(x => x.z === p.z && x !== p);
@@ -401,9 +401,9 @@ function start3D() {
     s.moveTo(r, -w); s.lineTo(n - r, -w); s.quadraticCurveTo(n, -w, n, r - w); s.lineTo(n, w - r); s.quadraticCurveTo(n, w, n - r, w); s.lineTo(r, w); s.quadraticCurveTo(0, w, 0, w - r); s.lineTo(0, r - w); s.quadraticCurveTo(0, -w, r, -w);
     const g = new THREE.ExtrudeGeometry(s, { depth: .12, bevelEnabled: false }); g.rotateX(-Math.PI / 2); put(turn(g, l), b, on, 'one', '#1b3a2b');
   };
-  // Toiletten auf halber Höhe: kleine Plattform auf einer Stütze
+  // Toiletten auf halber Höhe: kleine Plattform am Treppenhaus
   const RISE = id => id in MID ? REST_H : 0;
-  for (const id in MID) for (const [x, y] of WC[id]) for (const [w, h, at] of [[3.6, SLAB, REST_H - SLAB / 2], [.7, REST_H - SLAB, (REST_H - SLAB) / 2]]) { const g = new THREE.BoxGeometry(w, h, w); g.translate(x, at, y); put(g, Z[id].b, Z[id].f, 'wc'); }
+  for (const id in MID) for (const [x, y] of WC[id]) for (const [w, h, at] of [[4.2, SLAB, REST_H - SLAB / 2], [2.4, REST_H - SLAB, (REST_H - SLAB) / 2]]) { const g = new THREE.BoxGeometry(w, h, w); g.translate(x, at, y); put(g, Z[id].b, Z[id].f, 'wc'); }
   const mean = ls => [0, 1, 2, 3].map(k => ls.reduce((a, l) => a + l[k], 0) / ls.length);
   const spots = []; // Stellen mit Rolltreppen je Stock. Was näher als 6 beieinander liegt, bekommt zusammen eine Fläche und ein Schild
   const spot = (b, on, t, l) => {
@@ -423,6 +423,12 @@ function start3D() {
     const l = mean([p, (p[2] - p[0]) * (q[2] - q[0]) + (p[3] - p[1]) * (q[3] - q[1]) < 0 ? [q[2], q[3], q[0], q[1]] : q]);
     ramp(l, 0, yOf(f + 1, b) - yOf(f, b), b, f, 'hall'); both(b, f, l);
   }
+  // Treppenhäuser bei diesen Toiletten: ohne Stockwahl ein schmaler Schacht bis zum obersten Stock, auf den oberen Stockwerken eine Öffnung mit Schild
+  const stairs = [];
+  for (const id in MID) { const { b, f } = Z[id]; WC[id].forEach(([x, y], i) => {
+    const top = MID[id][i], h = yOf(top, b) - yOf(f, b) + 2.6, g = new THREE.BoxGeometry(2.4, h, 2.4); g.translate(x, h / 2, y); put(g, b, f, 'stair');
+    for (let n = f + 1; n <= top; n++) { const v = n === 2 ? Math.max(y, 66.8) : y; /* das 2. OG beginnt erst hier */ pad([x - 1.6, v, x + 1.6, v], b, n); stairs.push({ b, f: n, id, x, y: v, t: `${n < top ? `↑ ${n + 1}\u2002` : ''}↓ WC` }); }
+  }); }
   spot('h1', 0, '→ Halle 2', [49.8, 65, 57, 65]);
   // Übergänge zwischen den Hallen
   const br = (r, f) => add([r], 'x', f, '#3d6650', null);
@@ -459,6 +465,7 @@ function start3D() {
 
   for (const l of L) if (l.z && l.z.id in STACK) { const a = STACK[l.z.id]; l.v1 = l.v; l.v2 = a && new THREE.Vector3(a[0], yOf(l.z.f, 'ccb') + TH / 2, a[1]); }
   for (const { b, f, x, y, t } of spots) label(t.sort((p, q) => '↑→↓'.indexOf(p[0]) - '↑→↓'.indexOf(q[0])).join('\u2002'), 'e', x, yOf(f, b) + TH + 1, y, { k: 'e', b, f });
+  for (const { b, f, id, x, y, t } of stairs) label(t, 'e', x, yOf(f, b) + TH + 1, y, { k: 'e', b, f, id });
   label('→ Halle 1', 'e', 67, yOf(1, 'h2') + TH + 1, 66.3, { k: 'e', b: 'h2', f: 1 });
 
   // Eigener Standort: Punkt und Genauigkeitskreis, immer über dem Modell sichtbar
@@ -526,7 +533,7 @@ function start3D() {
     near.visible = S.b === 'um';
     for (const p of parts) {
       const out = S.b && S.b !== 'um' && p.b !== S.b, mine = !S.b || p.b === S.b, above = S.f !== null && S.b !== 'um' && mine && p.f > S.f, below = S.f !== null && S.b !== 'um' && mine && p.f < S.f;
-      let o = p.e ? (p.e === 'way' ? (S.f === null || S.b === 'um') && S.b !== 'ccb' : p.e === 'all' ? S.f === null && !out : p.e === 'wc' ? !out && (S.sel ? S.sel.z in MID : S.cat === 'wc' ? S.f === null || S.f === p.f : S.f === p.f) : p.e === 'hall' ? S.f === null && S.b === p.b : S.f === p.f && !out) ? 1 : 0 : out ? .09 : above ? .02 : below ? .12 : p.b === 'x' ? .5 : 1;
+      let o = p.e ? (p.e === 'way' ? (S.f === null || S.b === 'um') && S.b !== 'ccb' : p.e === 'all' ? S.f === null && !out : p.e === 'wc' ? !out && (S.sel ? S.sel.z in MID : S.cat === 'wc' ? S.f === null || S.f === p.f : S.f === p.f) : p.e === 'stair' ? S.f === null && !out : p.e === 'hall' ? S.f === null && S.b === p.b : S.f === p.f && !out) ? 1 : 0 : out ? .09 : above ? .02 : below ? .12 : p.b === 'x' ? .5 : 1;
       if (q && !S.sel && !out && !p.e) o = q.has(p.zone) ? 1 : S.cat === 'wc' ? Math.min(o, .5) : .13;
       p.to = o;
       const on = S.sel && p.zone === S.sel.z, fade = S.sel && S.b !== 'um' && !on && S.f === p.f && p.zone;
@@ -537,7 +544,7 @@ function start3D() {
     }
     for (const l of L) {
       if (l.k === 'z') { l.show = S.sel ? l.z.b === S.b && l.z.f === S.f : q ? q.has(l.z.id) : (S.b ? l.z.b === S.b : l.z.b !== 'um') && (S.f === null || l.z.f === S.f); if (l.v1) { const st = S.b === 'ccb' && S.f === null && !q; l.v = st && l.v2 || l.v1; if (st && !l.v2) l.show = false; } l.s.classList.toggle('mini', !S.b && S.f === null && !q); l.s.classList.toggle('on', !!S.sel && S.sel.z === l.z.id); l.pr = S.sel && S.sel.z === l.z.id ? 2 : 1; const x = l.pr === 2 ? S.sel.name : l.t; const em = l.s.lastChild; if (em.textContent !== x) { em.textContent = x; l.w = 0; } const mini = !S.b && S.f === null && !q; if (l.mini !== mini) { l.mini = mini; l.w = 0; } }
-      else if (l.k === 'w') { const on = S.sel?.z === l.id; l.show = on || !S.sel && (q ? q.has(l.id) : S.b === l.b && S.f === l.f); l.s.classList.toggle('on', on); l.pr = on || q ? 2 : .8; }
+      else if (l.k === 'w') { const on = S.sel?.z === l.id; l.show = on || !S.sel && (q ? q.has(l.id) && (S.f === null || S.f === l.f || !(l.id in MID)) : S.b === l.b && S.f === l.f); l.s.classList.toggle('on', on); l.pr = on || q ? 2 : .8; }
       else if (l.k === 'e') l.show = S.b === l.b && S.f === l.f;
       else l.show = l.k === 'b' ? !S.b || S.b === 'um' : S.f === null && !q && !S.b;
       if (l.k === 'b') l.pr = 3; if (l.k === 's') l.pr = 0; if (l.k === 'e') l.pr = l.t[0] !== '↓' ? .6 : .5;
@@ -596,9 +603,9 @@ function start3D() {
       if (vis && l.k === 'e') { // Rolltreppen: auf der Fläche, sonst daneben, wo Platz ist
         const v = l.v.clone().project(cam), w = l.w || (l.w = l.s.offsetWidth), ax = (v.x + 1) / 2 * W - w / 2, ay = (1 - v.y) / 2 * F - 13;
         const free = ([dx, dy], pad) => { const x = ax + dx, y = ay + dy; return x > 4 && x + w < W - right && y > 0 && y < H - 26 && !used.some(r => x < r[0] + r[2] + 2 + pad && r[0] < x + w + 2 + pad && y < r[1] + 26 + pad && r[1] < y + 26 + pad); };
-        if (!(l.up && l.at && free(l.at, 0))) l.at = v.z < 1 && [[0, 0], [0, -26], [0, 26], [44, 0], [-44, 0], [44, -26], [-44, -26], [44, 26], [-44, 26], [84, 0], [-84, 0], [84, -26], [-84, -26], [84, 26], [-84, 26]].find(q => free(q, l.up ? 4 : 0));
+        if (!(l.up && l.at && free(l.at, 0))) l.at = v.z < 1 && [[0, 0], [0, -26], [0, 26], [44, 0], [-44, 0], [44, -26], [-44, -26], [44, 26], [-44, 26], [84, 0], [-84, 0], [84, -26], [-84, -26], [84, 26], [-84, 26]].slice(0, l.id ? 5 : 15).find(q => free(q, l.up ? 4 : 0));
         vis = !!l.at;
-        if (vis) { const x = ax + l.at[0], y = ay + l.at[1]; used.push([x, y, w]); l.s.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
+        if (vis) { const x = ax + l.at[0], y = ay + l.at[1]; l.x2 = x + w / 2; l.y2 = y + 13; used.push([x, y, w]); l.s.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
       } else if (vis && S.b === 'um' && l.k === 'z') { // Läden liegen eng beieinander: Name neben dem Block, side in NEAR sagt, wo zuerst
         const v = new THREE.Vector3(l.v.x, 3, l.v.z - 8).project(cam), w = l.w || (l.w = l.s.offsetWidth), ax = (v.x + 1) / 2 * W - w / 2, ay = (1 - v.y) / 2 * F - 13, d = w / 2 + 11;
         const free = ([dx, dy], pad) => { const x = ax + dx, y = ay + dy; return x > 4 && x + w < W - right && y > 0 && y < H - 26 && !used.some(r => x < r[0] + r[2] + 2 + pad && r[0] < x + w + 2 + pad && y < r[1] + 26 + pad && r[1] < y + 26 + pad); };
@@ -760,7 +767,7 @@ function start3D() {
       const o = near[1]; named = named.has(o.id) ? new Set() : new Set(pals.filter(p => p.up && Math.hypot(p.x2 - o.x2, p.y2 - o.y2) < 16).map(p => p.id)); kick(); return;
     }
     if (named.size || opened.size) { named = new Set(); opened = new Set(); kick(); }
-    const wc = L.find(l => l.up && l.k === 'w' && Math.abs(tx - l.x2) < 17 && Math.abs(ty - l.y2) < 17); if (wc) return select(P.find(p => p.z === wc.id));
+    const wc = L.find(l => l.up && (l.k === 'w' ? Math.abs(tx - l.x2) < 17 && Math.abs(ty - l.y2) < 17 : l.k === 'e' && l.id && Math.abs(tx - l.x2) < l.w / 2 + 4 && Math.abs(ty - l.y2) < 17)); if (wc) return select(P.find(p => p.z === wc.id));
     const shop = L.find(l => l.up && l.k === 'z' && l.z.b === 'um' && Math.abs(tx - l.x2) < l.w / 2 + 6 && Math.abs(ty - l.y2) < 22); if (shop) return select(P.find(p => p.z === shop.z.id));
     ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam);
     const h = ray.intersectObjects(parts.filter(p => p.to > .3 && p.b !== 'x' && !p.e && (p.zone || !S.b)).map(p => p.m))[0]; if (!h) return;
