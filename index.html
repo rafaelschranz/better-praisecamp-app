@@ -128,6 +128,8 @@ body:not(.fr) #rst,.fr .find,.fr .chips,.fr #bl,.mcd .find,.mcd .chips,.mcd #vie
 #trf .cd2 input,#trf .cd2 select{margin:0;height:54px;border:0;border-radius:0;background-color:transparent;padding-left:0}#trf .cd2 label:focus-within{box-shadow:inset 0 0 0 2px var(--cream);border-radius:20px}#trf .cd2 :focus-visible{outline:none}#trf ::placeholder{color:var(--mute);opacity:.75}
 #tw .qk button{background:var(--bg)}#trf .qk [aria-pressed=true],#trf .for [aria-pressed=true]{background:#4a5136!important;color:var(--cream);box-shadow:inset 0 0 0 1.5px var(--cream);font-weight:600}
 #trf .ch{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}#trf .ch button{flex:none}
+#c{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#lab .lift{z-index:5;background:var(--cream);box-shadow:0 0 0 2px #06140d,0 14px 28px #000c}#lab .lift::before,#lab .lift::after{background:var(--cream)}.mvh{margin:8px 0 0!important;color:var(--mute);font-size:14px}
+#und{position:absolute;z-index:3;top:10px;left:12px;right:12px;margin:auto;max-width:420px;display:flex;align-items:center;gap:8px;padding:4px 6px 4px 16px;border-radius:26px;background:var(--panel);box-shadow:0 6px 20px #0009;font-size:15px;line-height:1.25}#und span{flex:1}#und button{height:44px;padding:0 14px;color:var(--cream);font-weight:600}.gp #und{top:calc(10px + env(safe-area-inset-top,0px))}
 .er:focus-visible{outline-offset:-2px;border-radius:12px}.sw svg{color:var(--mute)}.sw em{display:flex;align-items:center;gap:10px}
 #trf .end{position:sticky;bottom:calc(-24px - env(safe-area-inset-bottom,0px));margin:0 -16px calc(-24px - env(safe-area-inset-bottom,0px));padding:12px 16px calc(16px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 14px)}
 </style></head><body>
@@ -136,7 +138,7 @@ body:not(.fr) #rst,.fr .find,.fr .chips,.fr #bl,.mcd .find,.mcd .chips,.mcd #vie
 <div class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></svg><input id="q" type="search" placeholder="Ort oder Seminar" aria-label="Ort oder Seminar suchen" autocomplete="off"><button id="clr" aria-label="Suche leeren" hidden>×</button><button id="flt" aria-label="Nach Art filtern" aria-expanded="false" aria-controls="cat"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button></div>
 <div class="chips" id="cat" role="group" aria-label="Nach Art filtern" hidden></div>
 </header>
-<main id="view"><canvas id="c" tabindex="0" aria-label="3D-Modell der Hallen. Mit den Pfeiltasten drehen, mit Plus und Minus zoomen. Alle Orte stehen auch in der Liste."></canvas><div id="lab" aria-hidden="true"></div><div id="fl" role="group" aria-label="Stockwerk" hidden></div><button id="loc" aria-label="Wo bin ich?" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.500" fill="currentColor"/><path d="M12 2.500V6M12 18v3.500M2.500 12H6M18 12h3.500"/></svg></button><button id="rst" hidden>Ganzes Gelände</button><div id="msg">3D-Modell wird geladen …</div></main>
+<main id="view"><canvas id="c" tabindex="0" aria-label="3D-Modell der Hallen. Mit den Pfeiltasten drehen, mit Plus und Minus zoomen. Alle Orte stehen auch in der Liste."></canvas><div id="lab" aria-hidden="true"></div><div id="und" role="status" hidden><span></span><button>Rückgängig</button></div><div id="fl" role="group" aria-label="Stockwerk" hidden></div><button id="loc" aria-label="Wo bin ich?" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.500" fill="currentColor"/><path d="M12 2.500V6M12 18v3.500M2.500 12H6M18 12h3.500"/></svg></button><button id="rst" hidden>Ganzes Gelände</button><div id="msg">3D-Modell wird geladen …</div></main>
 <section id="side" aria-label="Orte"><button id="grip" aria-label="Liste verkleinern" aria-expanded="true"><i></i><i></i></button><div id="bl" role="group" aria-label="Gebäude"></div><div class="lc" id="me" role="status" hidden></div><div id="pan"></div></section>
 <section id="cd" aria-label="Programm" hidden><div class="in">
 <div id="cdDays" role="group" aria-label="Tag"></div><div id="cdHero"></div><ul id="cdNext"></ul>
@@ -155,14 +157,14 @@ if(navigator.standalone){const root=document.documentElement,check=()=>{if(docum
 </script>
 <script src="info.js?v=6e35d2c0ed"></script>
 <script src="data.js?v=69379fe880"></script>
-<script src="app.js?v=8969afd792"></script>
+<script src="app.js?v=fffd594123"></script>
 <script src="locate.js?v=33f50d0489"></script>
 <script src="events.js?v=c5088c3637"></script>
 <script src="plan.js?v=d0777a70b3"></script>
-<script src="push.js?v=792172af55"></script>
-<script src="treff.js?v=3afda50f75"></script>
+<script src="push.js?v=1ab39aaca1"></script>
+<script src="treff.js?v=9f9e72c66e"></script>
 <script src="countdown.js?v=102244c42a"></script>
-<script src="group.js?v=ea6f52a1e7"></script>
+<script src="group.js?v=3aa8f2de30"></script>
 <script src="fotos.js?v=9ccbd57c01"></script>
 <script>
 // Rettung: Fehlt ein Skript oder passt es nicht zu dieser Seite, Gespeichertes wegwerfen und neu laden (höchstens dreimal, nur mit Netz)

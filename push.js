@@ -31,11 +31,12 @@ const PUSH = (() => {
   }
 
   // Alles Gewählte, das noch kommt. Treffpunkte kennt die App erst, wenn die Gruppe geladen ist, vorher nichts ändern
+  // x.r: ein paar Sekunden, die sich mit dem Ort ändern. Ein verschobener Treffpunkt gilt so als neue Erinnerung
   const start = x => Date.parse(`${x.d === 32 ? '2027-01-01' : '2026-12-' + x.d}T${x.a}:00+01:00`);
   async function sync() {
     if (busy) return later();
     if (!on() || (window.GROUP?.on && !window.GROUP.ready)) return;
-    const list = PLAN.picked().map(x => ({ x, t: start(x) - EARLY })).filter(x => x.t > Date.now()).sort((a, b) => a.t - b.t).slice(0, 80);
+    const list = PLAN.picked().map(x => ({ x, t: start(x) - EARLY + (x.r || 0) })).filter(x => x.t > Date.now()).sort((a, b) => a.t - b.t).slice(0, 80);
     const sig = JSON.stringify([D.sub[0], list.map(({ x, t }) => [x.k, t])]); if (sig === D.sig) return;
     busy = true; const me = D;
     try {

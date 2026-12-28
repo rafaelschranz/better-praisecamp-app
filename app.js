@@ -471,11 +471,12 @@ function start3D() {
   showPals = a => { pals.forEach(p => p.s.remove()); pals = a.map(p => { const s = document.createElement('span'); s.className = 'pal'; s.style.setProperty('--c', p.color); s.innerHTML = '<em></em>'; lab.append(s); return { ...p, s, v: new THREE.Vector3(p.x, yOf(p.f, p.b) + TH + .3, p.y) }; }); kick(); };
   queueMicrotask(() => { tintMe(meColor); if (lastMe) showMe(lastMe); showPals(lastPals); showMeets(lastMeets); });
   // Pin mit Name und Zeit über dem Ort
-  let pins = [];
+  let pins = [], drag = null;
   showMeets = a => {
+    lastMeets = a; if (drag) return; // erst nach dem Loslassen neu zeichnen
     pins.forEach(p => p.s.remove());
     pins = a.map(m => {
-      const at = m.z && L.find(l => l.k === 'z' && l.z.id === m.z); if (!at && !Number.isFinite(m.x)) return null;
+      const at = m.z && !Number.isFinite(m.x) && L.find(l => l.k === 'z' && l.z.id === m.z); if (!at && !Number.isFinite(m.x)) return null;
       const s = document.createElement('span'); s.className = `mt${m.mine ? '' : ' other'}${m.soon ? ' soon' : ''}`; s.innerHTML = '<b></b><i></i>'; s.firstChild.textContent = m.t; s.lastChild.textContent = m.sub; lab.append(s);
       return { ...m, s, at, f: m.f ?? 0, v: at ? null : new THREE.Vector3(m.x, yOf(m.f ?? 0, m.b) + TH + 1, m.y) };
     }).filter(Boolean); kick();
@@ -569,7 +570,7 @@ function start3D() {
       p.up = !S.q && !S.cat && (here || !S.b) && x > 6 && x < W - 6 && y > 20 && y < H - 6 && v.z < 1;
       if (p.up) for (let q; (q = set.find(r => left < r[0] + r[2] + 4 && r[0] < left + w + 4 && top < r[1] + h + 4 && r[1] < top + h + 4));) { top = q[1] - h - 8; on = Math.abs(q[3] - x) < 2; }
       p.up &&= top > -h / 2; if (p.up) { top = Math.max(4, top); set.push([left, top, w, x]); used.push([left, top, w], [left, top + h - 26, w]); }
-      p.box = [left, top, w, h]; p.s.style.visibility = p.up ? 'visible' : 'hidden'; p.s.style.opacity = here ? 1 : .6;
+      p.box = [left, top, w, h]; p.tip = [x, y]; p.s.style.visibility = p.up ? 'visible' : 'hidden'; p.s.style.opacity = here ? 1 : .6;
       p.s.style.transform = `translate(${left.toFixed(1)}px,${top.toFixed(1)}px)`;
       p.s.style.setProperty('--x', `${Math.max(12, Math.min(w - 12, x - left)).toFixed(1)}px`); p.s.style.setProperty('--h', `${on ? 8 : Math.max(0, y - top - h).toFixed(1)}px`); p.s.classList.toggle('on2', on);
     }
@@ -649,6 +650,39 @@ function start3D() {
   const ro = new ResizeObserver(size); ro.observe(view);
   document.fonts?.ready.then(() => { L.forEach(l => l.w = 0); kick(); });
 
+  // Treffpunkt verschieben: Schild lang drücken, dann ziehen. Es schwebt über dem Finger, damit man die Stelle sieht
+  const LIFT = 38, ray = new THREE.Raycaster(), soil = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  let hold = 0, slack = 6;
+  const drop = () => { clearTimeout(hold); hold = 0; };
+  const pinAt = (x, y) => { const r = cv.getBoundingClientRect(), tx = x - r.left, ty = y - r.top; return pins.findLast(p => p.up && ((tx > p.box[0] - 6 && tx < p.box[0] + p.box[2] + 6 && ty > p.box[1] - 6 && ty < p.box[1] + p.box[3] + 8) || Math.hypot(tx - p.tip[0], ty - p.tip[1]) < 20)); };
+  function under3D(x, y) {
+    const r = cv.getBoundingClientRect(), sx = Math.max(8, Math.min(W - 8, x - r.left)), sy = Math.max(8, Math.min(H - 8, y - r.top - LIFT));
+    ray.setFromCamera(new THREE.Vector2(sx / r.width * 2 - 1, 1 - sy / r.height * 2), cam);
+    const um = S.b === 'um', hits = ray.intersectObjects(parts.filter(p => p.b !== 'x' && !p.e && (um || p.b !== 'um') && (um || !S.b || p.b === S.b) && (um || S.f === null || p.f === S.f)).map(p => p.m)), top = hits[0]?.object.userData;
+    if (top) {
+      if (um && top.b !== 'um') return null;
+      // Im selben Gebäude bleibt der Stock, sonst gilt der oberste, den man sieht
+      const h = [drag.from, drag.p].map(o => o.b === top.b && hits.find(h => h.object.userData.b === o.b && h.object.userData.f === o.f)).find(Boolean) || hits[0], u = h.object.userData;
+      return { b: u.b, f: u.f, x: h.point.x, y: h.point.z, zone: u.zone || '' };
+    }
+    if ((S.b && !um) || (S.f !== null && !um)) return null;
+    const q = ray.ray.intersectPlane(soil, new THREE.Vector3()), n = um ? 320 : 75;
+    return q && Math.abs(q.x - 55) < n && Math.abs(q.z - 72) < n + 15 ? { b: 'um', f: 0, x: q.x, y: q.z, zone: '' } : null;
+  }
+  function aim(x, y) {
+    const o = under3D(x, y), p = drag.p, say = t => { if (p.s.lastChild.textContent !== t) { p.s.lastChild.textContent = t; p.w = 0; kick(); } };
+    if (!o) return say(S.b && S.b !== 'um' ? `Nur in ${S.f === null ? BLD[S.b] : spotName(S.b, S.f)}` : 'Hier geht es nicht');
+    drag.to = o; p.at = null; p.b = o.b; p.f = o.f; p.v = new THREE.Vector3(o.x, yOf(o.f, o.b) + TH + 1, o.y);
+    const n = P.find(p => p.z === o.zone)?.name, t = o.b === 'um' ? n || 'Draussen' : n ? `${n} · ${FL(o.f)}` : spotName(o.b, o.f);
+    say(t); kick();
+  }
+  function lift(p, x, y) {
+    hold = 0; if (!pins.includes(p)) return; still(); moved = 99;
+    if (!p.mv) { p.s.lastChild.textContent = `Nur ${p.by} kann das verschieben`; p.w = 0; kick(); setTimeout(() => showMeets(lastMeets), 2500); return; }
+    try { navigator.vibrate?.(15); } catch {}
+    drag = { p, from: { b: p.b, f: p.f }, to: null, x, y }; p.s.classList.add('lift'); p.s.lastChild.textContent = 'Zieh mich an den neuen Ort'; p.w = 0; kick();
+  }
+
   // Drehen, zoomen, antippen
   const pt = new Map(); let moved = 0, two = null, seen = 0, fresh = false;
   // Eine laufende Fahrt endet dort, wo der Finger sie anhält
@@ -661,17 +695,21 @@ function start3D() {
   const push = (o, now) => { const dt = Math.max(4, now - seen) / 1000, w = Math.min(1, dt * 25); seen = now; for (const a in vel) vel[a] += ((o[a] || 0) / dt - vel[a]) * w; };
   // Zwei Finger: Mitte, Abstand und Winkel
   const pair = () => { const [a, b] = [...pt.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, n: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
+  cv.oncontextmenu = e => e.preventDefault(); // langer Druck auf Android
   cv.onpointerdown = e => {
-    if (pt.size > 1) return;
+    if (pt.size > 1 || drag) return;
     cv.setPointerCapture(e.pointerId); pt.set(e.pointerId, [e.clientX, e.clientY]); if (pt.size === 1) { moved = 0; fresh = true; }
     still(); seen = e.timeStamp; two = pt.size === 2 ? pair() : null;
+    drop(); const p = pt.size === 1 && e.button === 0 && pinAt(e.clientX, e.clientY); slack = p ? 14 : 6;
+    if (p) hold = setTimeout(() => lift(p, ...(pt.get(e.pointerId) || [e.clientX, e.clientY])), 420);
   };
   cv.onpointermove = e => {
     const o = pt.get(e.pointerId); if (!o) return;
     const dx = e.clientX - o[0], dy = e.clientY - o[1]; if (!dx && !dy) return;
     pt.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy);
+    if (drag) { if (drag.to || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) aim(e.clientX, e.clientY); return; }
     if (pt.size === 1) {
-      if (moved <= 6) return;
+      if (moved <= slack) return; drop();
       take(); const p = g.pitch; g.yaw -= dx * .0075; g.pitch += dy * .006; lim(); push({ yaw: -dx * .0075, pitch: g.pitch - p }, e.timeStamp);
     } else {
       // Die Karte bleibt unter den Fingern: verschieben, zoomen und drehen zusammen
@@ -681,12 +719,16 @@ function start3D() {
     }
     kick();
   };
-  const ray = new THREE.Raycaster();
   const end = e => {
-    if (!pt.delete(e.pointerId)) return; two = null;
+    if (!pt.delete(e.pointerId)) return; two = null; drop();
+    if (drag) {
+      const { p, to } = drag; drag = null; still();
+      if (to && e.type === 'pointerup') dispatchEvent(new CustomEvent('pinmove', { detail: { id: p.id, ...to } }));
+      showMeets(lastMeets); return;
+    }
     // Finger vor dem Loslassen angehalten oder zweiter Finger noch auf der Karte: nicht gleiten
-    if (calm || pt.size || moved <= 6 || e.timeStamp - seen > 60) still(); else kick();
-    if (e.type !== 'pointerup' || moved > 6 || pt.size) return;
+    if (calm || pt.size || moved <= slack || e.timeStamp - seen > 60) still(); else kick();
+    if (e.type !== 'pointerup' || moved > slack || pt.size) return;
     const r = cv.getBoundingClientRect(), tx = e.clientX - r.left, ty = e.clientY - r.top;
     const pin = pins.find(p => p.up && tx > p.box[0] - 4 && tx < p.box[0] + p.box[2] + 4 && ty > p.box[1] - 4 && ty < p.box[1] + p.box[3] + 8);
     if (pin) { dispatchEvent(new CustomEvent('pin', { detail: pin.id })); return; }

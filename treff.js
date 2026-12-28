@@ -12,17 +12,17 @@ const TREFF = (() => {
   const key = id => 't' + id.slice(0, 10), short = s => String(s || '').slice(0, 8), same = (a, b) => a.toLowerCase() === b.toLowerCase();
   const sub = id => subs.find(s => s.id === id), inSub = (s, p) => s.m.some(([i, n]) => (p.pid && i === short(p.pid)) || same(n, p.name));
   const self = () => ({ pid: window.GROUP.pid, name: window.GROUP.name }), forMe = m => m.m ? m.own || inSub(m, self()) : !m.g || m.own || !sub(m.g) || inSub(sub(m.g), self());
-  const spot = m => P.find(p => p.slug === m.z), site = m => { const p = spot(m), b = p ? Z[p.z].b : m.b, f = p ? Z[p.z].f : m.f; return b ? f === null ? `${BLD[b]}, Stock unbekannt` : spotName(b, f) : 'draussen'; };
-  const place = m => spot(m)?.name || `Bei ${m.own ? 'dir' : m.n}`;
+  const spot = m => P.find(p => p.slug === m.z), site = m => { const p = spot(m), b = p ? Z[p.z].b : m.b, f = p ? Z[p.z].f : m.f; return b === 'um' && !p ? 'Draussen' : b ? f === null ? `${BLD[b]}, Stock unbekannt` : spotName(b, f) : 'draussen'; };
+  const place = m => spot(m)?.name || (m.p ? site(m) : '') || `Bei ${m.own ? 'dir' : m.n}`;
   const left = m => { const n = Math.round((m.at - Date.now()) / 6e4); return n < 0 ? `seit ${-n} Min.` : n < 1 ? 'jetzt' : n < 60 ? `in ${n} Min.` : dayOf(m.at) === dayOf(Date.now()) ? `in ${Math.floor(n / 60)} Std.${n % 60 ? ` ${n % 60} Min.` : ''}` : DAYS[dayOf(m.at)]; };
 
   // Neuer Stand aus der Gruppe
   function update() {
     const all = window.GROUP?.on ? window.GROUP.extras() : [], s = JSON.stringify(all); if (s === sig) return badge(); sig = s;
     subs = all.filter(e => e.kg).map(e => ({ id: e.id, own: e.own, ...e.kg })).sort((a, b) => a.name.localeCompare(b.name));
-    meets = all.filter(e => e.tp && e.tp.at > Date.now() - 36e5).map(e => ({ id: e.id, own: e.own, n: e.n, k: key(e.id), ...e.tp })).filter(m => !m.m || forMe(m)).sort((a, b) => a.at - b.at);
-    PLAN.meet(meets.map(m => ({ k: m.k, d: dayOf(m.at), a: clock(m.at), b: dayOf(m.at + 9e5) === dayOf(m.at) ? clock(m.at + 9e5) : '', t: m.t || `Treffen: ${place(m)}`, slug: m.z, meet: true })));
-    showMeets(meets.map(m => { const p = spot(m); return { id: m.id, mine: forMe(m), soon: m.at - Date.now() < 18e5, t: m.t || 'Treffpunkt', sub: `${clock(m.at)} · ${m.m ? 'nur ihr' : sub(m.g)?.name || 'alle'}`, z: p?.z, b: p ? Z[p.z].b : m.b, f: p ? Z[p.z].f : m.f, x: m.x, y: m.y }; }));
+    meets = all.filter(e => e.tp && e.tp.at > Date.now() - 36e5).map(e => ({ id: e.id, own: e.own, n: e.n, k: key(e.id), ...e.tp, ...(e.tp.p === 2 && { b: 'um', f: 0 }) })).filter(m => !m.m || forMe(m)).sort((a, b) => a.at - b.at);
+    PLAN.meet(meets.map(m => ({ k: m.k, d: dayOf(m.at), a: clock(m.at), b: dayOf(m.at + 9e5) === dayOf(m.at) ? clock(m.at + 9e5) : '', t: m.t || `Treffen: ${place(m)}`, slug: m.z, meet: true, r: m.p ? Math.abs(Math.round(m.x * 977 + m.y * 131)) % 30000 : 0 })));
+    showMeets(meets.map(m => { const p = spot(m); return { id: m.id, mine: forMe(m), soon: m.at - Date.now() < 18e5, t: m.t || 'Treffpunkt', sub: `${clock(m.at)} · ${m.m ? 'nur ihr' : sub(m.g)?.name || 'alle'}`, z: p?.z, b: p ? Z[p.z].b : m.b, f: p ? Z[p.z].f : m.f, x: m.x, y: m.y, mv: m.own || window.GROUP.boss, by: m.n }; }));
     badge(); if (S.sel) draw(false); dispatchEvent(new Event('meets'));
   }
   // Punkt an der Navigation: ein Treffpunkt für dich, den du noch nicht gesehen hast
@@ -36,7 +36,7 @@ const TREFF = (() => {
   }
   const NEW = z => `<button class="bt q" data-tr="new"${z ? ` data-z="${z}"` : ''}>${z ? 'Hier treffen' : 'Treffpunkt abmachen'}</button>`;
   // Für die Seite "Gruppe": zuerst, was dich angeht
-  function html() { const a = meets.filter(forMe), b = meets.filter(m => !forMe(m)); return `<h2>Treffpunkte</h2>${a.map(card).join('')}${b.length ? `<h3 class="tr3">Andere Kleingruppen</h3>${b.map(card).join('')}` : ''}${NEW()}`; }
+  function html() { const a = meets.filter(forMe), b = meets.filter(m => !forMe(m)); return `<h2>Treffpunkte</h2>${a.map(card).join('')}${known.has('mv') || !meets.some(m => m.own) ? '' : '<p class="tx sm mvh">Verschieben: Schild auf der Karte lang drücken und ziehen.</p>'}${b.length ? `<h3 class="tr3">Andere Kleingruppen</h3>${b.map(card).join('')}` : ''}${NEW()}`; }
   const at = p => window.GROUP?.on ? `${meets.filter(m => m.z === p.slug).map(card).join('')}${NEW(p.slug)}` : '';
   const list = () => meets.filter(m => forMe(m) || PLAN.who(m.k).some(p => p.name === 'Du'));
 
@@ -111,21 +111,38 @@ ${err}<div class="end"><button class="bt">Abmachen</button></div>`;
     if (t === 'edit') { keep(); const s = sub(F.g); F.sub = { id: s.id, name: s.name, m: s.m }; paintForm(); }
     if (t === 'back') { F.sub = null; F.err = ''; paintForm(); }
     if (t === 'gone') { window.GROUP.drop(F.sub.id); F.sub = null; F.g = ''; update(); paintForm(); }
-    if (t === 'off') { if (sure !== id) sure = id; else { sure = ''; const m = meets.find(m => m.id === id); if (m && m.at > Date.now()) notify(m, true); window.GROUP.drop(id); update(); } if (S.sel) draw(false); else if (S.view === 'gruppe') dispatchEvent(new Event('meets')); }
+    if (t === 'off') { if (sure !== id) sure = id; else { sure = ''; if (back?.id === id) { tell = null; flush(); } const m = meets.find(m => m.id === id); if (m && m.at > Date.now()) notify(m, true); window.GROUP.drop(id); update(); } if (S.sel) draw(false); else if (S.view === 'gruppe') dispatchEvent(new Event('meets')); }
     if (t === 'go') go(id);
   });
   // Meldung an alle, die der Treffpunkt angeht und die Meldungen eingeschaltet haben
-  function notify(m, off) {
+  function notify(m, off, moved) {
     const s = m.m ? m : sub(m.g), to = window.GROUP.members().filter(p => p.ps && (!s || inSub(s, p))).map(p => p.ps), d = dayOf(m.at), day = d === dayOf(Date.now()) ? 'Heute' : d === dayOf(Date.now()) + 1 ? 'Morgen' : DAYS[d];
-    PUSH.tell(to, { t: `${off ? 'Abgesagt' : 'Treffpunkt'}: ${m.t || place(m)}`, b: [`${day}, ${clock(m.at)}`, m.t ? place(m) : '', m.z ? site(m) : ''].filter(Boolean).join(' · ') + (off ? '' : `. Von ${window.GROUP.name}`), g: m.k, u: '#gruppe', ...(off && { x: 1 }) }, Math.max(600, (m.at - Date.now()) / 1000));
+    PUSH.tell(to, { t: `${off ? 'Abgesagt' : moved ? 'Verschoben' : 'Treffpunkt'}: ${m.t || place(m)}`, b: [`${day}, ${clock(m.at)}`, m.t ? place(m) : '', m.z ? site(m) : ''].filter(Boolean).join(' · ') + (off ? '' : `. Von ${window.GROUP.name}`), g: m.k, u: '#gruppe', ...(off && { x: 1 }) }, Math.max(600, (m.at - Date.now()) / 1000));
   }
   const go = id => {
     const m = meets.find(m => m.id === id), p = m && spot(m); if (!m) return;
     if (p) { if (S.sel !== p) select(p); return; }
-    S.sel = null; if (S.view === 'programm') { S.from = ''; view('karte'); hash(''); } S.b = m.b; S.f = m.f; draw(); frame();
+    S.sel = null; if (S.view === 'programm') { S.from = ''; view('karte'); hash(''); } const out = m.b === 'um'; S.b = out && Math.abs(m.x - 55) < 75 && Math.abs(m.y - 72) < 90 ? '' : m.b; S.f = out ? null : m.f; draw(); frame();
   };
   // Pin auf der Karte angetippt
   addEventListener('pin', e => { const m = meets.find(m => m.id === e.detail); if (m && !m.z && S.view !== 'gruppe') { S.from = ''; view('gruppe'); hash(''); } else go(e.detail); });
+  // Pin auf der Karte verschoben. Draussen (p: 2) steht b auf h1, damit ältere Versionen der App den Eintrag lesen können.
+  // Die Meldung geht erst hinaus, wenn «Rückgängig» nicht mehr dasteht
+  const pack = (m, o) => ({ at: m.at, t: m.t, g: m.g, o: m.o, ...(m.m && { m: m.m }), v: Date.now(), z: o.z || '', ...(Number.isFinite(o.x) && { b: o.b === 'um' ? 'h1' : o.b, f: o.f, x: Math.round(o.x * 10) / 10, y: Math.round(o.y * 10) / 10 }), ...(o.p && { p: o.p }) });
+  const und = $('und'); let late = 0, tell = null, back = null;
+  const flush = () => { clearTimeout(late); und.hidden = true; back = null; const f = tell; tell = null; f?.(); };
+  addEventListener('pinmove', e => {
+    const { id, b, f, x, y, zone } = e.detail, m = meets.find(m => m.id === id); if (!m || !(m.own || window.GROUP.boss)) return;
+    const z = !zone ? '' : spot(m)?.z === zone ? m.z : P.find(p => p.z === zone)?.slug || '';
+    if (tell && back?.id !== id) flush();
+    clearTimeout(late); const first = back?.tp || pack(m, m);
+    window.GROUP.post(id, { tp: pack(m, { z, b, f, x, y, p: b === 'um' ? 2 : 1 }) });
+    known.add('mv'); try { localStorage.setItem(SEEN, JSON.stringify([...known].slice(-80))); } catch {}
+    update(); const n = meets.find(m => m.id === id); back = { id, tp: first }; tell = () => { if (n && n.at > Date.now()) notify(n, false, true); };
+    und.firstChild.textContent = n && spot(n) ? `Neu: ${place(n)}, ${site(n)}` : `Neu: ${n ? site(n) : ''}`; und.hidden = false; late = setTimeout(flush, 7000);
+  });
+  und.lastChild.onclick = () => { clearTimeout(late); und.hidden = true; if (back) { window.GROUP.post(back.id, { tp: { ...back.tp, v: Date.now() } }); update(); } back = tell = null; };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && tell) flush(); });
   addEventListener('view', badge); setInterval(update, 30000);
   const mySubs = () => subs.filter(s => inSub(s, self()));
   return { update, html, at, list, card, mySubs };
