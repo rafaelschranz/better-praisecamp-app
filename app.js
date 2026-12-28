@@ -541,7 +541,7 @@ function start3D() {
     let late = false;
     if (me.visible) { const v = me.position.clone().project(cam); dot.style.transform = `translate(${((v.x + 1) / 2 * W - 11).toFixed(1)}px,${((1 - v.y) / 2 * F - 11).toFixed(1)}px)`; }
     // Platz für die Knöpfe freihalten
-    const used = [[12, H - 70, 250], [12, H - 52, 250]], right = 4, taken = [], dots = [];
+    const used = S.b === 'um' ? [[W - 66, H - 66, 60], [W - 66, H - 40, 60]] : [[12, H - 70, 250], [12, H - 52, 250]], right = 4, taken = [], dots = [];
     if (me.visible) { const v = me.position.clone().project(cam); dots.push([(v.x + 1) / 2 * W, (1 - v.y) / 2 * F]); }
     for (const p of pals) {
       const v = p.v.clone().project(cam), here = (!S.b || p.b === S.b) && (S.f === null || p.f === S.f), t = here && S.f !== null ? p.name : `${p.name} · ${p.at}`, em = p.s.lastChild;
@@ -581,6 +581,13 @@ function start3D() {
         if (!(l.up && l.at && free(l.at, 0))) l.at = v.z < 1 && [[0, 0], [0, -26], [0, 26], [44, 0], [-44, 0], [44, -26], [-44, -26], [44, 26], [-44, 26], [84, 0], [-84, 0], [84, -26], [-84, -26], [84, 26], [-84, 26]].find(q => free(q, l.up ? 4 : 0));
         vis = !!l.at;
         if (vis) { const x = ax + l.at[0], y = ay + l.at[1]; used.push([x, y, w]); l.s.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
+      } else if (vis && S.b === 'um' && l.k === 'z') { // Läden liegen eng beieinander: Name neben dem Block, side in NEAR sagt, wo zuerst
+        const v = new THREE.Vector3(l.v.x, 3, l.v.z - 8).project(cam), w = l.w || (l.w = l.s.offsetWidth), ax = (v.x + 1) / 2 * W - w / 2, ay = (1 - v.y) / 2 * F - 13, d = w / 2 + 11;
+        const free = ([dx, dy], pad) => { const x = ax + dx, y = ay + dy; return x > 4 && x + w < W - right && y > 0 && y < H - 26 && !used.some(r => x < r[0] + r[2] + 2 + pad && r[0] < x + w + 2 + pad && y < r[1] + 26 + pad && r[1] < y + 26 + pad); };
+        const at = [...(NEAR[l.z.id].side === 'u' ? [[0, 26], [d, 26]] : NEAR[l.z.id].side === 'r' ? [[d, 0], [d, -12]] : []), [-d, 0], [d, 0], [-d, 12], [d, -12], [d, 12], [-d, -12], [0, 26], [0, -26], [d, -26], [d, 26], [0, 0]], o = l.up && l.oi >= 0 && free(at[l.oi], 0) ? l.oi : -1, i = v.z < 1 ? at.findIndex((q, i) => i === o || free(q, 8)) : -1;
+        l.oi = i >= 0 ? i : at.findIndex(q => free(q, 0)); l.at = v.z < 1 && at[l.oi];
+        vis = !!l.at;
+        if (vis) { const x = ax + l.at[0], y = ay + l.at[1]; l.x2 = x + w / 2; l.y2 = y + 13; l.o = 0; l.e = 0; used.push([x, y, w]); l.s.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
       } else if (vis) {
         const v = l.v.clone().project(cam), w = l.w || (l.w = l.s.offsetWidth), h = 26;
         // Das Label deckt immer seinen Ort. Am Rand rückt es nur so weit, dass es ihn noch berührt; ist der Ort nicht im Bild, verschwindet es.

@@ -31,18 +31,18 @@ const ZONES=[
 ["mcd", "um", 0, "Schwarzwaldallee 183", []],
 ["bk", "um", 0, "Centralbahnplatz 10", []],
 ["migros", "um", 0, "Untere Rebgasse 11", []],
-["kebab", "um", 0, "Claragraben 76", []],
-["klara", "um", 0, "Clarastrasse 13", []]
+["klara", "um", 0, "Clarastrasse 13", []],
+["kebab", "um", 0, "Claragraben 76", []]
 ];
 // Läden in der Umgebung ("um"): Lage auf dem Plan (aus den amtlichen Adresskoordinaten), Adresse, Weg ab Messeplatz (Luftlinie mal 1,3)
 const NEAR={
 coop: { at: [-11.1, 94.8], to: "Clarastrasse 41, 4058 Basel", way: "Etwa 5 Minuten zu Fuss" },
-pronto: { at: [216.8, 39.7], to: "Schwarzwaldallee 200, 4058 Basel", way: "Etwa 10 Minuten zu Fuss" },
-mcd: { at: [204.4, 60.9], to: "Schwarzwaldallee 183, 4058 Basel", way: "Etwa 9 Minuten zu Fuss" },
+pronto: { at: [216.8, 39.7], side: "u", to: "Schwarzwaldallee 200, 4058 Basel", way: "Etwa 10 Minuten zu Fuss" },
+mcd: { at: [204.4, 60.9], side: "r", to: "Schwarzwaldallee 183, 4058 Basel", way: "Etwa 9 Minuten zu Fuss" },
 bk: { at: [-232.3, 248.1], to: "Centralbahnplatz 10, 4051 Basel", way: "Etwa 20 Minuten zu Fuss" },
-migros: { at: [-110.2, 90.8], to: "Untere Rebgasse 11, 4058 Basel", way: "Etwa 10 Minuten zu Fuss" },
+migros: { at: [-110.2, 90.8], side: "u", to: "Untere Rebgasse 11, 4058 Basel", way: "Etwa 10 Minuten zu Fuss" },
 kebab: { at: [-73.7, 95.0], to: "Claragraben 76, 4058 Basel", way: "Etwa 9 Minuten zu Fuss" },
-klara: { at: [-52.8, 98.4], to: "Clarastrasse 13, 4058 Basel", way: "Etwa 7 Minuten zu Fuss" }
+klara: { at: [-52.8, 98.4], side: "r", to: "Clarastrasse 13, 4058 Basel", way: "Etwa 7 Minuten zu Fuss" }
 };
 // Einzelne Punkte ohne eigene Fläche, Lage auf dem Plan
 const POINT={ mplatz: [42.75, 116.75] };
