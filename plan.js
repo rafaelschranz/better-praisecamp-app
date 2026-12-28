@@ -47,6 +47,8 @@ const PLAN = (() => {
     // Für die Erinnerungen in push.js
     has: k => mine.has(k), item: k => ITEMS.get(k),
     picked: () => [...mine].map(k => ITEMS.get(k)).filter(Boolean),
+    // Feste Pflicht aus dem Camp-Programm (countdown.js), die Pflicht-Treffpunkte kennt treff.js
+    must: () => [...ITEMS.values()].filter(x => x.must && !x.meet),
     // Nur was noch kommt, höchstens 60 Einträge
     get pack() { return [...mine].filter(k => ITEMS.has(k) && open(ITEMS.get(k))).slice(-60).join('.'); },
     group(self, others) { const s = JSON.stringify([self, others.map(f => [f.name, f.color, [...f.p]])]); if (s === this.last) return; this.last = s; me = self; friends = others; tell(); }

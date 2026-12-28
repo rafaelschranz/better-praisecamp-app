@@ -36,7 +36,7 @@ const PUSH = (() => {
   async function sync() {
     if (busy) return later();
     if (!on() || (window.GROUP?.on && !window.GROUP.ready)) return;
-    const list = [...PLAN.picked(), ...TREFF.must()].map(x => ({ x, t: start(x) - EARLY + (x.r || 0) })).filter(x => x.t > Date.now()).sort((a, b) => a.t - b.t).slice(0, 80);
+    const list = [...PLAN.picked(), ...PLAN.must(), ...TREFF.must()].map(x => ({ x, t: start(x) - EARLY + (x.r || 0) })).filter(x => x.t > Date.now()).sort((a, b) => a.t - b.t).slice(0, 80);
     const sig = JSON.stringify([D.sub[0], list.map(({ x, t }) => [x.k, t])]); if (sig === D.sig) return;
     busy = true; const me = D;
     try {
