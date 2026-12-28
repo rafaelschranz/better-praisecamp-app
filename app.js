@@ -122,9 +122,9 @@ function draw(top = true) {
   if (top) $('pan').scrollTop = 0;
   paint();
 }
-// Navigation: vier Bereiche (Karte, Programm, Gruppe, Einstellungen), dazu jeder Ort mit eigener Adresse.
+// Navigation: fünf Bereiche (Karte, Programm, Fotos, Gruppe, Einstellungen), dazu jeder Ort mit eigener Adresse.
 // Jeder Schritt kommt in den Verlauf, damit "Zurück" vom Handy dorthin führt, wo du warst.
-const VIEWS = ['karte', 'programm', 'gruppe', 'einstellungen'], FORMER = { countdown: 'programm', freunde: 'gruppe' };
+const VIEWS = ['karte', 'programm', 'fotos', 'gruppe', 'einstellungen'], FULL = { programm: ['cd', 'Programm'], fotos: ['fo', 'Fotos'], einstellungen: ['set', 'Einstellungen'] }, FORMER = { countdown: 'programm', freunde: 'gruppe' };
 function hash(s, swap) {
   s ||= S.view === 'karte' ? '' : S.view; if (location.hash === (s ? '#' + s : '')) return;
   try { history[swap ? 'replaceState' : 'pushState']({ from: S.from }, '', s ? '#' + s : location.pathname + location.search); } catch {}
@@ -134,8 +134,8 @@ function shut() { if (S.sel && before) [S.b, S.f] = before; S.sel = before = nul
 function view(v) {
   openUp(); const come = S.view !== v; S.view = v; S.pals = v === 'gruppe';
   if (S.pals) { shut(); if (come) { S.b = ''; S.f = null; } S.cat = ''; S.q = $('q').value = ''; }
-  const full = v === 'programm' || v === 'einstellungen'; // ohne Karte
-  document.body.classList.toggle('mcd', full); $('set').hidden = v !== 'einstellungen'; document.querySelector('h1').textContent = v === 'einstellungen' ? 'Einstellungen' : v === 'programm' ? 'Programm' : 'PraiseCamp 2026'; document.body.classList.toggle('fr', S.pals); $('cd').hidden = v !== 'programm';
+  const full = v in FULL; // ohne Karte
+  document.body.classList.toggle('mcd', full); for (const [k, [id]] of Object.entries(FULL)) $(id).hidden = v !== k; document.querySelector('h1').textContent = FULL[v]?.[1] || 'PraiseCamp 2026'; document.body.classList.toggle('fr', S.pals);
   $('side').setAttribute('aria-label', S.pals ? 'Gruppe' : 'Orte');
   document.querySelectorAll('#nav button').forEach(b => b.dataset.v === v ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
   if (!full) { draw(); frame(); }
@@ -288,7 +288,7 @@ $('dc').onclick = () => $('dlg').close();
 $('nav').onclick = e => {
   const v = e.target.closest('button')?.dataset.v; if (!v) return;
   // Nochmals auf den gleichen Bereich: zurück an den Anfang
-  if (v === S.view) { if (v === 'programm' || v === 'einstellungen') $(v === 'programm' ? 'cd' : 'set').scrollTo({ top: 0, behavior: 'smooth' }); else { S.cat = ''; S.q = $('q').value = ''; reset(); } return; }
+  if (v === S.view) { if (FULL[v]) $(FULL[v][0]).scrollTo({ top: 0, behavior: 'smooth' }); else { S.cat = ''; S.q = $('q').value = ''; reset(); } return; }
   S.from = ''; view(v); hash(S.sel && v === 'karte' ? S.sel.slug : '');
 };
 addEventListener('popstate', route);

@@ -28,6 +28,13 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 - OwnTracks verschlüsselt mit einem eigenen Schlüssel (NaCl secretbox), den nur die Gruppe kennt. Der Server behält die letzten drei Meldungen, solange die Person ihren Standort zeigt, und verwirft sonst alles.
 - Sparmodus: Wer eine Minute am gleichen Ort bleibt, wird nur noch etwa ein Viertel der Zeit gemessen. Im Programm und ohne Berührung fragt die App seltener nach neuen Standorten. Im Hintergrund misst sie nicht.
 
+## Fotos
+
+- Fotos und Videos ins gemeinsame Immich-Album laden, mit Fortschritt, zwei gleichzeitig und bei Unterbruch von selbst nochmals. Darunter die neusten Aufnahmen, antippen öffnet sie gross.
+- Der Album-Link steht nicht im Code. Jemand aus der Gruppe fügt ihn einmal ein, danach bekommen ihn alle verschlüsselt mit der Gruppe.
+- Immich lässt Abfragen von fremden Seiten nicht zu (kein CORS). Darum leitet `vercel.json` vier Adressen unter `/immich/` an den Server weiter. Der Server steht dort und in `fotos.js` (`HOST`).
+- Grenze: 95 MB pro Datei (Cloudflare vor dem Server).
+
 ## Einstellungen
 
 Standort, Profil, Gruppe (Admin, verlassen) und App (Akku sparen, neuste Version laden) stehen in einem eigenen Bereich.
@@ -64,6 +71,7 @@ Danach http://localhost:8000 öffnen. Die Gruppen brauchen zusätzlich die Funkt
 | `data.js` | Bereiche, Orte mit Öffnungszeiten und Programm |
 | `locate.js` | Standort, Lage und Höhen der Hallen |
 | `group.js` | Gruppe, Verschlüsselung und Abgleich |
+| `fotos.js` | Fotoalbum: Upload, Raster und Grossansicht (Immich 4) |
 | `api/group.js` | Zwischenspeicher für die Gruppen (Vercel Function) |
 | `countdown.js` | Countdown, Programmliste und Notizen |
 | `events.js` | Programmpunkte für den Countdown |

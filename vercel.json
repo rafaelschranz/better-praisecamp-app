@@ -1,5 +1,29 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["fra1"],
-  "functions": { "api/group.js": { "maxDuration": 10 } }
+  "regions": [
+    "fra1"
+  ],
+  "functions": {
+    "api/group.js": {
+      "maxDuration": 10
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/immich/link",
+      "destination": "https://immich.benjamink.ch/api/shared-links/me"
+    },
+    {
+      "source": "/immich/buckets",
+      "destination": "https://immich.benjamink.ch/api/timeline/buckets"
+    },
+    {
+      "source": "/immich/bucket",
+      "destination": "https://immich.benjamink.ch/api/timeline/bucket"
+    },
+    {
+      "source": "/immich/assets",
+      "destination": "https://immich.benjamink.ch/api/assets"
+    }
+  ]
 }
