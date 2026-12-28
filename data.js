@@ -33,10 +33,10 @@ const ZONES=[
 ];
 // Läden in der Umgebung ("um"): Lage auf dem Plan (aus den amtlichen Adresskoordinaten), Adresse, Weg ab Messeplatz (Luftlinie mal 1,3)
 const NEAR={
-coop: { at: [-11.1, 94.8], to: "Clarastrasse 41, 4058 Basel", way: "etwa 5 Minuten zu Fuss" },
-pronto: { at: [216.8, 39.7], to: "Schwarzwaldallee 200, 4058 Basel", way: "etwa 10 Minuten zu Fuss" },
-mcd: { at: [204.4, 60.9], to: "Schwarzwaldallee 183, 4058 Basel", way: "etwa 9 Minuten zu Fuss" },
-bk: { at: [-232.3, 248.1], to: "Centralbahnplatz 10, 4051 Basel", way: "etwa 20 Minuten zu Fuss" }
+coop: { at: [-11.1, 94.8], to: "Clarastrasse 41, 4058 Basel", way: "Etwa 5 Minuten zu Fuss" },
+pronto: { at: [216.8, 39.7], to: "Schwarzwaldallee 200, 4058 Basel", way: "Etwa 10 Minuten zu Fuss" },
+mcd: { at: [204.4, 60.9], to: "Schwarzwaldallee 183, 4058 Basel", way: "Etwa 9 Minuten zu Fuss" },
+bk: { at: [-232.3, 248.1], to: "Centralbahnplatz 10, 4051 Basel", way: "Etwa 20 Minuten zu Fuss" }
 };
 // Einzelne Punkte ohne eigene Fläche, Lage auf dem Plan
 const POINT={ mplatz: [42.75, 116.75] };

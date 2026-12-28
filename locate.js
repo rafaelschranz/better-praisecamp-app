@@ -41,7 +41,11 @@ let LOC;
   const PLANS = 'better-praisecamp-planes', PRE = { h1: { 0: 0, 2: 1, 3: 2 } };
   let own = {}; try { own = JSON.parse(localStorage.getItem(PLANS)) || {}; } catch {}
   const group = {}, plane = (b, l) => own[b]?.[l] ?? group[b]?.[l] ?? PRE[b]?.[l] ?? null;
-  const save = () => store(KEY, JSON.stringify({ b: M.b, f: M.f, o: M.off, c: M.cal, r: M.refs, t: Date.now() }));
+  const save = () => store(KEY, JSON.stringify({ b: M.b, f: M.f, o: M.off, c: M.cal, r: M.refs, t: Date.now(), hand }));
+  // Von Hand gewählter Stock mit Ort und Zeit. Er gilt drei Stunden, auch nach dem Neustart der App und wenn die Messung
+  // schwankt, und so lange fragt die App nicht nochmals. Nur wer sich nach einer halben Stunde deutlich bewegt hat, wird wieder gefragt.
+  let hand = null;
+  const held = () => { if (!hand || hand.b !== M.b || !M.fix) return false; const n = Date.now() - hand.t; return n < 108e5 && (n < 18e5 || Math.hypot(M.fix.p[0] - hand.p[0], M.fix.p[1] - hand.p[1]) * GEO.m < Math.max(60, M.fix.acc + hand.a)); };
   // Mittlere Höhe der letzten 15 Sekunden, einzelne Ausreisser zählen so nicht
   const height = () => { M.hs = M.hs.filter(x => Date.now() - x.t < 15000); const a = M.hs.map(x => x.h).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
   // Erwartete Messung in einem Stock. Bestätigte Stöcke zählen mit ihrer echten Höhe, die anderen mit dem geschätzten
@@ -69,14 +73,14 @@ let LOC;
     const x = M.fix; if (!x) return;
     const at = Object.keys(FOOT).map(b => ({ b, ...nearest(x.p, FOOT[b]) })).sort((a, b) => a.d - b.d), cur = at.find(a => a.b === M.b), was = [M.b, M.f];
     // Halle: nach der Lage. Eine von Hand gewählte gilt, bis du deutlich woanders bist.
-    if (!cur || cur.d > (M.lock ? Math.max(25, x.acc) : Math.max(15, x.acc * .6))) {
+    const firm = held(); if (!cur || cur.d > (M.lock || firm ? Math.max(40, x.acc) : Math.max(15, x.acc * .6))) {
       const b = at[0].d <= Math.max(10, Math.min(x.acc, 80) * .8) ? at[0].b : '';
       if (b === M.b) calm('b');
-      else if (!M.t || settled('b', b, 4000)) { calm('b'); calm('f'); Object.assign(M, { b, f: null, lock: false, pend: false, t: Date.now(), hs: M.hs.slice(-3) }); }
+      else if (!M.t || settled('b', b, firm ? 15000 : 4000)) { calm('b'); calm('f'); Object.assign(M, { b, f: null, lock: false, pend: false, t: Date.now(), hs: M.hs.slice(-3) }); }
     } else calm('b');
     M.t ||= Date.now();
     // Stock: nach der Höhe
-    const h = height();
+    const h = height(), keep = held(); if (keep && M.f === null) M.f = hand.f;
     if (!M.b) calm('f');
     else if (M.pend) { // gerade von Hand gewählt: gilt sofort, Ebene und Höhe richten sich danach
       const late = Date.now() - M.picked > 60000;
@@ -87,16 +91,17 @@ let LOC;
     }
     else if (Number.isInteger(x.floor) && plane(M.b, x.floor) in LEVEL[M.b]) {
       const f = plane(M.b, x.floor), sure = own[M.b]?.[x.floor] !== undefined || group[M.b]?.[x.floor] !== undefined;
-      if (M.f === null || (f !== M.f && settled('f', f, 4000))) { calm('f'); M.f = f; M.sure = sure; } else if (f === M.f) { calm('f'); M.sure ||= sure; }
+      if (M.f === null || (f !== M.f && settled('f', f, keep ? 20000 : 4000))) { calm('f'); M.f = f; M.sure = sure; } else if (f === M.f) { calm('f'); M.sure ||= sure; }
     }
-    else if (h !== null) {
+    else if (h !== null && (!keep || x.altAcc <= 10)) {
       const f = guess(M.b, h);
       if (M.f === null) { M.f = f; M.sure = known(); }
-      else if (f !== M.f && Math.abs(h - level(M.b, M.f)) > Math.abs(level(M.b, f) - level(M.b, M.f)) / 2 + 1.2) { if (settled('f', f, 6000)) { calm('f'); M.f = f; M.sure = known(); } }
+      else if (f !== M.f && Math.abs(h - level(M.b, M.f)) > Math.abs(level(M.b, f) - level(M.b, M.f)) / 2 + 1.2) { if (settled('f', f, keep ? 20000 : 6000)) { calm('f'); M.f = f; M.sure = known(); } }
       else { calm('f'); if (f === M.f && known()) M.sure = true; }
     }
+    if (keep && M.f === hand.f) M.sure = true;
     // Seit 20 Minuten weder Höhe noch Ebene: Der Stock kann längst ein anderer sein
-    if (M.b && M.sure && h === null && !Number.isInteger(x.floor) && Date.now() - M.picked > 12e5) M.sure = false;
+    if (M.b && M.sure && !keep && h === null && !Number.isInteger(x.floor) && Date.now() - M.picked > 12e5) M.sure = false;
     const pos = M.b ? nearest(x.p, FOOT[M.b]).p : x.p;
     M.pos = pos;
     showMe({ x: pos[0], y: pos[1], b: M.b, f: M.b && M.f !== null ? M.f : 0, r: Math.min(x.acc, 150) / GEO.m });
@@ -132,7 +137,7 @@ let LOC;
       if (!open) {
         o += chip('ed', 1, 'Ändern', false);
         // Unsicher: gleich zum Antippen anbieten, das gleicht die Messung für die nächsten Stunden ab
-        if (M.b && !M.sure && M.f !== null) o += `<p class="ask">In welchem Stock bist du?</p>${floors()}`;
+        if (M.b && !M.sure && M.f !== null && !held()) o += `<p class="ask">In welchem Stock bist du?</p>${floors()}`;
       }
       else {
         o += `<div class="rw" role="group" aria-label="Halle">${Object.entries(BLD).filter(([b]) => b !== 'um').map(([b, t]) => chip('mb', b, t, b === M.b)).join('')}</div>`;
@@ -159,7 +164,7 @@ let LOC;
     if (nap) { if (t >= nap) wake(); return; }
     if (!M.fix) return;
     const p = M.fix.p; if (!spot || spot.b !== M.b || spot.f !== M.f || Math.hypot(p[0] - spot.p[0], p[1] - spot.p[1]) * GEO.m > Math.max(15, M.fix.acc * .6)) spot = { p, b: M.b, f: M.f, t };
-    const open = k => M.wait[k] && t - M.wait[k].t < 15000; // ein Wechsel, der noch bestätigt wird
+    const open = k => M.wait[k] && t - M.wait[k].t < 25000; // ein Wechsel, der noch bestätigt wird
     if (M.edit || open('f') || open('b') || t - M.picked < STILL || t - woke < LOOK) return;
     if (away && !LOC.shared) rest(Infinity); // im Programm braucht es den Standort nur für die Gruppe
     else if (t - spot.t > STILL) rest(t + (away ? 120000 : 60000));
@@ -186,6 +191,7 @@ let LOC;
         // Gemerkt für einige Stunden: Abgleich der Höhe und, falls die Höhe fehlt, der Stock
         let old = null; try { old = JSON.parse(localStorage.getItem(KEY)); } catch {}
         if (old && Math.abs(old.o) <= 40 && old.c && Date.now() - old.c < VALID) { M.off = old.o; M.cal = old.c; M.refs = old.r || {}; }
+        if (old?.hand && old.hand.f in (LEVEL[old.hand.b] || {}) && Array.isArray(old.hand.p)) hand = old.hand;
         if (!old || Date.now() - old.t > 108e5) old = null;
         update();
         if (old && old.b === M.b && M.b && M.f === null && old.f in LEVEL[M.b]) { M.f = old.f; M.sure = false; update(); }
@@ -225,7 +231,7 @@ let LOC;
     if (d.ed) { M.edit = true; M.quiet = false; }
     if (d.mb && d.mb !== M.b) { calm('b'); calm('f'); Object.assign(M, { b: d.mb, f: null, lock: true, pend: false, t: Date.now(), edit: true }); }
     // Der angetippte Stock gleicht die Höhenmessung ab, danach geht es automatisch weiter
-    if (d.mf) { calm('f'); Object.assign(M, { f: +d.mf, sure: true, pend: true, picked: Date.now(), edit: false }); save(); }
+    if (d.mf) { calm('f'); Object.assign(M, { f: +d.mf, sure: true, pend: true, picked: Date.now(), edit: false }); if (M.fix) hand = { b: M.b, f: M.f, p: M.fix.p, a: M.fix.acc, t: Date.now() }; save(); }
     if (M.fix) { update(); if (!d.ed) go(); }
     card();
   };

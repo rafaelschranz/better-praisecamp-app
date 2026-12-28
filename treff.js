@@ -123,5 +123,6 @@ ${F.g === '@' ? F.all.length > 1 ? `<fieldset class="who"><legend>Mit wem</legen
   // Pin auf der Karte angetippt
   addEventListener('pin', e => { const m = meets.find(m => m.id === e.detail); if (m && !m.z && S.view !== 'gruppe') { S.from = ''; view('gruppe'); hash(''); } else go(e.detail); });
   addEventListener('view', badge); setInterval(update, 30000);
-  return { update, html, at, list, card };
+  const mySubs = () => subs.filter(s => inSub(s, self()));
+  return { update, html, at, list, card, mySubs };
 })();
