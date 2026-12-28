@@ -63,7 +63,7 @@ const TREFF = (() => {
   function when() {
     const n = first(), at = stamp(F.d, F.t);
     return `<p class="qk days">${Object.keys(DAYS).filter(d => +d >= n).map(d => `<button type="button" data-tr="day" data-d="${d}" aria-pressed="${+d === F.d}">${+d === n ? 'Heute' : +d === n + 1 ? 'Morgen' : DAYS[d]}</button>`).join('')}</p>
-<div class="clk"><button type="button" data-tr="min" data-m="-5" aria-label="5 Minuten früher">−</button><div><b>${F.t}</b><small>${until(at)}</small><input id="tt" type="time" aria-label="Zeit" required value="${F.t}"></div><button type="button" data-tr="min" data-m="5" aria-label="5 Minuten später">+</button></div>
+<div class="clk"><button type="button" data-tr="min" data-m="-5" aria-label="5 Minuten früher">−</button><div><b>${F.t}</b><small>${until(at)}</small><input id="tt" type="time" aria-label="Zeit" value="${F.t}"></div><button type="button" data-tr="min" data-m="5" aria-label="5 Minuten später">+</button></div>
 <p class="qk">${[[0, 'Jetzt'], [15, '15 Min.'], [30, '30 Min.'], [60, '1 Std.']].map(([m, t]) => `<button type="button" data-tr="soon" data-m="${m}" aria-pressed="${at === quick(m)}">${t}</button>`).join('')}</p>`;
   }
   // Wiederholen: w '' einmal, 'all' jeden Tag bis zum Lagerende, 'pick' einzelne Tage (x). Der erste Tag ist immer der gewählte
@@ -91,13 +91,16 @@ const TREFF = (() => {
 <fieldset class="for"><legend>Für wen</legend><div class="ch">${[['', 'Alle'], ['@', 'Einzelne'], ...subs.map(s => [s.id, `${s.name} (${s.m.length})`])].map(([i, t]) => `<button type="button" data-tr="for" data-id="${i}" aria-pressed="${F.g === i}">${esc(t)}</button>`).join('')}<button type="button" class="pl0" data-tr="sub">+ Kleingruppe</button></div></fieldset>
 <fieldset><legend>Müssen alle kommen?</legend><p class="qk two">${[['o', 'Optional'], ['p', 'Pflicht']].map(([q, t]) => `<button type="button" data-tr="must" data-q="${q}" aria-pressed="${F.q === q}">${t}</button>`).join('')}</p><p class="tx sm">${F.q === 'p' ? 'Alle Eingeladenen werden 10 Minuten vorher erinnert, wenn sie Meldungen eingeschaltet haben.' : 'Erinnert wird nur, wer zusagt.'}</p></fieldset>
 ${F.g === '@' ? F.all.length > 1 ? `<fieldset class="who"><legend>Mit wem</legend>${boxes(F.all, F.m).replace(/^<label>.*?<\/label>/, '')}</fieldset><p class="tx sm">Nur ihr seht diesen Treffpunkt in der App.</p>` : '<p class="tx">Noch ist niemand sonst in der Gruppe.</p>' : ''}${sub(F.g) ? `<p class="tx sm">${esc(sub(F.g).m.map(m => m[1]).join(', '))} <button type="button" class="ln" data-tr="edit">Ändern</button></p>` : ''}
-${err}<div class="end"><button class="bt">Abmachen</button></div>`;
+<div class="end">${err}<button class="bt">Abmachen</button></div>`;
     $('tz').value = F.z; if (!$('tz').value) $('tz').selectedIndex = 0;
   }
   const keep = () => { if (!F.sub && $('tz')) Object.assign(F, { z: $('tz').value, o: $('to').value, n: $('tn').value }); if (!F.sub && F.g === '@') F.m = ticked(); F.err = ''; };
   function openForm(z) { F = { z: z || '', q: 'o', w: '', x: [], g: '', n: '', m: [], o: '', err: '', sub: null }; soon(15); paintForm(); dlg.showModal(); }
-  form.addEventListener('submit', e => {
-    e.preventDefault(); keep();
+  // Hinweise stehen beim Knopf, der immer zu sehen ist. Weiter oben im Formular blieben sie verdeckt, und der Knopf schien nichts zu tun
+  form.noValidate = true;
+  form.addEventListener('submit', e => { e.preventDefault(); try { send(); } catch (x) { F.err = `Das hat nicht geklappt (${esc(String(x?.message || x))}).`; paintForm(); } });
+  function send() {
+    keep();
     if (F.sub) {
       const name = $('ts').value.trim(), m = ticked(); F.sub.name = name; F.sub.m = m;
       if (!name || !m.length) F.err = 'Gib einen Namen ein und wähle mindestens eine Person.';
@@ -114,7 +117,7 @@ ${err}<div class="end"><button class="bt">Abmachen</button></div>`;
     dlg.close(); update(); const m = meets.find(m => m.id === id); if (m) { if (forMe({ ...m, own: false })) PLAN.toggle(row(m).map(x => x.k).join(' ')); notify(m); }
     S.from = ''; if (S.view !== 'gruppe') { view('gruppe'); hash(''); } else dispatchEvent(new Event('meets'));
     $('pan').scrollTop = 0;
-  });
+  }
   form.addEventListener('change', e => { if (e.target.id === 'tt') { if (e.target.value) F.t = e.target.value; paintWhen(); } });
   form.addEventListener('click', e => { if (e.target.id === 'tt') try { e.target.showPicker(); } catch {} });
   $('trc').onclick = () => dlg.close();
