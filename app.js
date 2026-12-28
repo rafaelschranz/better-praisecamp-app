@@ -544,7 +544,7 @@ function start3D() {
     }
     for (const l of L) {
       if (l.k === 'z') { l.show = S.sel ? l.z.b === S.b && l.z.f === S.f : q ? q.has(l.z.id) : (S.b ? l.z.b === S.b : l.z.b !== 'um') && (S.f === null || l.z.f === S.f); if (l.v1) { const st = S.b === 'ccb' && S.f === null && !q; l.v = st && l.v2 || l.v1; if (st && !l.v2) l.show = false; } l.s.classList.toggle('mini', !S.b && S.f === null && !q); l.s.classList.toggle('on', !!S.sel && S.sel.z === l.z.id); l.pr = S.sel && S.sel.z === l.z.id ? 2 : 1; const x = l.pr === 2 ? S.sel.name : l.t; const em = l.s.lastChild; if (em.textContent !== x) { em.textContent = x; l.w = 0; } const mini = !S.b && S.f === null && !q; if (l.mini !== mini) { l.mini = mini; l.w = 0; } }
-      else if (l.k === 'w') { const on = S.sel?.z === l.id; l.show = on || !S.sel && (q ? q.has(l.id) && (S.f === null || S.f === l.f || !(l.id in MID)) : S.b === l.b && S.f === l.f); l.s.classList.toggle('on', on); l.pr = on || q ? 2 : .8; }
+      else if (l.k === 'w') { const on = S.sel?.z === l.id; l.show = on || !S.sel && (q ? q.has(l.id) && (S.f === null || S.f === l.f || !(l.id in MID)) : S.b === l.b && S.f === l.f); l.s.classList.toggle('on', on); l.pr = 4; }
       else if (l.k === 'e') l.show = S.b === l.b && S.f === l.f;
       else l.show = l.k === 'b' ? !S.b || S.b === 'um' : S.f === null && !q && !S.b;
       if (l.k === 'b') l.pr = 3; if (l.k === 's') l.pr = 0; if (l.k === 'e') l.pr = l.t[0] !== '↓' ? .6 : .5;
@@ -593,11 +593,10 @@ function start3D() {
     }
     for (const l of L) {
       let vis = l.show;
-      if (l.k === 'w') { // Toiletten: kleines Zeichen genau an der Stelle, weicht nur anderen Schildern
+      if (l.k === 'w') { // Toiletten: kleines Zeichen, immer genau an seiner Stelle. Auf einem Stock weichen ihm die anderen Schilder, sonst dürfen sie sich überdecken
         const v = l.v.clone().project(cam), x = (v.x + 1) / 2 * W - 13, y = (1 - v.y) / 2 * F - 11;
         vis &&= v.z < 1 && x > 0 && x < W - 26 && y > 0 && y < H - 26;
-        const o = vis && [[0, 0], [0, 24], [0, -24], [28, 0], [-28, 0], [28, 24], [-28, 24], [28, -24], [-28, -24]].find(([a, b]) => !used.some(r => x + a < r[0] + r[2] + 1 && r[0] < x + a + 27 && y + b < r[1] + 26 && r[1] < y + b + 23)); vis &&= !!o;
-        if (vis) { const a = x + o[0], b = y + o[1]; l.x2 = a + 13; l.y2 = b + 11; used.push([a, b - 2, 26]); l.s.style.transform = `translate(${a.toFixed(1)}px,${b.toFixed(1)}px)`; }
+        if (vis) { l.x2 = x + 13; l.y2 = y + 11; if (S.f !== null) used.push([x, y - 2, 26]); l.s.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
         l.up = vis; l.s.style.visibility = vis ? 'visible' : 'hidden'; continue;
       }
       if (vis && l.k === 'e') { // Rolltreppen: auf der Fläche, sonst daneben, wo Platz ist
@@ -767,7 +766,7 @@ function start3D() {
       const o = near[1]; named = named.has(o.id) ? new Set() : new Set(pals.filter(p => p.up && Math.hypot(p.x2 - o.x2, p.y2 - o.y2) < 16).map(p => p.id)); kick(); return;
     }
     if (named.size || opened.size) { named = new Set(); opened = new Set(); kick(); }
-    const wc = L.find(l => l.up && (l.k === 'w' ? Math.abs(tx - l.x2) < 17 && Math.abs(ty - l.y2) < 17 : l.k === 'e' && l.id && Math.abs(tx - l.x2) < l.w / 2 + 4 && Math.abs(ty - l.y2) < 17)); if (wc) return select(P.find(p => p.z === wc.id));
+    const wc = L.filter(l => l.up && (l.k === 'w' ? Math.abs(tx - l.x2) < 17 && Math.abs(ty - l.y2) < 17 : l.k === 'e' && l.id && Math.abs(tx - l.x2) < l.w / 2 + 4 && Math.abs(ty - l.y2) < 17)).sort((a, b) => Math.hypot(tx - a.x2, ty - a.y2) - Math.hypot(tx - b.x2, ty - b.y2))[0]; if (wc) return select(P.find(p => p.z === wc.id));
     const shop = L.find(l => l.up && l.k === 'z' && l.z.b === 'um' && Math.abs(tx - l.x2) < l.w / 2 + 6 && Math.abs(ty - l.y2) < 22); if (shop) return select(P.find(p => p.z === shop.z.id));
     ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam);
     const h = ray.intersectObjects(parts.filter(p => p.to > .3 && p.b !== 'x' && !p.e && (p.zone || !S.b)).map(p => p.m))[0]; if (!h) return;
