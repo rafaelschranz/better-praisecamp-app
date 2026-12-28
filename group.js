@@ -343,7 +343,7 @@ ${G ? `<h2>Profil</h2><div class="bx">${mine()}</div>` : ''}
     if (g !== 'kick') ask = '';
     const to = v => { S.from = ''; view(v); hash(''); };
     if (g === 'loc') { LOC.on ? LOC.stop() : LOC.start(); show(); }
-    else if (g === 'again') { LOC.renew(); show(); }
+    else if (g === 'again') { LOC.again(); show(); }
     else if (g === 'floor') { const l = LOC.now; S.sel = null; if (l) { S.b = l.b; S.f = l.f; } to('karte'); LOC.edit(); }
     else if (g === 'join') to('gruppe');
     else if (g === 'push') { await PUSH.toggle(); show(); }

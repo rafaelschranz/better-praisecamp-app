@@ -177,7 +177,17 @@ let LOC;
     if (M.on && watch !== null && !nap && !M.no && !document.hidden && Date.now() - M.cb > 60000) listen(!M.fix);
   }, 5000);
   addEventListener('view', () => { if (nap && S.view !== 'programm') wake(); });
-  document.addEventListener('visibilitychange', () => { if (!M.on) return; if (!document.hidden) { if (M.err) listen(!M.fix); else wake(); } else if (!M.err) rest(Infinity); });
+  document.addEventListener('visibilitychange', () => { if (!M.on) return; if (!document.hidden) { if (M.no && reload(60000)) return; if (M.err) listen(!M.fix); else wake(); } else if (!M.err) rest(Infinity); });
+  // Hat das iPhone den Standort einmal verweigert, merkt sich WebKit das, bis die Seite neu lädt. Vorher kommt auf jede Anfrage
+  // sofort wieder «verweigert», auch wenn der Zugriff inzwischen erlaubt ist (Geolocation.cpp, isDenied).
+  // gap: von selbst höchstens einmal in dieser Zeit und nur, wenn gerade nichts offen ist
+  const RELOAD = 'better-praisecamp-reload';
+  function reload(gap) {
+    if (window.uploading || (gap && (document.hidden || document.querySelector('dialog[open]') || document.activeElement?.matches('input,textarea,select')))) return false;
+    try { if (gap && Date.now() - (+sessionStorage.getItem(RELOAD) || 0) < gap) return false; sessionStorage.setItem(RELOAD, Date.now()); } catch { if (gap) return false; }
+    location.reload(); return true;
+  }
+  const again = () => { if (M.no && reload(0)) return; M.err = ''; card(); listen(!M.fix); };
   function stop() { nap = 0; spot = null; if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; reset(false); store(AUTO, '0'); showMe(null); card(); }
   function start(quiet) { // quiet: von selbst beim Öffnen, dann bleibt die Ansicht, wie sie ist
     reset(true); M.after = Date.now() >= CAMP_END; nap = 0; spot = null; woke = Date.now(); M.quiet = quiet === true;
@@ -209,7 +219,8 @@ let LOC;
       M.no = e.code === 1;
       // Noch nie benutzt: still aus. Sonst bleibt er an und versucht es beim nächsten Öffnen wieder, aus geht er nur von Hand
       if (e.code === 1 && M.quiet && !LOC.shared && LOC.auto !== '1') { stop(); return; }
-      if (e.code === 1) M.err = '<b>Kein Zugriff auf den Standort</b> ' + (/iPhone|iPad/.test(navigator.userAgent) ? 'Einstellungen, Datenschutz & Sicherheit, Ortungsdienste, Safari-Websites: «Beim Verwenden der App» und «Genauer Standort» einschalten.' + (navigator.standalone ? ' Ist das schon so, verweigert das iPhone ihn nur der App auf dem Home-Bildschirm. Öffne dann den Einladungslink in Safari.' : '') : 'Erlaube ihn in den Einstellungen deines Browsers.');
+      if (M.no && LOC.auto === '1' && reload(6e5)) return; // vorher ging es: einmal frisch versuchen, bevor der Hinweis kommt
+      if (e.code === 1) M.err = '<b>Kein Zugriff auf den Standort</b> ' + (/iPhone|iPad/.test(navigator.userAgent) ? 'Prüfe in den iPhone-Einstellungen: Datenschutz & Sicherheit, Ortungsdienste, Safari-Websites auf «Beim Verwenden der App», und Apps, Safari, Standort nicht auf «Ablehnen».' + (navigator.standalone ? ' Stimmt beides, öffne den Einladungslink in Safari.' : '') : 'Erlaube ihn in den Einstellungen deines Browsers.');
       else if (!M.fix) M.err = 'Dein Standort ist gerade nicht verfügbar. Die App versucht es weiter.';
       card();
     }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
@@ -228,11 +239,11 @@ let LOC;
     return { g, b: hit?.b || '', f: n, x: q[0], y: q[1], a: Math.round(acc) };
   }
   // Für group.js: Zustand lesen, einschalten, nach einer Pause neu messen
-  LOC = { shared: false, start, stop, card, edit() { wake(); M.edit = true; M.quiet = false; card(); }, get b() { return M.b; }, get far() { return isFar(); }, at, plane(b, l, f) { (group[b] ||= {})[l] = f; }, learn(o) { if (M.on && !M.cal && Number.isFinite(o)) { M.off = o; M.grp = true; } }, get on() { return M.on; }, get auto() { let v = null; try { v = localStorage.getItem(AUTO); } catch {} return Date.now() >= CAMP_END ? v === '2' ? '1' : '0' : v; }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation) { M.fresh = false; nap = 0; woke = Date.now(); listen(!M.fix); } },
+  LOC = { shared: false, start, stop, again, card, edit() { wake(); M.edit = true; M.quiet = false; card(); }, get b() { return M.b; }, get far() { return isFar(); }, at, plane(b, l, f) { (group[b] ||= {})[l] = f; }, learn(o) { if (M.on && !M.cal && Number.isFinite(o)) { M.off = o; M.grp = true; } }, get on() { return M.on; }, get auto() { let v = null; try { v = localStorage.getItem(AUTO); } catch {} return Date.now() >= CAMP_END ? v === '2' ? '1' : '0' : v; }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation && !M.no) { M.fresh = false; nap = 0; woke = Date.now(); listen(!M.fix); } },
     get now() { return M.on && M.fix && M.fresh ? (isFar() ? { far: 1 } : { b: M.b, f: M.f, x: +M.pos[0].toFixed(1), y: +M.pos[1].toFixed(1), a: Math.round(M.fix.acc), ...(own[M.b]?.[M.fix.floor] === M.f && M.f !== null && { l: M.fix.floor }), ...(M.cal && { o: +M.off.toFixed(1), k: 1 }) }) : null; } };
   $('loc').onclick = () => M.on ? stop() : start();
   $('me').onclick = e => {
-    if (e.target.closest('[data-again]')) { M.err = ''; card(); listen(!M.fix); return; }
+    if (e.target.closest('[data-again]')) { again(); return; }
     const d = e.target.closest('button')?.dataset; if (!d) return;
     if (d.stop) { stop(); return; }
     if (d.ok) { M.edit = false; M.quiet = true; card(); return; }
