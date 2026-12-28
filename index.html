@@ -151,8 +151,8 @@ if(navigator.standalone){const root=document.documentElement,check=()=>{if(docum
 <script src="plan.js?v=7e0688cda9"></script>
 <script src="treff.js?v=854ef35acc"></script>
 <script src="countdown.js?v=a578ed6eae"></script>
-<script src="group.js?v=3f4bc7f573"></script>
-<script src="fotos.js?v=7a369a4b18"></script>
+<script src="group.js?v=b7b77e545f"></script>
+<script src="fotos.js?v=1da0a75c51"></script>
 <script>
 // Rettung: Fehlt ein Skript oder passt es nicht zu dieser Seite, Gespeichertes wegwerfen und neu laden (höchstens dreimal, nur mit Netz)
 if(!window.ready){const n=+sessionStorage.rettung||0;if(n<3)setTimeout(async()=>{try{if(!(await fetch('./?neu='+Date.now(),{cache:'no-store'})).ok)return;sessionStorage.rettung=n+1;if('caches' in window){const c=await caches.open('better-praisecamp-files');for(const q of await c.keys())if(/\/$|\.js$/.test(new URL(q.url).pathname))await c.delete(q)}for(const r of await navigator.serviceWorker?.getRegistrations()||[])await r.unregister();location.reload()}catch{}},n*2500+300)}else sessionStorage.removeItem('rettung');

@@ -1,5 +1,20 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["fra1"],
-  "functions": { "api/group.js": { "maxDuration": 10 } }
+  "regions": [
+    "fra1"
+  ],
+  "functions": {
+    "api/group.js": {
+      "maxDuration": 10
+    },
+    "api/album.js": {
+      "maxDuration": 25
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/immich/:path(shared-links/me|timeline/buckets|timeline/bucket|assets)",
+      "destination": "https://immich.wnw.li/api/:path"
+    }
+  ]
 }

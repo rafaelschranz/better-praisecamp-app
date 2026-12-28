@@ -390,6 +390,7 @@ ${G ? `<h2>Profil</h2><div class="bx">${mine()}</div>` : ''}
     async drop(id) { gone.add(id); if (G.mine) delete G.mine[id]; seen.delete(id); save(); leave((await derive(G.code)).room, id); sync(); }, get name() { return G?.name || ''; }, get boss() { return !!G && boss(); }, album: w => G?.[w] || null,
     setAlbum(w, l) { if (!G) return; G[w] = [l, Date.now()]; save(); sync(); },
     // Kennung für das eigene Album. Aus ihr lässt sich der Gruppencode nicht zurückrechnen
+    async room() { return (await derive(G.code)).room; },
     async albumId() { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', utf('album:' + G.code)))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 32); } };
 
   function open() {

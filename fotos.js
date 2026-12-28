@@ -1,15 +1,16 @@
-// "Fotos": Bilder und Videos ins gemeinsame Immich-Album laden und ansehen.
-// Der Album-Link steht nicht im Code. Jemand aus der Gruppe fügt ihn einmal ein, danach kommt er verschlüsselt mit der
-// Gruppe zu allen (group.js, Felder al und gl). Neben dem Camp-Album
-// hat jede Gruppe ein eigenes, das server/immich-worker.js beim Betreiber von Immich anlegt. Alles geht vom Handy direkt an den Server. Dafür muss er dieser Seite das Lesen
-// der Antworten erlauben (Access-Control-Allow-Origin, siehe README). Eine Vorabfrage (OPTIONS) kennt Immich nicht, darum
-// keine eigenen Header und kein upload.onprogress. Fehlt die Erlaubnis, führt die Seite zum Hochladen nach Immich.
+// "Fotos": Bilder und Videos in die gemeinsamen Immich-Alben laden und ansehen.
+// Neben dem Album vom ganzen Camp hat jede Gruppe ein eigenes. Die Links dazu kommen von api/album.js.
+// Bilder und Uploads gehen vom Handy direkt an Immich, damit das Datenvolumen nicht über Vercel läuft. Immich lässt fremde
+// Seiten seine Antworten nicht lesen, darum laufen die kleinen Abfragen über /immich/ (Weiterleitung in vercel.json).
+// Ob ein Upload angekommen ist, fragt die App dort mit der Prüfsumme der Datei nach.
 (() => {
-  const GROUP = window.GROUP, HOST = 'https://immich.benjamink.ch', KEY = 'better-praisecamp-album', PAGE = 45, BIG = 95e6; // Cloudflare vor Immich nimmt höchstens 100 MB an
+  const GROUP = window.GROUP, HOST = 'https://immich.wnw.li', KEY = 'better-praisecamp-album', CAMP = 'better-praisecamp-camp', PAGE = 45, BIG = 200e6; // für die Prüfsumme muss die Datei in den Speicher passen
+  const MOVED = Date.UTC(2026, 11, 28, 9); // seither auf diesem Server, ältere Links gehören zum alten
   const fo = $('fo'), box = $('fob');
-  let tab = 'camp', making = false, tried = 0;
+  let tab = 'camp', making = false, tried = 0, asking = false, asked = false, camp = ''; try { camp = localStorage.getItem(CAMP) || ''; } catch {}
   const own = () => { try { const l = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(l) ? l : null; } catch { return null; } };
-  const LINK = /^(slug|key)=[\w-]{1,120}$/, link = () => { const l = GROUP.on ? GROUP.album(tab === 'gruppe' ? 'gl' : 'al') : own(); return l && LINK.test(l[0]) ? l[0] : ''; };
+  const LINK = /^(slug|key)=[\w-]{1,120}$/, link = () => { const l = GROUP.on ? GROUP.album(tab === 'gruppe' ? 'gl' : 'al') : own(); return l && l[1] > MOVED && LINK.test(l[0]) ? l[0] : tab === 'camp' && GROUP.on ? camp : ''; };
+  const link0 = w => GROUP.album(w)?.[1] > MOVED;
   const parse = s => { try { const u = new URL(/https?:\/\/\S+/.exec(s)[0]), m = /^\/(s|share)\/([\w-]{1,120})\/?$/.exec(u.pathname); return u.origin === HOST && m ? `${m[1] === 's' ? 'slug' : 'key'}=${m[2]}` : ''; } catch { return ''; } };
   const page = l => `${HOST}/${l.startsWith('slug') ? 's' : 'share'}/${l.split('=')[1]}`;
   const pic = (id, size) => `${HOST}/api/assets/${id}/thumbnail?size=${size}&${cur}`;
@@ -17,15 +18,13 @@
   const CAM = I('M3.500 7.500h4l2-3h5l2 3h4v12h-17zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7', 34);
   const PLAY = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.500v11l9.500-5.500z"/></svg>', OK = 'M5 12.500l4.500 4.500L19 7.500', UP = 'M12 16V4M7 9l5-5 5 5M4 16v3.500h16V16', RE = 'M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5';
 
-  let cur = '', album = null, months = [], shots = [], at = 0, busy = false, err = '', closed = false, edit = false, bad = false, shown = PAGE;
+  let cur = '', album = null, months = [], shots = [], at = 0, busy = false, err = '', edit = false, bad = false, shown = PAGE;
   const local = new Map(); // eben hochgeladen: Vorschau vom Handy, bis Immich seine eigene hat
 
   const API = { link: 'shared-links/me', buckets: 'timeline/buckets', bucket: 'timeline/bucket' };
-  // Antwortet der Server, nur dürfen wir die Antwort nicht lesen? Nur Bildadressen darf eine fremde Seite überhaupt anfragen (CORP)
-  const barred = () => fetch(`${HOST}/api/assets/00000000-0000-4000-8000-000000000000/thumbnail?${cur}`, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).then(() => true, () => false);
   async function ask(path, q = '') {
     const stop = new AbortController(), id = setTimeout(() => stop.abort(), 15000);
-    try { const r = await fetch(`${HOST}/api/${API[path]}?${cur}${q}`, { signal: stop.signal, cache: 'no-store', credentials: 'omit' }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(id); }
+    try { const r = await fetch(`immich/${API[path]}?${cur}${q}`, { signal: stop.signal, cache: 'no-store', credentials: 'omit' }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(id); }
   }
   async function month(i, l) {
     const d = await ask('bucket', `&albumId=${album.id}&timeBucket=${encodeURIComponent(months[i].timeBucket)}`);
@@ -33,7 +32,7 @@
   }
   // Album laden. Monate holt die App nach, bis genug Bilder für die Seite da sind
   async function load() {
-    const l = link(); if (l !== cur) { cur = l; album = null; months = []; shots = []; err = ''; closed = false; shown = PAGE; at = 0; draw(); }
+    const l = link(); if (l !== cur) { cur = l; album = null; months = []; shots = []; err = ''; shown = PAGE; at = 0; draw(); }
     if (!l || busy || document.hidden) return;
     busy = true;
     try {
@@ -46,21 +45,27 @@
       if (cur !== l) return;
       // Immich macht Vorschaubilder erst nach dem Upload: fehlende nochmals versuchen
       box.querySelectorAll('.fog img[hidden]').forEach(im => { im.src = `${im.src.split('&neu=')[0]}&neu=${Date.now()}`; });
-      shots = all; err = ''; closed = false; at = Date.now();
-    } catch (e) { if (e.name === 'TypeError' && !album && navigator.onLine !== false && await barred()) { if (cur === l) { closed = true; at = Date.now(); } } else if (cur === l) err = /^40[0134]$/.test(e.message) || e.message === 'album' ? 'Dieser Album-Link gilt nicht mehr.' : 'Das Album ist gerade nicht erreichbar.'; }
+      shots = all; err = ''; at = Date.now();
+    } catch (e) { if (cur === l) err = /^40[0134]$/.test(e.message) || e.message === 'album' ? 'Dieser Album-Link gilt nicht mehr.' : 'Das Album ist gerade nicht erreichbar.'; }
     finally { busy = false; if (cur !== l) setTimeout(load); /* inzwischen anderes Album gewählt */ }
     if (cur !== link()) return load();
     draw();
   }
 
-  // Eigenes Album der Gruppe. Dieselbe Gruppe bekommt immer dasselbe zurück, darum darf jedes Handy fragen
+  // Links vom Server: Dieselbe Gruppe bekommt immer dasselbe zurück, darum darf jedes Handy fragen
+  async function get(d) {
+    const r = await fetch('api/album', { method: 'POST', body: JSON.stringify({ r: await GROUP.room(), ...d }), signal: AbortSignal.timeout?.(25000) }), l = r.ok && (await r.json()).link;
+    return LINK.test(l) ? l : '';
+  }
+  async function findCamp() {
+    if (!GROUP.on || asking) return; asking = true; draw();
+    try { const l = await get({}); if (l && l !== camp) { camp = l; try { localStorage.setItem(CAMP, l); } catch {} } } catch {}
+    asking = false; if (link() !== cur) load(); else draw();
+  }
   async function make(again) {
-    if (!GROUP.on || GROUP.album('gl') || making || (!again && Date.now() - tried < 60000)) return;
-    making = true; tried = Date.now(); draw(); const id = await GROUP.albumId();
-    try {
-      const r = await fetch(`${HOST}/praisecamp-app/album`, { method: 'POST', body: JSON.stringify({ id, name: `PraiseCamp 26, Gruppe von ${GROUP.name}` }), credentials: 'omit', signal: AbortSignal.timeout?.(20000) }), k = r.ok && (await r.json()).key;
-      if (k && LINK.test('key=' + k) && GROUP.on && id === await GROUP.albumId()) GROUP.setAlbum('gl', 'key=' + k);
-    } catch {}
+    if (!GROUP.on || link0('gl') || making || (!again && Date.now() - tried < 60000)) return;
+    making = true; tried = Date.now(); draw();
+    try { const id = await GROUP.albumId(), l = await get({ id, name: `PraiseCamp 26, Gruppe von ${GROUP.name}` }); if (l && GROUP.on && id === await GROUP.albumId()) GROUP.setAlbum('gl', l); } catch {}
     making = false; if (link() !== cur) load(); else draw();
   }
 
@@ -68,29 +73,33 @@
   const list = []; let run = 0, lock = null;
   const wait = ms => new Promise(ok => setTimeout(ok, ms));
   const awake = async () => { while (document.hidden || navigator.onLine === false) await wait(500); };
-  const send = f => new Promise((ok, no) => {
-    const x = new XMLHttpRequest(), d = new FormData(), t = new Date(f.file.lastModified || Date.now()).toISOString();
-    // Reicht auch für schwaches Netz: eine Minute und dazu 25 kB pro Sekunde
-    const id = setTimeout(() => x.abort(), 60000 + f.file.size / 25);
+  const sum = async f => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-1', await f.arrayBuffer()))));
+  async function send(f) {
+    const d = new FormData(), t = new Date(f.file.lastModified || Date.now()).toISOString(), stop = new AbortController();
     for (const [k, v] of Object.entries({ deviceAssetId: `${f.file.name}-${f.file.lastModified}-${f.file.size}`, deviceId: 'better-praisecamp-app', fileCreatedAt: t, fileModifiedAt: t, isFavorite: 'false' })) d.append(k, v);
     d.append('assetData', f.file, f.file.name);
-    x.open('POST', `${HOST}/api/assets?${f.to}`);
-    x.onload = () => { clearTimeout(id); let r = null; try { r = JSON.parse(x.responseText); } catch {} (x.status === 200 || x.status === 201) && r?.id ? ok(r) : no(new Error(x.status || 'netz')); };
-    x.onerror = x.onabort = () => { clearTimeout(id); no(new Error('netz')); };
-    x.send(d);
-  });
+    // Reicht auch für schwaches Netz: eine Minute und dazu 25 kB pro Sekunde
+    const id = setTimeout(() => stop.abort(), 60000 + f.file.size / 25);
+    try { await fetch(`${HOST}/api/assets?${f.to}`, { method: 'POST', mode: 'no-cors', credentials: 'omit', referrerPolicy: 'no-referrer', body: d, signal: stop.signal }); } catch { throw new Error('netz'); } finally { clearTimeout(id); }
+    // Die Antwort ist nicht lesbar. Kennt Immich die Prüfsumme, gibt es die Aufnahme zurück, sonst einen Fehler
+    f.sum ||= await sum(f.file).catch(() => { throw new Error('gross'); });
+    const c = new FormData(); c.append('deviceId', 'better-praisecamp-app');
+    let r; try { r = await fetch(`immich/assets?${f.to}`, { method: 'POST', headers: { 'x-immich-checksum': f.sum }, body: c, credentials: 'omit', signal: AbortSignal.timeout?.(15000) }); } catch { throw new Error('netz'); }
+    if (r.status === 400) throw new Error('fehlt'); if (!r.ok) throw new Error(r.status);
+    const a = await r.json(); if (!a.id) throw new Error('netz'); return a;
+  }
   async function work(f) {
     for (let n = 0; ; n++) {
       await awake(); f.s = 'lauf'; f.p = 0; draw();
       const from = Date.now();
       try {
-        const r = await send(f); f.s = r.status === 'duplicate' ? 'doppelt' : 'da'; f.p = 1; f.id = r.id;
+        const r = await send(f); f.s = !local.has(r.id) && shots.some(s => s.id === r.id) ? 'doppelt' : 'da'; f.p = 1; f.id = r.id;
         if (f.url) local.set(r.id, f.url);
         if (cur === f.to && !shots.some(s => s.id === r.id)) shots.unshift({ id: r.id, v: f.v, t: '' });
         return;
       } catch (e) {
         const m = e.message;
-        if (/^4(?!08|25|29)\d\d$/.test(m)) { f.s = 'fehler'; f.why = m === '413' ? 'Zu gross' : m === '401' || m === '403' ? 'Album nimmt nichts an' : 'Format geht nicht'; return; }
+        if (m === 'gross' || (m === 'fehlt' && n >= 1) || /^4(?!08|25|29)\d\d$/.test(m)) { f.s = 'fehler'; f.why = m === 'gross' ? 'Zu gross' : m === 'fehlt' ? 'Nicht angenommen' : 'Album nimmt nichts an'; return; }
         // Im Hintergrund hält das Handy Uploads an. Das zählt nicht als Fehlversuch
         if (document.hidden || navigator.onLine === false) n--;
         else if (n >= 4) { f.s = 'fehler'; f.why = 'Keine Antwort'; return; }
@@ -113,7 +122,7 @@
     for (const file of files) {
       const v = file.type.startsWith('video/'), f = { file, v, to: cur, p: 0, s: 'warten', url: v ? '' : URL.createObjectURL(file) };
       if (!v && !file.type.startsWith('image/') && file.type) { f.s = 'fehler'; f.why = 'Format geht nicht'; }
-      if (file.size > BIG) { f.s = 'fehler'; f.why = 'Über 95 MB'; }
+      if (file.size > BIG) { f.s = 'fehler'; f.why = 'Über 200 MB'; }
       list.push(f);
     }
     pump();
@@ -146,9 +155,9 @@
   function draw() {
     if (S.view !== 'fotos') return;
     const seg = $('fos'); seg.hidden = !GROUP.on; set(seg, [['camp', 'Ganzes Camp'], ['gruppe', 'Deine Gruppe']].map(([k, t]) => `<button data-t="${k}" aria-pressed="${tab === k}">${t}</button>`).join(''));
-    if (!cur && tab === 'gruppe') { box.dataset.m = ''; set(box, `<div class="fo0"><div class="foi">${CAM}</div><h2 class="ti">Album für deine Gruppe</h2><p class="tx" role="status">${making ? 'Das Album wird angelegt …' : 'Das Album entsteht von selbst, sobald der Album-Server es zulässt. Bis dahin könnt ihr das Album vom ganzen Camp benutzen.'}</p>${making ? '' : '<button class="bt q" data-f="make">Nochmals versuchen</button>'}</div>`); return; }
+    if (!cur && tab === 'gruppe') { box.dataset.m = ''; set(box, `<div class="fo0"><div class="foi">${CAM}</div><h2 class="ti">Album für deine Gruppe</h2><p class="tx" role="status">${making ? 'Das Album wird angelegt …' : 'Das Album entsteht von selbst, sobald der Album-Server antwortet. Bis dahin könnt ihr das Album vom ganzen Camp benutzen.'}</p>${making ? '' : '<button class="bt q" data-f="make">Nochmals versuchen</button>'}</div>`); return; }
+    if (!cur && asking && !edit) { box.dataset.m = ''; set(box, `<div class="fo0"><div class="foi">${CAM}</div><h2 class="ti">Euer Camp-Album</h2><p class="tx" role="status">Wird geladen …</p></div>`); return; }
     if (!cur || edit) { if (box.contains(document.activeElement) && document.activeElement.id === 'fl0') return; box.dataset.m = ''; set(box, ask4()); return; }
-    if (closed) { box.dataset.m = ''; set(box, `<div class="fo0"><div class="foi">${CAM}</div><h2 class="ti">Euer Camp-Album</h2><p class="tx">Hochladen geht im Moment auf der Seite des Albums. Tippe dort oben rechts auf das Bild mit dem Pluszeichen.</p><a class="bt foa" href="${page(cur)}" target="_blank" rel="noopener noreferrer">Album öffnen und hochladen</a><p class="note">Sobald der Server die App zulässt, lädst du deine Fotos direkt hier hoch.</p>${tab === 'camp' ? '<button class="fox" data-f="edit">Anderes Album verbinden</button>' : ''}</div>`); return; }
     if (box.dataset.m !== cur) { box.dataset.m = cur; delete box.dataset.h; box.innerHTML = `<div id="foh"></div><label class="bt fob"><input type="file" id="fof" accept="image/*,video/*" multiple>${I(UP)}<span>Fotos und Videos hochladen</span></label><section id="foq" class="foq" aria-label="Upload" hidden></section><div id="fog" class="fog"></div><div id="fon"></div>`; }
     set($('foh'), `<div class="foh"><span><b>${esc(album?.name || 'Album')}</b><small>${err ? esc(err) : album ? album.n === 0 ? 'Noch leer, mach den Anfang' : `${album.n} ${album.n === 1 ? 'Aufnahme' : 'Aufnahmen'}` : 'Wird geladen …'}</small></span>${err ? `<button data-f="load" aria-label="Nochmals laden">${I(RE)}</button>` : `<a href="${page(cur)}" target="_blank" rel="noopener noreferrer">In Immich öffnen</a>`}</div>`);
     fo.querySelector('.fob').classList.toggle('off', !!album && !album.up); $('fof').disabled = !!album && !album.up;
@@ -202,7 +211,7 @@
     if (f === 'load') load();
     if (f === 'make') make(true);
   });
-  addEventListener('view', () => { edit = bad = false; if (S.view === 'fotos') { if (!GROUP.on) tab = 'camp'; if (link() !== cur || Date.now() - at > 20000 || !album) load(); draw(); if (GROUP.boss || tab === 'gruppe') make(); } });
+  addEventListener('view', () => { edit = bad = false; if (S.view === 'fotos') { if (!GROUP.on) tab = 'camp'; if (link() !== cur || Date.now() - at > 20000 || !album) load(); draw(); if (!camp || !asked) { asked = true; findCamp(); } if (GROUP.boss || tab === 'gruppe') make(); } });
   addEventListener('album', () => { if (S.view === 'fotos' && link() !== cur) load(); });
   addEventListener('online', () => draw()); addEventListener('offline', () => draw());
   document.addEventListener('visibilitychange', () => { if (document.hidden) return; lock = null; pump(); if (S.view === 'fotos') load(); });

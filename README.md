@@ -37,10 +37,9 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 ## Fotos
 
 - Fotos und Videos ins gemeinsame Immich-Album laden, mit Fortschritt, zwei gleichzeitig und bei Unterbruch von selbst nochmals. Darunter die neusten Aufnahmen, antippen öffnet sie gross.
-- Der Album-Link steht nicht im Code. Jemand aus der Gruppe fügt ihn einmal ein, danach bekommen ihn alle verschlüsselt mit der Gruppe.
-- Die App spricht direkt mit Immich (`HOST` in `fotos.js`). Immich erlaubt das fremden Seiten von sich aus nicht. Der Betreiber muss für `/api/` den Antwort-Header `Access-Control-Allow-Origin: https://praisecamp.wnw.li` setzen, bei Cloudflare unter Rules, Transform Rules, Modify Response Header. Ohne ihn zeigt die App einen Knopf zum Album.
-- Jede Gruppe hat dazu ein eigenes Album. Es legt `server/immich-worker.js` an, ein Cloudflare Worker beim Betreiber von Immich (Anleitung im Kopf der Datei). Der API-Schlüssel bleibt so bei ihm. Höchstens 60 Alben, dieselbe Gruppe bekommt immer dasselbe.
-- Grenze: 95 MB pro Datei (Cloudflare vor dem Server).
+- Zwei Alben: eines für das ganze Camp und eines pro Gruppe. `api/album.js` gibt die Links nur an bestehende Gruppen heraus und legt das Gruppenalbum beim ersten Mal an, höchstens 60. API-Schlüssel (`IMMICH_KEY`) und Link zum Camp-Album (`IMMICH_CAMP`) stehen in den Umgebungsvariablen von Vercel.
+- Bilder und Uploads gehen vom Handy direkt an Immich (`HOST` in `fotos.js`), kleine Abfragen über die Weiterleitung `/immich/` in `vercel.json`, weil Immich fremden Seiten seine Antworten nicht zeigt.
+- Grenze: 200 MB pro Datei.
 
 ## Einstellungen
 
@@ -79,8 +78,9 @@ Danach http://localhost:8000 öffnen. Die Gruppen brauchen zusätzlich die Funkt
 | `data.js` | Bereiche, Orte mit Öffnungszeiten und Programm |
 | `locate.js` | Standort, Lage und Höhen der Hallen |
 | `group.js` | Gruppe, Verschlüsselung und Abgleich |
-| `fotos.js` | Fotoalbum: Upload, Raster und Grossansicht (Immich 4) |
+| `fotos.js` | Fotoalbum: Upload, Raster und Grossansicht (Immich 2.7) |
 | `api/group.js` | Zwischenspeicher für die Gruppen (Vercel Function) |
+| `api/album.js` | Links zu den Fotoalben, legt Gruppenalben in Immich an |
 | `countdown.js` | Countdown, Programmliste und Notizen |
 | `events.js` | Programmpunkte für den Countdown |
 | `stamp.mjs` | Vor jedem Commit mit `node stamp.mjs` ausführen: setzt die Prüfsummen, damit kein Gerät alte und neue Dateien mischt. `sw.js` prüft jedes Skript gegen diese Summe, und `index.html` lädt sich selbst neu, wenn ein Skript fehlt oder nicht passt |
