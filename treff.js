@@ -182,5 +182,6 @@ ${F.g === '@' ? F.all.length > 1 ? `<fieldset class="who"><legend>Mit wem</legen
   const mySubs = () => subs.filter(s => inSub(s, self()));
   // Pflicht: Die Erinnerung kommt auch ohne Zusage. Gleiche Form wie PLAN.picked()
   const must = () => meets.filter(m => m.q === 'p' && forMe(m) && !PLAN.has(m.k)).map(m => PLAN.item(m.k));
-  return { must, end, update, html, at, list, card, mySubs };
+  const where = m => [m.t || !spot(m) ? place(m) : '', m.z ? site(m) : '', m.o].filter(Boolean).join(' · ');
+  return { must, where, end, update, html, at, list, card, mySubs };
 })();

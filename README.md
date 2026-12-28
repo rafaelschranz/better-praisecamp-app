@@ -29,6 +29,10 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 - OwnTracks verschlüsselt mit einem eigenen Schlüssel (NaCl secretbox), den nur die Gruppe kennt. Der Server behält die letzten drei Meldungen, solange die Person ihren Standort zeigt, und verwirft sonst alles.
 - Sparmodus: Wer eine Minute am gleichen Ort bleibt, wird nur noch etwa ein Viertel der Zeit gemessen. Im Programm und ohne Berührung fragt die App seltener nach neuen Standorten. Im Hintergrund misst sie nicht.
 
+## Mein Tag
+
+- Oben im Programm: gewählte Angebote, zugesagte Treffpunkte und Pflicht-Termine des Tages, mit Hinweis bei Überschneidungen. Läuft mehreres gleichzeitig, zeigt der Kopf alles.
+
 ## Treffpunkte
 
 - Ort und Zeit abmachen, für alle, eine Kleingruppe (z. B. Mädels, Jungs) oder einzelne Personen. Zusagen laufen über «Ich gehe hin», bei Pflicht braucht es keine.

@@ -188,6 +188,7 @@ const PEOPLE = [
 const INFO = (() => {
   // Kurzformen, die im Programm stehen
   const ALIAS = { 'Andreas „Boppi“ Boppart': 'Boppi', 'Pastor Lia und Pastor How': 'Pastor Lia' };
+  const link = s => s.replace(/\[([^\]]+)\]\((https:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'); // Handouts
   const text = (day, t) => TEXTS[`${day}|${t}`] || TEXTS[t] || ['', []];
   // Zusatz eines Angebots: vor dem Punkt Raum oder Reihe, danach die Leute
   const names = x => /^(Morgen Worship|Selection Night|Ü18-Lounge|Treffpunkt)/.test(x[5]) ? '' : x[5].split(' · ').at(-1);
@@ -195,7 +196,7 @@ const INFO = (() => {
   // Leute mit eigenem Text als Karte, sonst Name und Organisation in einer Zeile
   const body = (kind, ps, who) => {
     const all = people(who), long = all.filter(p => p[2].length), short = all.filter(p => !p[2].length);
-    return (kind ? `<p class="kd">${esc(kind)}</p>` : '') + ps.map(p => `<p>${esc(p)}</p>`).join('') + (short.length ? `<p class="kd">${short.map(p => esc(p[0]) + (p[1] ? ` (${esc(p[1])})` : '')).join(', ')}</p>` : '')
+    return (kind ? `<p class="kd">${esc(kind)}</p>` : '') + ps.map(p => `<p>${link(esc(p))}</p>`).join('') + (short.length ? `<p class="kd">${short.map(p => esc(p[0]) + (p[1] ? ` (${esc(p[1])})` : '')).join(', ')}</p>` : '')
       + long.map(p => `<div class="pe"><b>${esc(p[0])}</b>${p[1] ? `<small>${esc(p[1])}</small>` : ''}${p[2].map(l => `<p>${esc(l)}</p>`).join('')}</div>`).join('');
   };
   return {

@@ -7,7 +7,7 @@
   const EV = COUNTDOWN_EVENTS.map(e => ({ ...e, a: at(e.s), b: e.e ? at(e.e) : 0 })).sort((x, y) => x.a - y.a);
   const START = EV[0].a, END = (EV.find(e => e.ende) || EV[EV.length - 1]).a;
   // Notizen: { id: { n: Text, t: Titel, s: Beginn } }
-  let notes = {}, open = '', more = '', state = '', chosen = 0, over = false;
+  let notes = {}, open = '', more = '', state = '', chosen = 0, over = false, minute = 0;
   try { notes = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(notes)); } catch {} };
 
@@ -61,22 +61,45 @@
   function tick() {
     const now = Date.now(), run = running(now), next = EV.find(e => e.a > now), key = EV.filter(e => (e.b || e.a) <= now).length + '|' + run.map(e => e.id);
     if (key !== state && !typing()) { state = key; render(); return; }
-    const t = el('cdHero').querySelector('.tm'); if (t && (run[0] || next)) t.textContent = clock(run[0] ? run[0].b - now : next.a - now);
+    if (Math.floor(now / 6e4) !== minute) paintMine();
+    for (const t of el('cdHero').querySelectorAll('.tm')) t.textContent = clock(t.dataset.t - now);
   }
   function head(now) {
-    const run = running(now)[0], next = EV.find(e => e.a > now), e = run || next;
+    const all = running(now), run = all[0], next = EV.find(e => e.a > now), e = run || next;
     if (!e) return '<div class="hero"><span><small>Programm</small><b>Alle Programmpunkte sind vorbei.</b></span></div>';
-    return `<button class="hero" data-jump="${e.id}"><span><small>${run ? 'Läuft jetzt' : now < START ? 'Erster Programmpunkt' : 'Als Nächstes'}</small><b>${safe(name(e))}</b>${e.who ? `<small>mit ${safe(e.who)}</small>` : ''}</span><span class="tr"><small>${run ? 'noch' : 'in'}</small><b class="tm">${clock(run ? run.b - now : next.a - now)}</b></span>${run && next ? `<span class="nx">Danach ${time(next.a)} ${safe(name(next))}</span>` : ''}</button>`;
+    // Läuft mehreres gleichzeitig: alles zeigen, zuerst, wo du hingehst, dann was zuerst aufhört
+    if (all.length > 1) {
+      const mine = e => PLAN.picked().filter(x => e.pick === x.k || e.all.some(y => key(y) === x.k));
+      return `<div class="hero run"><small>Läuft jetzt</small>${all.map(e => [e, mine(e)]).sort((x, y) => !!y[1].length - !!x[1].length || x[0].b - y[0].b).map(([e, m]) => `<button data-jump="${e.id}"><span><b>${safe(name(e))}</b>${m.length ? `<small>${e.pick ? 'Du gehst hin' : `Du: ${safe(m.map(x => x.t).join(', '))}`}</small>` : e.who ? `<small>mit ${safe(e.who)}</small>` : ''}</span><span class="tr"><small>noch</small> <b class="tm" data-t="${e.b}">${clock(e.b - now)}</b></span></button>`).join('')}${next ? `<span class="nx">Danach ${time(next.a)} ${safe(name(next))}</span>` : ''}</div>`;
+    }
+    return `<button class="hero" data-jump="${e.id}"><span><small>${run ? 'Läuft jetzt' : now < START ? 'Erster Programmpunkt' : 'Als Nächstes'}</small><b>${safe(name(e))}</b>${e.who ? `<small>mit ${safe(e.who)}</small>` : ''}</span><span class="tr"><small>${run ? 'noch' : 'in'}</small><b class="tm" data-t="${run ? run.b : next.a}">${clock((run ? run.b : next.a) - now)}</b></span>${run && next ? `<span class="nx">Danach ${time(next.a)} ${safe(name(next))}</span>` : ''}</button>`;
   }
   function row(e, now) {
     const n = notes[e.id]?.n || '', on = open === e.id, live = e.b && now >= e.a && now < e.b;
     const sub = e.all.length ? `${e.all.length} Angebote` : e.at ? site(e.at) : '';
     return `<li class="ev${(e.b || e.a) <= now ? ' past' : ''}${live ? ' live' : ''}" data-id="${e.id}"><button class="er" data-open="${e.id}" aria-expanded="${on}"><time>${e.ca ? 'offen' : time(e.a)}</time><span><b>${safe(name(e))}</b>${e.th || e.who ? `<small class="th">${safe([e.th, e.who && 'mit ' + e.who].filter(Boolean).join(' · '))}</small>` : ''}${[live ? 'Läuft' : '', e.b ? 'bis ' + time(e.b) : '', sub].filter(Boolean).length ? `<small>${[live ? 'Läuft' : '', e.b ? 'bis ' + time(e.b) : '', sub].filter(Boolean).join(' · ')}</small>` : ''}${on ? '' : going(e)}${!on && n ? `<small class="nn">${safe(n)}</small>` : ''}</span>${CHEV(on)}</button>${on ? `<div class="bd"><div class="ab">${about(e)}${!e.all.length && e.at ? pin(e.at, e.at.name) : ''}</div>${e.pick ? pick(e) : ''}${e.all.map(x => offer(e, x)).join('')}<label class="nl">Deine Notiz zu «${safe(name(e))}»<textarea class="nt" rows="1" placeholder="Nur auf diesem Gerät">${safe(n)}</textarea></label></div>` : ''}</li>`;
   }
+  // "Mein Tag": nur, was dich an diesem Tag angeht: gewählte Angebote, zugesagte Treffpunkte und Pflicht
+  const MEET = 9e5, HOUR = 36e5;
+  function myDay(d, now) {
+    const a = [...new Map([...PLAN.picked(), ...TREFF.must()].map(x => [x.k, x])).values()].map(x => {
+      const on = t => at(`${x.d === 32 ? '2027-01-01' : '2026-12-' + x.d}T${t}`), s = on(x.a), m = x.meet && TREFF.list().find(m => m.k === x.k), e = !m && EV.find(e => e.pick === x.k || e.all.some(y => key(y) === x.k)), p = P.find(p => p.slug === x.slug);
+      let b = m ? s + MEET : x.b ? on(x.b) : s + HOUR; if (b < s) b += 864e5; // läuft über Mitternacht
+      return { k: x.k, s, b, m, e, t: e && e.pick ? name(e) : x.t, must: x.must, w: m ? TREFF.where(m) : [x.b ? 'bis ' + x.b : '', p && !x.t.includes(p.name) ? p.name : '', p ? site(p) : ''].filter(Boolean).join(' · ') };
+    }).filter(x => dayOf(x.s) === d - 1).sort((x, y) => x.s - y.s || x.b - y.b);
+    const today = d - 1 === dayOf(now), rest = today && !over ? a.filter(x => x.b > now) : a, next = today && rest.find(x => x.s > now);
+    if (!a.length) return d - 1 < dayOf(now) ? '' : '<h2>Mein Tag</h2><p class="tx">Noch nichts gewählt. Tippe im Programm bei einem Angebot auf +, dann steht es hier.</p>';
+    if (!rest.length) return '<h2>Mein Tag</h2><p class="tx">Für heute ist alles vorbei.</p>';
+    return `<h2>Mein Tag</h2><ul>${rest.map(x => {
+      const o = a.find(y => y !== x && a.indexOf(y) < a.indexOf(x) && y.b > x.s), n = Math.ceil((x.s - now) / 6e4), soon = x.s <= now && x.b > now ? 'Läuft' : x === next && n < 60 ? `in ${n} Min.` : x === next ? `in ${Math.floor(n / 60)} Std.${n % 60 ? ` ${n % 60} Min.` : ''}` : '';
+      return `<li><button class="my" ${x.m ? `data-tr="go" data-id="${x.m.id}"` : `data-mine="${x.k}"`}><time>${time(x.s)}</time><span><b>${safe(x.t)}${x.must ? '<em class="qp">Pflicht</em>' : ''}</b>${soon || x.w ? `<small>${soon ? `<em>${soon}</em>${x.w ? ' · ' : ''}` : ''}${safe(x.w)}</small>` : ''}${o ? `<small class="cl2">Überschneidet sich mit ${safe(o.t)}</small>` : ''}</span></button></li>`;
+    }).join('')}</ul>`;
+  }
+  const paintMine = () => { const now = Date.now(); minute = Math.floor(now / 6e4); el('cdMine').innerHTML = myDay(chosen || dayOf(now) + 1, now); };
   function render() {
     const now = Date.now(), today = dayOf(now), d = chosen || today + 1, all = EV.filter(e => dayOf(e.a) === d - 1), done = d - 1 === today ? all.filter(e => (e.b || e.a) <= now) : [];
     el('cdDays').innerHTML = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr'].map((t, i) => `<button data-day="${i + 1}" aria-pressed="${i + 1 === d}" aria-label="${day(DAY1 + i * 864e5 + 432e5)}">${t}<small>${i < 5 ? 27 + i : 1}</small></button>`).join('');
-    el('cdHero').innerHTML = d - 1 === today ? head(now) : '';
+    el('cdHero').innerHTML = d - 1 === today ? head(now) : ''; paintMine();
     el('cdNext').innerHTML = (done.length ? `<li><button class="ov" data-over aria-expanded="${over}">${over ? 'Vergangenes ausblenden' : `${done.length} vergangene anzeigen`}</button></li>` : '') + [...all.filter(e => over || !done.includes(e)).map(e => [e.a, row(e, now)]), ...TREFF.list().filter(m => dayOf(m.at) === d - 1).map(m => [m.at, `<li class="ev trl">${TREFF.card(m, true)}</li>`])].sort((x, y) => x[0] - y[0]).map(x => x[1]).join('');
     el('cdEnd').textContent = now >= START && now < END ? `Noch ${left(END - now)} bis zum Lagerende.` : '';
     // Notizen zu Punkten, die es im Programm nicht mehr gibt
@@ -92,6 +115,7 @@
     else if (d.go) select(P.find(p => p.slug === d.go));
     else if (d.day) { chosen = +d.day === dayOf(Date.now()) + 1 ? 0 : +d.day; open = ''; over = false; render(); el('cd').scrollTop = 0; }
     else if (d.jump) jump(d.jump);
+    else if (d.mine) { const e = EV.find(e => e.pick === d.mine || e.all.some(x => key(x) === d.mine)); if (e) { more = e.pick ? '' : d.mine; jump(e.id); document.querySelector(`#cdNext [data-more="${d.mine}"]`)?.scrollIntoView({ block: 'center' }); } }
     else if (d.open) { open = open === d.open ? '' : d.open; render(); document.querySelector(`#cd [data-open="${d.open}"]`)?.focus({ preventScroll: true }); }
     else if ('over' in d) { over = !over; render(); }
   });
