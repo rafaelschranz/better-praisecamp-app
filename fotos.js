@@ -169,11 +169,15 @@
     set($('foh'), `<div class="foh"><span><b>${esc(album?.name || 'Album')}</b><small>${err ? esc(err) : album ? album.n === 0 ? 'Noch leer, mach den Anfang' : `${album.n} ${album.n === 1 ? 'Aufnahme' : 'Aufnahmen'}` : 'Wird geladen …'}</small></span>${err ? `<button data-f="load" aria-label="Nochmals laden">${I(RE)}</button>` : `<a href="${page(cur)}" target="_blank" rel="noopener noreferrer">In Immich öffnen</a>`}</div>`);
     fo.querySelector('.fob').classList.toggle('off', !!album && !album.up); $('fof').disabled = !!album && !album.up;
     queue();
-    // Raster: vorhandene Kacheln bleiben stehen
-    const g = $('fog'), have = new Map([...g.children].map(e => [e.dataset.id, e])), see = shots.slice(0, shown);
-    see.forEach((s, i) => {
-      let e = have.get(s.id); have.delete(s.id);
-      if (!e) { e = document.createElement('button'); e.dataset.id = s.id; e.setAttribute('aria-label', (s.v ? 'Video' : 'Foto') + ' ansehen'); e.innerHTML = `<img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">${s.v ? PLAY : ''}<span>${s.v ? 'Video' : 'Foto'}<br>noch ohne Vorschau</span>`; const im = e.firstChild; im.onerror = () => { im.hidden = true; }; im.onload = () => { im.hidden = false; }; im.src = local.get(s.id) || pic(s.id, 'thumbnail'); }
+    // Raster nach Tagen, das erste Bild eines Tages gross: vorhandene Kacheln bleiben stehen
+    const g = $('fog'), have = new Map([...g.children].map(e => [e.dataset.k, e])), days = []; if (dlg.open) grow();
+    for (const s of shots.slice(0, shown)) { const n = dayName(s.t); if (days.at(-1)?.n !== n) days.push({ n, a: [] }); days.at(-1).a.push(s); }
+    days.flatMap((d, k) => [{ k: `#${k}`, h: d.n }, ...d.a.map((s, n) => ({ ...s, k: s.id, big: !n && d.a.length > 2 }))]).forEach((s, i) => {
+      let e = have.get(s.k); have.delete(s.k);
+      if (!e && s.h) { e = document.createElement('h3'); e.dataset.k = s.k; }
+      if (!e) { e = document.createElement('button'); e.dataset.k = e.dataset.id = s.id; e.setAttribute('aria-label', (s.v ? 'Video' : 'Foto') + ' ansehen'); e.innerHTML = `<img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">${s.v ? PLAY : ''}<span>${s.v ? 'Video' : 'Foto'}<br>noch ohne Vorschau</span>`; const im = e.firstChild; im.onerror = () => { im.hidden = true; }; im.onload = () => { im.hidden = false; }; }
+      if (s.h) { if (e.textContent !== s.h) e.textContent = s.h; }
+      else { e.classList.toggle('hb', s.big); const w = s.big ? 'preview' : 'thumbnail'; if (e.dataset.w !== w && (s.big || !e.dataset.w)) { e.dataset.w = w; e.firstChild.src = src(s.id, w); } }
       if (g.children[i] !== e) g.insertBefore(e, g.children[i] || null);
     });
     for (const e of have.values()) e.remove();
@@ -181,22 +185,93 @@
     set($('fon'), `${more ? '<button class="bt q" data-f="more">Mehr anzeigen</button>' : ''}<p class="note">Wer den Album-Link hat, sieht deine Fotos, samt Zeit und Ort der Aufnahme. Löschen kann sie nur, wem das Album gehört.</p>${tab === 'camp' ? '<button class="fox" data-f="edit">Anderes Album verbinden</button>' : ''}`);
   }
 
-  // Grossansicht: wischen von Bild zu Bild
-  const dlg = $('fod'), reel = $('for');
-  const near = () => { const i = Math.round(reel.scrollLeft / (reel.clientWidth || 1)); [...reel.children].forEach((e, k) => { if (Math.abs(k - i) < 2 && !e.firstChild) fillShot(e); if (k !== i) e.querySelector('video')?.pause(); }); $('fot').textContent = `${i + 1} von ${reel.children.length}`; };
+  // Grossansicht: wischen, Pfeile oder Vorschauleiste. Zwei Finger oder Doppeltippen vergrössern, nach unten ziehen schliesst
+  const dlg = $('fod'), reel = $('for'), strip = $('fvs'), title = $('fot'), save = $('fow'); let now = -1, grew = 0, z = { s: 1, x: 0, y: 0 };
+  const zone = { timeZone: 'Europe/Zurich' }, when = t => t ? new Date(/Z|[+-]\d\d:\d\d$/.test(t) ? t : t + 'Z') : null; // Immich gibt UTC
+  const dayName = t => { const d = when(t); if (!d) return 'Gerade hochgeladen'; const k = x => new Date(x).toLocaleDateString('sv', zone), n = Date.now(); return k(d) === k(n) ? 'Heute' : k(d) === k(n - 864e5) ? 'Gestern' : d.toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long', ...zone }); };
+  const src = (id, size) => local.get(id) || pic(id, size), whole = id => `${HOST}/api/assets/${id}/original?${cur}`;
+  const slide = () => reel.children[now], stage = () => slide()?.querySelector('.ph');
   function fillShot(e) {
-    const { id, v } = e.dataset, still = local.get(id) || pic(id, 'preview'), whole = `${HOST}/api/assets/${id}/original?${cur}`; // solange Immich noch nichts vorbereitet hat
-    if (v) { const x = document.createElement('video'); Object.assign(x, { controls: true, playsInline: true, preload: 'none', src: `${HOST}/api/assets/${id}/video/playback?${cur}` }); if (!local.has(id)) x.poster = still; x.onerror = () => { x.onerror = null; x.src = whole; }; e.append(x); }
-    else { const x = new Image(); x.alt = ''; x.referrerPolicy = 'no-referrer'; x.onerror = () => { x.onerror = null; x.src = whole; }; x.src = still; e.append(x); }
+    const { id, v } = e.dataset, bg = document.createElement('i'), ph = document.createElement('div'); ph.className = 'ph';
+    if (v) { const x = document.createElement('video'); Object.assign(x, { controls: true, playsInline: true, preload: 'none', src: `${HOST}/api/assets/${id}/video/playback?${cur}` }); if (!local.has(id)) x.poster = pic(id, 'preview'); x.onerror = () => { x.onerror = null; x.src = whole(id); }; ph.append(x); }
+    else {
+      // Zuerst die kleine Vorschau, die ist schon da. Das grosse Bild legt sich darüber
+      const t = new Image(), x = new Image(); for (const i of [t, x]) { i.alt = ''; i.referrerPolicy = 'no-referrer'; i.draggable = false; i.decoding = 'async'; }
+      t.onerror = () => t.remove(); t.src = src(id, 'thumbnail'); x.className = 'hi';
+      x.onload = () => x.classList.add('da'); x.onerror = () => { x.onerror = null; x.src = whole(id); }; x.src = src(id, 'preview'); ph.append(t, x);
+    }
+    bg.style.backgroundImage = `url("${src(id, 'thumbnail')}")`; e.append(bg, ph);
+  }
+  function apply(soft) { const p = stage(); if (!p) return; p.style.transition = soft ? 'transform .22s' : ''; p.style.transform = z.s === 1 && !z.x && !z.y ? '' : `translate(${z.x}px,${z.y}px) scale(${z.s})`; reel.classList.toggle('zo', z.s > 1); }
+  const flat = soft => { z = { s: 1, x: 0, y: 0 }; apply(soft); };
+  // Rand des Bildes höchstens bis zum Rand des Bildschirms
+  function limit() {
+    const m = stage()?.querySelector('.hi'), W = reel.clientWidth, H = reel.clientHeight, w = m?.naturalWidth || W, h = m?.naturalHeight || H, k = Math.min(W / w, H / h) * z.s, mx = Math.max(0, (w * k - W) / 2), my = Math.max(0, (h * k - H) / 2);
+    z.x = Math.max(-mx, Math.min(mx, z.x)); z.y = Math.max(-my, Math.min(my, z.y));
+  }
+  const zoomTo = (s, px, py, o = z) => { const cx = px - reel.clientWidth / 2, cy = py - reel.clientHeight / 2; z = { s, x: cx - (cx - o.x) / o.s * s, y: cy - (cy - o.y) / o.s * s }; };
+  function near() {
+    const n = reel.children.length, i = Math.max(0, Math.min(n - 1, Math.round(reel.scrollLeft / (reel.clientWidth || 1)))); if (i === now || !n) return;
+    if (now >= 0) flat(); now = i;
+    [...reel.children].forEach((e, k) => { const d = Math.abs(k - i); if (d < 2 && !e.firstChild) fillShot(e); else if (d > 4 && e.firstChild) e.textContent = ''; if (d) e.querySelector('video')?.pause(); });
+    const s = shots.find(s => s.id === slide().dataset.id), t = when(s?.t);
+    title.firstChild.textContent = t ? `${dayName(s.t)}, ${t.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit', ...zone })}` : s?.v ? 'Video' : 'Foto';
+    save.href = whole(slide().dataset.id); $('fvl').hidden = i === 0; $('fvr').hidden = i === n - 1; mark();
+    // Kurz vor dem Ende die nächsten holen
+    if (i > n - 6 && grew !== n && (shots.length > shown || shots.length < (album?.n || 0))) { grew = n; shown += PAGE; draw(); load(); }
+  }
+  function mark() {
+    title.lastChild.textContent = `${now + 1} von ${Math.max(album?.n || 0, reel.children.length)}`;
+    [...strip.children].forEach((e, k) => { if (k === now) e.setAttribute('aria-current', 'true'); else e.removeAttribute('aria-current'); });
+    const e = strip.children[now]; if (e) strip.scrollTo({ left: e.offsetLeft + 27 - strip.clientWidth / 2, behavior: dlg.dataset.on ? 'smooth' : 'auto' });
+  }
+  // Nachgeladene Bilder hinten anhängen, während die Ansicht offen ist
+  function grow() {
+    const last = reel.lastElementChild?.dataset.id, see = shots.slice(0, shown), from = last ? see.findIndex(s => s.id === last) + 1 : 0; if (last && !from) return;
+    for (const s of see.slice(from)) {
+      const e = document.createElement('div'), b = document.createElement('button'); e.dataset.id = s.id; e.dataset.v = s.v ? 1 : ''; reel.append(e);
+      b.setAttribute('aria-label', s.v ? 'Video' : 'Foto'); b.innerHTML = `<img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">${s.v ? PLAY : ''}`; b.firstChild.onerror = x => { x.target.hidden = true; }; b.firstChild.src = src(s.id, 'thumbnail'); strip.append(b);
+    }
+    if (last && see.length > from) { $('fvr').hidden = now === reel.children.length - 1; mark(); }
   }
   function big(id) {
-    const see = shots.slice(0, shown); reel.innerHTML = see.map(s => `<div data-id="${esc(s.id)}" data-v="${s.v ? 1 : ''}"></div>`).join('');
-    dlg.showModal(); reel.scrollLeft = see.findIndex(s => s.id === id) * reel.clientWidth; near();
+    now = -1; grew = 0; z = { s: 1, x: 0, y: 0 }; reel.textContent = strip.textContent = ''; delete dlg.dataset.on; dlg.classList.remove('bare'); grow();
+    dlg.showModal(); reel.scrollLeft = [...reel.children].findIndex(e => e.dataset.id === id) * reel.clientWidth; near(); dlg.dataset.on = 1;
   }
   let sc = 0; reel.addEventListener('scroll', () => { sc ||= requestAnimationFrame(() => { sc = 0; near(); }); }, { passive: true });
-  const step = d => reel.scrollTo({ left: (Math.round(reel.scrollLeft / reel.clientWidth) + d) * reel.clientWidth, behavior: 'smooth' });
+  const to = (i, soft) => { if (z.s > 1) flat(); reel.scrollTo({ left: i * reel.clientWidth, behavior: soft ? 'smooth' : 'instant' }); };
+  const step = d => to(Math.max(0, Math.min(reel.children.length - 1, now + d)), true);
+  addEventListener('resize', () => { if (dlg.open && now >= 0) { flat(); reel.scrollLeft = now * reel.clientWidth; } });
+
+  // Finger: Browser wischt seitwärts, der Rest läuft hier
+  const pt = new Map(); let g0 = null, tap = 0, gone = 0;
+  const pair = () => { const [a, b] = [...pt.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, n: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])) }; };
+  const pull = y => { gone = y; dlg.classList.toggle('pull', y > 0); dlg.style.setProperty('--o', Math.max(0, 1 - y / 420)); const p = stage(); if (p) { p.style.transition = y ? '' : 'transform .2s'; p.style.transform = y ? `translateY(${y}px) scale(${1 - y / 2400})` : ''; } };
+  reel.addEventListener('pointerdown', e => {
+    if (e.target.closest('video') || pt.size > 1) return;
+    pt.set(e.pointerId, [e.clientX, e.clientY]); if (gone) pull(0);
+    g0 = { x: e.clientX, y: e.clientY, t: e.timeStamp, z: { ...z }, m: pt.size > 1 ? 99 : 0, two: pt.size > 1 ? pair() : null };
+  });
+  reel.addEventListener('pointermove', e => {
+    if (!pt.has(e.pointerId) || !g0) return; pt.set(e.pointerId, [e.clientX, e.clientY]);
+    const dx = e.clientX - g0.x, dy = e.clientY - g0.y; g0.m = Math.max(g0.m, Math.hypot(dx, dy));
+    if (g0.two) { if (!stage()?.querySelector('img')) return; const q = pair(), s = Math.max(.8, Math.min(5, g0.z.s * q.n / g0.two.n)); zoomTo(s, g0.two.x, g0.two.y, g0.z); z.x += q.x - g0.two.x; z.y += q.y - g0.two.y; if (s > 1) limit(); apply(); }
+    else if (z.s > 1) { z.x = g0.z.x + dx; z.y = g0.z.y + dy; limit(); apply(); }
+    else if (gone || (e.pointerType !== 'mouse' && dy > 10 && dy > Math.abs(dx) * 1.3)) pull(Math.max(0.1, dy));
+  });
+  const up = e => {
+    if (!pt.delete(e.pointerId) || !g0) return;
+    if (g0.two) { if (z.s < 1.05) flat(true); if (pt.size) { const [a] = pt.values(); g0 = { x: a[0], y: a[1], t: e.timeStamp, z: { ...z }, m: 99, two: null }; } return; }
+    if (gone) { const fast = gone / Math.max(1, e.timeStamp - g0.t) > .5; if (e.type === 'pointerup' && (gone > 110 || (fast && gone > 40))) dlg.close(); else pull(0); return; }
+    if (e.type !== 'pointerup' || g0.m > 9 || e.timeStamp - g0.t > 400) return;
+    if (tap) { clearTimeout(tap); tap = 0; if (!stage()?.querySelector('img')) return; if (z.s > 1) flat(true); else { zoomTo(2.5, e.clientX, e.clientY); limit(); apply(true); } return; }
+    tap = setTimeout(() => { tap = 0; dlg.classList.toggle('bare'); }, 240);
+  };
+  reel.addEventListener('pointerup', up); reel.addEventListener('pointercancel', up);
+  strip.addEventListener('click', e => { const i = [...strip.children].indexOf(e.target.closest('button')); if (i >= 0) to(i, Math.abs(i - now) < 2); });
+  $('fvl').onclick = () => step(-1); $('fvr').onclick = () => step(1);
   dlg.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); } });
-  dlg.addEventListener('close', () => { reel.innerHTML = ''; });
+  dlg.addEventListener('close', () => { const e = slide()?.dataset.id; clearTimeout(tap); tap = 0; pt.clear(); g0 = null; pull(0); reel.classList.remove('zo'); reel.textContent = strip.textContent = ''; now = -1; if (e) $('fog')?.querySelector(`[data-id="${CSS.escape(e)}"]`)?.scrollIntoView({ block: 'nearest' }); });
   $('foc').onclick = () => dlg.close();
 
   fo.addEventListener('change', e => { if (e.target.id === 'fof') { const a = [...e.target.files]; e.target.value = ''; if (a.length) add(a); } });
