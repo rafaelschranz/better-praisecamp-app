@@ -32,11 +32,12 @@
     const iv = rnd(12), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf(id) }, k.key, utf(JSON.stringify(data))));
     return b64(new Uint8Array([...iv, ...c]));
   }
+  const album = l => Array.isArray(l) && /^(slug|key)=[\w-]{1,120}$/.test(l[0]) && Number.isFinite(l[1]) ? [l[0], l[1]] : null;
   async function unseal(k, id, c) {
     try {
       const u = raw(c), d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12), additionalData: utf(id) }, k.key, u.slice(12))));
       const n = String(d.n || '').trim().slice(0, 20); if (!n) return null;
-      if (typeof d.p === 'string') return { n, h: PICK[d.h] ? +d.h : 0, m: String(d.m || ''), plan: new Set(d.p.split('.').slice(0, 80)), al: Array.isArray(d.al) && /^(slug|key)=[\w-]{1,120}$/.test(d.al[0]) && Number.isFinite(d.al[1]) ? [d.al[0], d.al[1]] : null }; // Auswahl im Programm und Link zum Fotoalbum
+      if (typeof d.p === 'string') return { n, h: PICK[d.h] ? +d.h : 0, m: String(d.m || ''), plan: new Set(d.p.split('.').slice(0, 80)), al: album(d.al), gl: album(d.gl) }; // Auswahl im Programm, Links zum Camp-Album (al) und zum Album der Gruppe (gl)
       const w = /^[\w-]{22}$/.test(d.w?.i) && /^[\w-]{32}$/.test(d.w?.k) ? { i: d.w.i, k: d.w.k } : undefined;
       const h = PICK[d.h] ? +d.h : undefined; // selbst gewählte Farbe
       const o = d.k && Math.abs(d.o) <= 40 ? +d.o : undefined; // Abgleich der Höhe auf dem Gerät
@@ -90,7 +91,7 @@
   async function sendPlan(k) {
     const p = PLAN.pack;
     if (!G.pid) { G.pid = b64(rnd(16)); save(); }
-    const g = G, d = { n: g.name, h: g.h ?? auto(g.id), m: g.id, p, ...(g.al && { al: g.al }) }, s = JSON.stringify([g.pid, d]); if (s === planLast) return;
+    const g = G, d = { n: g.name, h: g.h ?? auto(g.id), m: g.id, p, ...(g.al && { al: g.al }), ...(g.gl && { gl: g.gl }) }, s = JSON.stringify([g.pid, d]); if (s === planLast) return;
     const a = await call(k.room, { i: g.pid, k: 1, c: await seal(k, g.pid, d) }); if (G !== g) { leave(k.room, g.pid); return; }
     planLast = s; planAt = Date.now(); await take(k, a);
   }
@@ -124,8 +125,10 @@
     for (const [id, e] of items) e.s = got;
     for (const [id, e] of items) if (!seen.has(id) || seen.get(id).t <= e.t) seen.set(id, e);
     // Fotoalbum: Der neuste Link in der Gruppe gilt, jedes Handy schickt ihn mit und hält ihn so am Leben
-    const al = items.filter(([, e]) => e.d?.al && e.d.al[1] < Date.now() + 864e5).map(([, e]) => e.d.al).sort((x, y) => y[1] - x[1])[0];
-    if (al && al[1] > (G.al?.[1] || 0)) { G.al = al; save(); dispatchEvent(new Event('album')); }
+    for (const w of ['al', 'gl']) {
+      const l = items.map(([, e]) => e.d?.[w]).filter(l => l && l[1] < Date.now() + 864e5).sort((x, y) => y[1] - x[1])[0];
+      if (l && l[1] > (G[w]?.[1] || 0)) { G[w] = l; save(); dispatchEvent(new Event('album')); }
+    }
     adm = a.adm || ''; await known(G?.a);
     if (G?.code !== k.code) return;
     if (a.m.some(e => (e[0] === G.id || e[0] === G.pid) && e[3] === -1)) { // vom Admin entfernt
@@ -363,7 +366,10 @@ ${G ? `<h2>Profil</h2><div class="bx">${mine()}</div>` : ''}
   }, 5000);
 
   // Für fotos.js
-  window.GROUP = { get on() { return !!G; }, get album() { return G?.al || null; }, set album(l) { if (!G) return; G.al = l; save(); sync(); } };
+  window.GROUP = { get on() { return !!G; }, get name() { return G?.name || ''; }, get boss() { return !!G && boss(); }, album: w => G?.[w] || null,
+    setAlbum(w, l) { if (!G) return; G[w] = [l, Date.now()]; save(); sync(); },
+    // Kennung für das eigene Album. Aus ihr lässt sich der Gruppencode nicht zurückrechnen
+    async albumId() { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', utf('album:' + G.code)))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 32); } };
 
   function open() {
     const m = /^#gruppe=([\w-]{22})$/.exec(location.hash); if (!m) return;
