@@ -135,9 +135,9 @@ let LOC;
       o = `<p><b>${M.b ? BLD[M.b] + (none ? late ? ', Stock unbekannt' : ', Stock wird gesucht …' : `, ${M.sure ? '' : 'wohl '}${FL(M.f)}${area()}`) : 'Ausserhalb der Hallen'}</b><small>± ${Math.round(x.acc)} m, ${LOC.shared ? 'Gruppe sieht dich' : 'automatisch erkannt'}${open && M.b ? height() !== null ? `, Höhe ${metre(height())} (± ${Math.round(x.altAcc)})` : ', Höhe fehlt' : ''}${open && Number.isInteger(x.floor) ? `, Ebene ${x.floor}` : ''}</small></p>`;
       const floors = () => `<div class="rw" role="group" aria-label="Stock">${Object.keys(LEVEL[M.b]).map(Number).sort((a, b) => a - b).map(f => chip('mf', f, FL(f), f === M.f && (open || M.sure))).join('')}</div>`;
       if (!open) {
-        o += chip('ed', 1, 'Ändern', false);
-        // Unsicher: gleich zum Antippen anbieten, das gleicht die Messung für die nächsten Stunden ab
-        if (M.b && !M.sure && M.f !== null && !held()) o += `<p class="ask">In welchem Stock bist du?</p>${floors()}`;
+        // Unsicher: gleich zum Antippen anbieten, das gleicht die Messung für die nächsten Stunden ab. Der Text öffnet die ganze Auswahl
+        if (M.b && !M.sure && M.f !== null && !held()) o = `<button class="lt" data-ed="1"><b>${BLD[M.b]}, wohl ${FL(M.f)}</b><small>Welcher Stock stimmt?</small></button><div class="rq" role="group" aria-label="Stock">${Object.keys(LEVEL[M.b]).map(Number).sort((a, b) => a - b).map(f => `<button data-mf="${f}" aria-label="${FL(f)}">${f < 0 ? 'UG' : f || 'EG'}</button>`).join('')}</div>`;
+        else o += chip('ed', 1, 'Ändern', false);
       }
       else {
         o += `<div class="rw" role="group" aria-label="Halle">${Object.entries(BLD).filter(([b]) => b !== 'um').map(([b, t]) => chip('mb', b, t, b === M.b)).join('')}</div>`;

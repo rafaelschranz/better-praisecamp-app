@@ -230,7 +230,7 @@
     if (f) box.querySelector(`[data-g="${f}"]`)?.focus({ preventScroll: true });
   }
   function admin() {
-    const b = `<button class="sw" data-g="adm" aria-expanded="${pw !== null}"><span><b>Admin</b><small>${boss() ? 'Du bist Admin dieser Gruppe' : adm ? 'Mit dem Passwort Admin werden' : 'Diese Gruppe hat noch keinen Admin'}</small></span></button>`;
+    const b = `<button class="sw" data-g="adm" aria-expanded="${pw !== null}"><span><b>Admin</b><small>${boss() ? 'Du bist Admin dieser Gruppe' : adm ? 'Mit dem Passwort Admin werden' : 'Diese Gruppe hat noch keinen Admin'}</small></span>${arrow(pw !== null ? 'M4 13l6-6 6 6' : 'M4 7l6 6 6-6')}</button>`;
     if (pw === null) return b;
     const t = boss() ? [G.p ? 'Neues Admin-Passwort' : 'Admin-Passwort festlegen', 'Speichern', 'Wer dieses Passwort eingibt, wird auch Admin. Wechselst du es, müssen andere Admins das neue eingeben.'] : adm ? ['Admin-Passwort', 'Admin werden', 'Admins können Personen aus der Gruppe entfernen.'] : ['Admin-Passwort festlegen', 'Admin werden', 'Damit wirst du Admin. Wer dieses Passwort eingibt, wird es auch.'];
     return `${b}<form class="fm" id="pf"><label>${t[0]}<input id="np" minlength="6" maxlength="60" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(pw)}"></label>${pwErr ? `<p class="tx" role="alert">${pwErr}</p>` : ''}<button class="bt">${t[1]}</button><p class="tx">${t[2]}</p></form>`;
@@ -267,14 +267,14 @@
   function more() {
     if (fresh() && !help) return '';
     const s = track ? `OwnTracks hat ${age(track)} gesendet` : G.w ? 'Von OwnTracks ist noch nichts angekommen' : 'Mit der Gratis-App OwnTracks';
-    const b = `<button class="sw" data-g="help" aria-expanded="${help}"><span><b>Auch bei geschlossener App</b><small>${s}</small></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${help ? 'M4 13l6-6 6 6' : 'M4 7l6 6 6-6'}"/></svg></button>`;
+    const b = `<button class="sw" data-g="help" aria-expanded="${help}"><span><b>Auch bei geschlossener App</b><small>${s}</small></span>${arrow(help ? 'M4 13l6-6 6 6' : 'M4 7l6 6 6-6')}</button>`;
     if (!help) return b;
     return `${b}<ol class="ol"><li>Lade OwnTracks fürs <a href="https://apps.apple.com/ch/app/owntracks/id692424691" target="_blank" rel="noopener">iPhone</a> oder für <a href="https://play.google.com/store/apps/details?id=org.owntracks.android" target="_blank" rel="noopener">Android</a>, öffne es und erlaube den Standort. Wähle «Immer», sobald das Handy danach fragt.</li><li>Tippe in OwnTracks oben links auf das «i», öffne die Einstellungen (Settings) und dort ganz unten «Remote Control». Schalte «Allow external configuration» ein.</li><li>Komm hierher zurück und tippe auf «Verbinden». OwnTracks fragt, ob es die Änderungen übernehmen soll.<br>${keys ? `<a class="bt" href="${esc(setup())}">Verbinden</a>` : ''}</li><li>Wähle in OwnTracks auf der Karte «Move» (deutsch «Bewegung»).</li><li>Schalte «Allow external configuration» wieder aus. Lass OwnTracks danach im Hintergrund offen und wisch es nicht weg.</li></ol><p class="tx">Das braucht viel Akku. Muss dich gerade niemand finden, stell OwnTracks auf «Quiet» (deutsch «Still»). Unter 20 Prozent sendet OwnTracks nur noch selten. Den Stock erkennt die App an der Höhe, sofern OwnTracks sie misst. Sonst steht dort der zuletzt bekannte. Nach einem Gruppenwechsel musst du neu verbinden.</p>`;
   }
   // Name und Farbe ändern. Die Farbe gilt sofort, der Name mit «Speichern».
   function mine() {
     const h = G.h ?? auto(G.id);
-    const b = `<button class="sw" data-g="edit" aria-expanded="${edit}"><span><b>Name und Farbe</b><small>${esc(G.name)}</small></span><s style="--c:${PICK[h]}"></s></button>`;
+    const b = `<button class="sw" data-g="edit" aria-expanded="${edit}"><span><b>Name und Farbe</b><small>${esc(G.name)}</small></span><em><s style="--c:${PICK[h]}"></s>${arrow(edit ? 'M4 13l6-6 6 6' : 'M4 7l6 6 6-6')}</em></button>`;
     return !edit ? b : `${b}<form class="fm" id="nf"><div class="cl9" role="group" aria-label="Farbe">${PICK.map((c, i) => `<button type="button" data-g="c${i}" aria-label="${NAMES[i]}" aria-pressed="${i === h}" style="--c:${c}"></button>`).join('')}</div><label>Name<input id="nn" maxlength="20" autocomplete="given-name" required value="${esc(draft ?? G.name)}"></label><button class="bt">Speichern</button></form>`;
   }
   const tint = () => tintMe(G && PICK[G.h] || '');
@@ -291,6 +291,7 @@
     return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && LOC.err ? '<p class="tx" role="status">Dein Standort fehlt der Gruppe. Mehr dazu in den Einstellungen.</p>' : ''}${sw}${TREFF.html()}${PUSH.offer ? flip('push', false, 'Meldungen einschalten', PUSH.text) : ''}${them}${PLAN.list()}
 <div class="bts"><button class="bt" data-g="invite">Freunde einladen</button></div>${manage ? '<p class="note">Wer entfernt wurde, kann mit dem Einladungslink wieder beitreten. Willst du das verhindern, erstelle eine neue Gruppe.</p>' : ''}`;
   };
+  const arrow = d => `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   const flip = (g, on, t, x) => `<button class="sw" role="switch" aria-checked="${on}" data-g="${g}"><span><b>${t}</b><small>${esc(x)}</small></span><u></u></button>`;
   function share() {
     const on = live(), until = !on ? '' : fresh() ? ', auch bei geschlossener App' : G.until === ALWAYS ? ', bis du es ausschaltest' : ', bis ' + new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' }).format(G.until) + ' Uhr';
@@ -299,7 +300,7 @@
   // Bereich "Einstellungen": alles, was man einmal einstellt, an einem Ort
   function settings() {
     const fold = (t, x) => x && `<details><summary class="sw"><b>${t}</b></summary>${x}</details>`;
-    const here = !LOC.on ? 'Aus' : LOC.err ? 'Kein Zugriff' : !LOC.now ? 'Standort wird gesucht …' : place(LOC.now), row = (g, t, x) => `<button class="sw" data-g="${g}"><span><b>${t}</b><small>${x}</small></span></button>`;
+    const here = !LOC.on ? 'Aus' : LOC.err ? 'Kein Zugriff' : !LOC.now ? 'Standort wird gesucht …' : place(LOC.now), row = (g, t, x) => `<button class="sw" data-g="${g}"><span><b>${t}</b><small>${x}</small></span>${g === 'floor' || g === 'join' ? arrow('M7 4l6 6-6 6') : ''}</button>`;
     return `<h2>Standort</h2><div class="bx">${flip('loc', LOC.on, 'Mein Standort auf der Karte', here)}${LOC.on && LOC.err ? `<p class="tx">${LOC.err}</p><button class="bt q" data-g="again">Nochmals versuchen</button>` : ''}${LOC.on && LOC.now?.b ? row('floor', 'Halle oder Stock stimmt nicht', 'Auf der Karte korrigieren') : ''}${G ? share() + (live() ? more() : '') : ''}</div>
 ${G ? `<h2>Profil</h2><div class="bx">${mine()}</div>` : ''}
 <h2>Gruppe</h2><div class="bx">${G ? `${got ? admin() : state ? `<p class="tx" role="status">${state}</p>` : ''}${row('leave', sure ? 'Wirklich verlassen?' : 'Gruppe verlassen', sure ? 'Nochmals tippen' : 'Die anderen sehen dich dann nicht mehr')}` : row('join', 'Du bist in keiner Gruppe', 'Gruppe erstellen oder beitreten')}</div>

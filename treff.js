@@ -68,12 +68,11 @@ const TREFF = (() => {
       F.all = all; return;
     }
     if (F.g === '@') F.all = everyone();
-    form.innerHTML = `<label>Name (freiwillig)<input id="tn" maxlength="30" autocomplete="off" placeholder="Mittagessen" value="${esc(F.n)}"></label>
-<label>Wo<select id="tz" required>${opts()}</select></label>
+    form.innerHTML = `<div class="cd2"><label>Name<input id="tn" maxlength="30" autocomplete="off" placeholder="Mittagessen (freiwillig)" value="${esc(F.n)}"></label><label>Wo<select id="tz" required>${opts()}</select></label><label>Genauer<input id="to" maxlength="60" autocomplete="off" placeholder="Eingang links (freiwillig)" value="${esc(F.o)}"></label></div>
 <fieldset><legend>Wann</legend><div id="tw">${when()}</div></fieldset>
-<fieldset class="for"><legend>Für wen</legend>${[['', 'Alle'], ['@', 'Einzelne Personen'], ...subs.map(s => [s.id, `${s.name} (${s.m.length})`])].map(([i, t]) => `<button type="button" data-tr="for" data-id="${i}" aria-pressed="${F.g === i}">${esc(t)}</button>`).join('')}<button type="button" class="pl0" data-tr="sub">Kleingruppe erstellen</button></fieldset>
+<fieldset class="for"><legend>Für wen</legend><div class="ch">${[['', 'Alle'], ['@', 'Einzelne'], ...subs.map(s => [s.id, `${s.name} (${s.m.length})`])].map(([i, t]) => `<button type="button" data-tr="for" data-id="${i}" aria-pressed="${F.g === i}">${esc(t)}</button>`).join('')}<button type="button" class="pl0" data-tr="sub">+ Kleingruppe</button></div></fieldset>
 ${F.g === '@' ? F.all.length > 1 ? `<fieldset class="who"><legend>Mit wem</legend>${boxes(F.all, F.m).replace(/^<label>.*?<\/label>/, '')}</fieldset><p class="tx sm">Nur ihr seht diesen Treffpunkt in der App.</p>` : '<p class="tx">Noch ist niemand sonst in der Gruppe.</p>' : ''}${sub(F.g) ? `<p class="tx sm">${esc(sub(F.g).m.map(m => m[1]).join(', '))} <button type="button" class="ln" data-tr="edit">Ändern</button></p>` : ''}
-<label>Genauer (freiwillig)<input id="to" maxlength="60" autocomplete="off" placeholder="Beim Eingang links" value="${esc(F.o)}"></label>${err}<button class="bt">Abmachen</button>`;
+${err}<div class="end"><button class="bt">Abmachen</button></div>`;
     $('tz').value = F.z; if (!$('tz').value) $('tz').selectedIndex = 0;
   }
   const keep = () => { if (!F.sub && $('tz')) Object.assign(F, { z: $('tz').value, o: $('to').value, n: $('tn').value }); if (!F.sub && F.g === '@') F.m = ticked(); F.err = ''; };

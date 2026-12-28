@@ -52,7 +52,7 @@
   // Ein Angebot: antippen zeigt Beschreibung, Leute und Ort
   const offer = (e, x) => {
     const k = key(x), p = placeOf(x), on = more === k, who = INFO.names(x), room = x[5].includes(' · ') && who ? x[5].split(' · ')[0] : '';
-    return `<div class="or"><button data-more="${k}" aria-expanded="${on}"><span><b>${safe(x[3])}${CHEV(on)}</b>${who ? `<small>${safe(who)}</small>` : ''}<small>${x[1] !== time(e.a) ? x[1] + ' · ' : ''}${safe(Z[x[4]].name)}, ${site(p)}</small>${PLAN.crowd(k)}${PLAN.clash(k)}</span></button>${PLAN.tick(k)}${on ? `<div class="ab">${INFO.of(x)}${pin(p, room || p.name)}</div>` : ''}</div>`;
+    return `<div class="or"><button data-more="${k}" aria-expanded="${on}"><span><b>${safe(x[3])}${CHEV(on)}</b>${who ? `<small>${safe(who)}</small>` : ''}<small>${x[1] !== time(e.a) ? x[1] + ' · ' : ''}${Z[x[4]].name === 'Erdgeschoss' ? '' : safe(Z[x[4]].name) + ', '}${site(p)}</small>${PLAN.crowd(k)}${PLAN.clash(k)}</span></button>${PLAN.tick(k)}${on ? `<div class="ab">${INFO.of(x)}${pin(p, room || p.name)}</div>` : ''}</div>`;
   };
   const pick = e => `<div class="or"><div><b>Ich gehe hin</b>${PLAN.crowd(e.pick)}${PLAN.clash(e.pick)}</div>${PLAN.tick(e.pick)}</div>`;
   const typing = () => document.activeElement?.tagName === 'TEXTAREA';

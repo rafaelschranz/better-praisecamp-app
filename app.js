@@ -123,7 +123,7 @@ function draw(top = true) {
   $('fl').innerHTML = fs.map(f => `<button data-f="${f}" aria-label="${FL(f)}" aria-pressed="${S.f === f}">${f < 0 ? 'UG' : f || 'EG'}</button>`).join('');
   $('clr').hidden = !S.q; $('cat').hidden = !S.filter && !S.cat; $('flt').setAttribute('aria-expanded', !$('cat').hidden); $('flt').classList.toggle('on', !!S.cat);
   // Suche und Details brauchen mehr Platz, sonst gehört er der Karte
-  document.body.classList.toggle('mid', !!(S.q || S.sel));
+  document.body.classList.toggle('mid', !!(S.q || S.sel)); document.body.classList.toggle('gp', !!S.pals);
   $('pan').innerHTML = S.sel ? detail(S.sel) : S.pals ? people() : list();
   if (top) $('pan').scrollTop = 0;
   paint();
@@ -447,7 +447,7 @@ function start3D() {
   const L = [];
   const label = (t, cls, x, y, z, o) => { const s = document.createElement('span'); s.className = cls; if (o.z) { s.style.setProperty('--c', CAT[catOf(o.z.id)][1]); s.innerHTML = ico(catOf(o.z.id)) + '<em></em>'; s.lastChild.textContent = t; } else s.textContent = t; lab.append(s); L.push({ s, t, v: new THREE.Vector3(x, y, z), ...o }); };
   label('Halle 1', 'b', 48, 2 * GAP + 9, 94, { k: 'b', b: 'h1' }); label('Halle 2', 'b', 86, 2 * REST_H + 9, 63, { k: 'b', b: 'h2' }); label('CCB', 'b', 16, yOf(3, 'ccb') + 9, 117, { k: 'b', b: 'ccb' });
-  label('Riehenring', 's', 32.6, 0, 22, { k: 's' }); label('Messeplatz', 's', 86, 0, 97, { k: 's' }); label('Clarastrasse', 's', 12, 0, 92, { k: 's' });
+  label('Riehenring', 's', 26, 0, 8, { k: 's' }); label('Messeplatz', 's', 86, 0, 97, { k: 's' }); label('Clarastrasse', 's', 12, 0, 92, { k: 's' });
   const cen = id => { let a = [1e9, 1e9, -1e9, -1e9]; SHAPE[id][0].forEach(p => { a = [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[2], p[0]), Math.max(a[3], p[1])]; }); return [(a[0] + a[2]) / 2, (a[1] + a[3]) / 2]; };
   const SPOT = { ...POINT, ...Object.fromEntries(Object.entries(NEAR).map(([k, n]) => [k, n.at])), h2b: [71, 63], h21: [79, 48.5], h2d: [100.5, 63], h22: [92, 78], maenner: [48, 88], frauen: [48, 78], foyer2: [22, 120.5], foyer3: [16, 118.4], nord: [42, 80], galerie: [55, 79], sued: [42, 106] };
   // CCB ohne Stockwahl: Schilder an der sichtbaren Kante. Sydney und Singapore liegen unter dem 3. Stock und bleiben dann weg.
@@ -596,7 +596,9 @@ function start3D() {
         // Bei Überlappung etwas nach oben oder unten ausweichen, solange nur ein Stock gezeigt wird. Ein einmal
         // gewählter Platz bleibt, bis die Mitte deutlich frei ist, damit nichts hin und her springt.
         const free = (o, pad) => { const y = y0 + o; return y > 0 && y < H - h && !used.some(r => x < r[0] + r[2] + 2 + pad && r[0] < x + w + 2 + pad && y < r[1] + h + pad && r[1] < y + h + pad); };
-        const o = ax < 6 || ax > W - 6 || y0 + h / 2 < 6 || y0 + h / 2 > H - 16 || v.z > 1 ? undefined : S.f === null && S.b !== 'um' ? (free(0, l.up ? 0 : 4) ? 0 : undefined) : l.up && l.o && !free(0, 8) && free(l.o, 0) ? l.o : [0, 28, -28].find(o => free(o, 0));
+        // Lieber nicht unter den Punkt einer Person
+        const clear = o => !dots.some(d => d[0] > x - 9 && d[0] < x + w + 9 && d[1] > y0 + o - 9 && d[1] < y0 + o + h + 9);
+        const o = ax < 6 || ax > W - 6 || y0 + h / 2 < 6 || y0 + h / 2 > H - 16 || v.z > 1 ? undefined : S.f === null && S.b !== 'um' ? (free(0, l.up ? 0 : 4) ? 0 : undefined) : l.up && l.o && !free(0, 8) && free(l.o, 0) ? l.o : ([0, 28, -28].find(o => free(o, 0) && clear(o)) ?? [0, 28, -28].find(o => free(o, 0)));
         if (o !== undefined) { l.o = o; l.e = l.up ? l.e + (o - l.e) * .3 : o; if (Math.abs(o - l.e) < .5) l.e = o; else late = true; }
         const y = o === undefined ? undefined : y0 + l.e;
         vis = y !== undefined;
