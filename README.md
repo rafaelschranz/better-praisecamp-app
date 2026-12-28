@@ -32,7 +32,7 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 
 - Fotos und Videos ins gemeinsame Immich-Album laden, mit Fortschritt, zwei gleichzeitig und bei Unterbruch von selbst nochmals. Darunter die neusten Aufnahmen, antippen öffnet sie gross.
 - Der Album-Link steht nicht im Code. Jemand aus der Gruppe fügt ihn einmal ein, danach bekommen ihn alle verschlüsselt mit der Gruppe.
-- Immich lässt Abfragen von fremden Seiten nicht zu (kein CORS). Darum leitet `vercel.json` vier Adressen unter `/immich/` an den Server weiter. Der Server steht dort und in `fotos.js` (`HOST`).
+- Die App spricht direkt mit Immich (`HOST` in `fotos.js`). Immich erlaubt das fremden Seiten von sich aus nicht. Der Betreiber muss für `/api/` den Antwort-Header `Access-Control-Allow-Origin: https://praisecamp.wnw.li` setzen, bei Cloudflare unter Rules, Transform Rules, Modify Response Header. Ohne ihn zeigt die App einen Knopf zum Album.
 - Grenze: 95 MB pro Datei (Cloudflare vor dem Server).
 
 ## Einstellungen

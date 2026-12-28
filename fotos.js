@@ -1,7 +1,8 @@
 // "Fotos": Bilder und Videos ins gemeinsame Immich-Album laden und ansehen.
 // Der Album-Link steht nicht im Code. Jemand aus der Gruppe fügt ihn einmal ein, danach kommt er verschlüsselt mit der
-// Gruppe zu allen (group.js, Feld al). Immich erlaubt fremden Seiten keine Abfragen, darum laufen Abfragen und Uploads
-// über die Weiterleitungen in vercel.json (/immich/…). Die Bilder selbst kommen direkt von Immich.
+// Gruppe zu allen (group.js, Feld al). Alles geht vom Handy direkt an den Server. Dafür muss er dieser Seite das Lesen
+// der Antworten erlauben (Access-Control-Allow-Origin, siehe README). Eine Vorabfrage (OPTIONS) kennt Immich nicht, darum
+// keine eigenen Header und kein upload.onprogress. Fehlt die Erlaubnis, führt die Seite zum Hochladen nach Immich.
 (() => {
   const GROUP = window.GROUP, HOST = 'https://immich.benjamink.ch', KEY = 'better-praisecamp-album', PAGE = 45, BIG = 95e6; // Cloudflare vor Immich nimmt höchstens 100 MB an
   const fo = $('fo'), box = $('fob');
@@ -11,14 +12,18 @@
   const page = l => `${HOST}/${l.startsWith('slug') ? 's' : 'share'}/${l.split('=')[1]}`;
   const pic = (id, size) => `${HOST}/api/assets/${id}/thumbnail?size=${size}&${cur}`;
   const I = (d, n = 22) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  const CAM = I('M3.500 7.500h4l2-3h5l2 3h4v12h-17zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7', 34);
   const PLAY = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.500v11l9.500-5.500z"/></svg>', OK = 'M5 12.500l4.500 4.500L19 7.500', UP = 'M12 16V4M7 9l5-5 5 5M4 16v3.500h16V16', RE = 'M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5';
 
-  let cur = '', album = null, months = [], shots = [], at = 0, busy = false, err = '', edit = false, bad = false, shown = PAGE;
+  let cur = '', album = null, months = [], shots = [], at = 0, busy = false, err = '', closed = false, edit = false, bad = false, shown = PAGE;
   const local = new Map(); // eben hochgeladen: Vorschau vom Handy, bis Immich seine eigene hat
 
+  const API = { link: 'shared-links/me', buckets: 'timeline/buckets', bucket: 'timeline/bucket' };
+  // Antwortet der Server, nur dürfen wir die Antwort nicht lesen?
+  const barred = () => fetch(`${HOST}/api/server/ping`, { mode: 'no-cors', cache: 'no-store', credentials: 'omit' }).then(() => true, () => false);
   async function ask(path, q = '') {
     const stop = new AbortController(), id = setTimeout(() => stop.abort(), 15000);
-    try { const r = await fetch(`immich/${path}?${cur}${q}`, { signal: stop.signal, cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(id); }
+    try { const r = await fetch(`${HOST}/api/${API[path]}?${cur}${q}`, { signal: stop.signal, cache: 'no-store', credentials: 'omit' }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(id); }
   }
   async function month(i, l) {
     const d = await ask('bucket', `&albumId=${album.id}&timeBucket=${encodeURIComponent(months[i].timeBucket)}`);
@@ -26,7 +31,7 @@
   }
   // Album laden. Monate holt die App nach, bis genug Bilder für die Seite da sind
   async function load() {
-    const l = link(); if (l !== cur) { cur = l; album = null; months = []; shots = []; err = ''; shown = PAGE; at = 0; draw(); }
+    const l = link(); if (l !== cur) { cur = l; album = null; months = []; shots = []; err = ''; closed = false; shown = PAGE; at = 0; draw(); }
     if (!l || busy || document.hidden) return;
     busy = true;
     try {
@@ -37,27 +42,27 @@
       months = m; const all = []; let i = 0;
       while (i < months.length && all.length < shown) all.push(...await month(i++, l));
       if (cur !== l) return;
-      shots = all; err = ''; at = Date.now();
-    } catch (e) { if (cur === l) err = /^40[0134]$/.test(e.message) || e.message === 'album' ? 'Dieser Album-Link gilt nicht mehr.' : 'Das Album ist gerade nicht erreichbar.'; }
+      shots = all; err = ''; closed = false; at = Date.now();
+    } catch (e) { if (e.name === 'TypeError' && !album && navigator.onLine !== false && await barred()) { if (cur === l) { closed = true; at = Date.now(); } } else if (cur === l) err = /^40[0134]$/.test(e.message) || e.message === 'album' ? 'Dieser Album-Link gilt nicht mehr.' : 'Das Album ist gerade nicht erreichbar.'; }
     finally { busy = false; }
     if (cur !== link()) return load();
     draw();
   }
 
   // Warteschlange: zwei gleichzeitig, mit Fortschritt, bei Unterbruch von selbst nochmals
-  const list = []; let run = 0, lock = null, tick = 0;
+  const list = []; let run = 0, lock = null;
   const wait = ms => new Promise(ok => setTimeout(ok, ms));
   const awake = async () => { while (document.hidden || navigator.onLine === false) await wait(500); };
   const send = f => new Promise((ok, no) => {
-    const x = new XMLHttpRequest(), d = new FormData(), t = new Date(f.file.lastModified || Date.now()).toISOString(); let id;
-    const still = ms => { clearTimeout(id); id = setTimeout(() => x.abort(), ms); };
+    const x = new XMLHttpRequest(), d = new FormData(), t = new Date(f.file.lastModified || Date.now()).toISOString();
+    // Reicht auch für schwaches Netz: eine Minute und dazu 25 kB pro Sekunde
+    const id = setTimeout(() => x.abort(), 60000 + f.file.size / 25);
     for (const [k, v] of Object.entries({ deviceAssetId: `${f.file.name}-${f.file.lastModified}-${f.file.size}`, deviceId: 'better-praisecamp-app', fileCreatedAt: t, fileModifiedAt: t, isFavorite: 'false' })) d.append(k, v);
     d.append('assetData', f.file, f.file.name);
-    x.open('POST', `immich/assets?${f.to}`);
-    x.upload.onprogress = e => { f.p = e.total ? e.loaded / e.total : 0; still(f.p === 1 ? 120000 : 45000); soon(); };
+    x.open('POST', `${HOST}/api/assets?${f.to}`);
     x.onload = () => { clearTimeout(id); let r = null; try { r = JSON.parse(x.responseText); } catch {} (x.status === 200 || x.status === 201) && r?.id ? ok(r) : no(new Error(x.status || 'netz')); };
     x.onerror = x.onabort = () => { clearTimeout(id); no(new Error('netz')); };
-    still(45000); x.send(d);
+    x.send(d);
   });
   async function work(f) {
     for (let n = 0; ; n++) {
@@ -103,7 +108,6 @@
 
   // Zeichnen: nur Teile, die sich geändert haben, damit Bilder nicht flackern
   const set = (el, h) => { if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } };
-  const soon = () => { tick ||= requestAnimationFrame(() => { tick = 0; queue(); }); };
   function queue() {
     const el = $('foq'); if (!el) return; el.hidden = !list.length; if (!list.length) { set(el, ''); return; }
     const n = list.length, done = list.filter(f => f.s === 'da' || f.s === 'doppelt').length, no = list.filter(f => f.s === 'fehler').length, open = n - done - no, twice = list.filter(f => f.s === 'doppelt').length;
@@ -119,14 +123,15 @@
       let e = strip.children[i]; if (!e) { e = document.createElement('div'); strip.append(e); }
       if (e.f !== f) { e.f = f; e.innerHTML = `${f.url ? `<img src="${f.url}" alt="" decoding="async">` : PLAY}<span></span>`; }
       e.className = 'fq ' + f.s; e.title = f.file.name;
-      set(e.lastChild, f.s === 'da' || f.s === 'doppelt' ? I(OK, 18) : f.s === 'fehler' ? esc(f.why) : f.s === 'lauf' ? Math.round(f.p * 100) + ' %' : '');
+      set(e.lastChild, f.s === 'da' || f.s === 'doppelt' ? I(OK, 18) : f.s === 'fehler' ? esc(f.why) : f.s === 'lauf' ? '<i class="spin"></i>' : '');
     });
     set(act, `${list.some(again) ? '<button class="bt q" data-f="again">Nochmals</button>' : ''}${!open ? '<button class="bt q" data-f="done">Fertig</button>' : ''}`);
   }
-  const ask4 = () => `<div class="fo0"><div class="foi">${I('M3.500 7.500h4l2-3h5l2 3h4v12h-17zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7', 34)}</div><h2 class="ti">${edit ? 'Anderes Album' : 'Euer Camp-Album'}</h2><p class="tx">${GROUP.on ? 'Füge den Link zum Immich-Album einmal ein. Danach haben ihn alle in deiner Gruppe.' : 'Tritt zuerst deiner Gruppe bei, dann kommt das Album von selbst. Oder füge den Link zum Immich-Album ein.'}</p><form class="fm" id="ff"><label>Album-Link<input id="fl0" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required placeholder="${HOST.slice(8)}/s/…"></label>${bad ? `<p class="tx" role="alert">Das ist kein Album-Link von ${HOST.slice(8)}.</p>` : ''}<button class="bt">Album verbinden</button>${edit ? '<button type="button" class="bt q" data-f="back">Abbrechen</button>' : ''}</form></div>`;
+  const ask4 = () => `<div class="fo0"><div class="foi">${CAM}</div><h2 class="ti">${edit ? 'Anderes Album' : 'Euer Camp-Album'}</h2><p class="tx">${GROUP.on ? 'Füge den Link zum Immich-Album einmal ein. Danach haben ihn alle in deiner Gruppe.' : 'Tritt zuerst deiner Gruppe bei, dann kommt das Album von selbst. Oder füge den Link zum Immich-Album ein.'}</p><form class="fm" id="ff"><label>Album-Link<input id="fl0" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required placeholder="${HOST.slice(8)}/s/…"></label>${bad ? `<p class="tx" role="alert">Das ist kein Album-Link von ${HOST.slice(8)}.</p>` : ''}<button class="bt">Album verbinden</button>${edit ? '<button type="button" class="bt q" data-f="back">Abbrechen</button>' : ''}</form></div>`;
   function draw() {
     if (S.view !== 'fotos') return;
     if (!cur || edit) { if (box.contains(document.activeElement) && document.activeElement.id === 'fl0') return; box.dataset.m = ''; set(box, ask4()); return; }
+    if (closed) { box.dataset.m = ''; set(box, `<div class="fo0"><div class="foi">${CAM}</div><h2 class="ti">Euer Camp-Album</h2><p class="tx">Hochladen geht im Moment auf der Seite des Albums. Tippe dort oben rechts auf das Bild mit dem Pluszeichen.</p><a class="bt foa" href="${page(cur)}" target="_blank" rel="noopener noreferrer">Album öffnen und hochladen</a><p class="note">Sobald der Server die App zulässt, lädst du deine Fotos direkt hier hoch.</p><button class="fox" data-f="edit">Anderes Album verbinden</button></div>`); return; }
     if (box.dataset.m !== cur) { box.dataset.m = cur; delete box.dataset.h; box.innerHTML = `<div id="foh"></div><label class="bt fob"><input type="file" id="fof" accept="image/*,video/*" multiple>${I(UP)}<span>Fotos und Videos hochladen</span></label><section id="foq" class="foq" aria-label="Upload" hidden></section><div id="fog" class="fog"></div><div id="fon"></div>`; }
     set($('foh'), `<div class="foh"><span><b>${esc(album?.name || 'Album')}</b><small>${err ? esc(err) : album ? album.n === 0 ? 'Noch leer, mach den Anfang' : `${album.n} ${album.n === 1 ? 'Aufnahme' : 'Aufnahmen'}` : 'Wird geladen …'}</small></span>${err ? `<button data-f="load" aria-label="Nochmals laden">${I(RE)}</button>` : `<a href="${page(cur)}" target="_blank" rel="noopener noreferrer">In Immich öffnen</a>`}</div>`);
     fo.querySelector('.fob').classList.toggle('off', !!album && !album.up); $('fof').disabled = !!album && !album.up;
