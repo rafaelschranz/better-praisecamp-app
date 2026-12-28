@@ -1,6 +1,4 @@
-// Fotoalben auf dem Immich-Server. Der API-Schlüssel (IMMICH_KEY) und der Link zum Camp-Album (IMMICH_CAMP, "slug=…")
-// stehen nur in den Umgebungsvariablen von Vercel. Antwort gibt es nur für eine Gruppe, die es schon gibt.
-//   { r }            Link zum Album vom ganzen Camp
+// Fotoalben der Gruppen auf dem Immich-Server. Der API-Schlüssel (IMMICH_KEY) steht nur in den Umgebungsvariablen von Vercel. Antwort gibt es nur für eine Gruppe, die es schon gibt.
 //   { r, id, name }  Link zum eigenen Album der Gruppe, beim ersten Mal wird es angelegt
 //   { …, in }        Album einer Kleingruppe, in ist die id der Gruppe. Unteralben kennt Immich nicht, darum steht der
 //                    Pfad im Namen: "PraiseCamp 26 / Gruppe von Rafi / Mädels"
@@ -24,7 +22,6 @@ export async function POST(req) {
   let d; try { const s = await req.text(); d = s.length < 600 && JSON.parse(s); } catch {}
   if (!/^[0-9a-f]{64}$/.test(d?.r)) return json({ error: 'input' }, 400);
   const group = await getCache().get('group:' + d.r); if (!group || !Object.keys(group).length) return json({ error: 'group' }, 404);
-  if (d.id === undefined) return process.env.IMMICH_CAMP ? json({ link: process.env.IMMICH_CAMP }) : json({ error: 'camp' }, 404);
   const name = String(d.name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
   if (!/^[0-9a-f]{32}$/.test(d.id) || !name || (d.in !== undefined && !/^[0-9a-f]{32}$/.test(d.in))) return json({ error: 'input' }, 400);
   if (!process.env.IMMICH_KEY) return json({ error: 'key' }, 503);

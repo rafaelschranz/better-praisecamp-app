@@ -1,24 +1,22 @@
-// "Fotos": Bilder und Videos in die gemeinsamen Immich-Alben laden und ansehen.
-// Neben dem Album vom ganzen Camp hat jede Gruppe ein eigenes, dazu jede Kleingruppe (treff.js). Die Links dazu kommen von api/album.js.
+// "Fotos": Bilder und Videos ins gemeinsame Immich-Album laden und ansehen.
+// Jede Gruppe hat ihr eigenes Album, dazu jede Kleingruppe (treff.js). Die Links dazu kommen von api/album.js.
 // Bilder und Uploads gehen vom Handy direkt an Immich, damit das Datenvolumen nicht über Vercel läuft. Immich lässt fremde
 // Seiten seine Antworten nicht lesen, darum laufen die kleinen Abfragen über /immich/ (Weiterleitung in vercel.json).
 // Ob ein Upload angekommen ist, fragt die App dort mit der Prüfsumme der Datei nach.
 (() => {
-  const GROUP = window.GROUP, HOST = 'https://immich.wnw.li', KEY = 'better-praisecamp-album', CAMP = 'better-praisecamp-camp', SUBS = 'better-praisecamp-subs', PAGE = 45, BIG = 200e6; // für die Prüfsumme muss die Datei in den Speicher passen
+  const GROUP = window.GROUP, HOST = 'https://immich.wnw.li', SUBS = 'better-praisecamp-subs', PAGE = 45, BIG = 200e6; // für die Prüfsumme muss die Datei in den Speicher passen
   const MOVED = Date.UTC(2026, 11, 28, 9); // seither auf diesem Server, ältere Links gehören zum alten
   const fo = $('fo'), box = $('fob');
-  let tab = 'camp', making = false, tried = 0, asking = false, asked = false, camp = '', kg = {}; try { kg = JSON.parse(localStorage.getItem(SUBS)) || {}; camp = localStorage.getItem(CAMP) || ''; } catch {}
-  const own = () => { try { const l = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(l) ? l : null; } catch { return null; } };
-  const LINK = /^(slug|key)=[\w-]{1,120}$/, link = () => { if (tab !== 'camp' && tab !== 'gruppe') return kg[tab] || ''; const l = GROUP.on ? GROUP.album(tab === 'gruppe' ? 'gl' : 'al') : own(); return l && l[1] > MOVED && LINK.test(l[0]) ? l[0] : tab === 'camp' && GROUP.on ? camp : ''; };
+  let tab = 'gruppe', making = false, tried = 0, kg = {}; try { kg = JSON.parse(localStorage.getItem(SUBS)) || {}; } catch {}
+  const LINK = /^(slug|key)=[\w-]{1,120}$/, link = () => { if (!GROUP.on) return ''; if (tab !== 'gruppe') return kg[tab] || ''; const l = GROUP.album('gl'); return l && l[1] > MOVED && LINK.test(l[0]) ? l[0] : ''; };
   const link0 = w => GROUP.album(w)?.[1] > MOVED;
-  const parse = s => { try { const u = new URL(/https?:\/\/\S+/.exec(s)[0]), m = /^\/(s|share)\/([\w-]{1,120})\/?$/.exec(u.pathname); return u.origin === HOST && m ? `${m[1] === 's' ? 'slug' : 'key'}=${m[2]}` : ''; } catch { return ''; } };
   const page = l => `${HOST}/${l.startsWith('slug') ? 's' : 'share'}/${l.split('=')[1]}`;
   const pic = (id, size) => `${HOST}/api/assets/${id}/thumbnail?size=${size}&${cur}`;
   const I = (d, n = 22) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   const CAM = I('M3.500 7.500h4l2-3h5l2 3h4v12h-17zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7', 34);
   const PLAY = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.500v11l9.500-5.500z"/></svg>', OK = 'M5 12.500l4.500 4.500L19 7.500', UP = 'M12 16V4M7 9l5-5 5 5M4 16v3.500h16V16', RE = 'M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5';
 
-  let cur = '', album = null, months = [], shots = [], at = 0, busy = false, err = '', edit = false, bad = false, shown = PAGE;
+  let cur = '', album = null, months = [], shots = [], at = 0, busy = false, err = '', shown = PAGE;
   const local = new Map(); // eben hochgeladen: Vorschau vom Handy, bis Immich seine eigene hat
 
   const API = { link: 'shared-links/me', buckets: 'timeline/buckets', bucket: 'timeline/bucket' };
@@ -57,11 +55,6 @@
     const r = await fetch('api/album', { method: 'POST', body: JSON.stringify({ r: await GROUP.room(), ...d }), signal: AbortSignal.timeout?.(25000) }), l = r.ok && (await r.json()).link;
     return LINK.test(l) ? l : '';
   }
-  async function findCamp() {
-    if (!GROUP.on || asking) return; asking = true; draw();
-    try { const l = await get({}); if (l && l !== camp) { camp = l; try { localStorage.setItem(CAMP, l); } catch {} } } catch {}
-    asking = false; if (link() !== cur) load(); else draw();
-  }
   async function make(again) {
     const t = tab, sub = TREFF.mySubs().find(s => s.id === t);
     if (!GROUP.on || making || (link0('gl') && !(sub && !kg[t])) || (!again && Date.now() - tried < 60000)) return;
@@ -72,7 +65,7 @@
       if (sub) { const l = await get({ id: await GROUP.albumId(sub.id), name: sub.name, in: id }); if (l) { kg[t] = l; localStorage.setItem(SUBS, JSON.stringify(kg)); } }
     } catch {}
     making = false; if (link() !== cur) load(); else draw();
-    if (tab !== t && tab !== 'camp') { tried = 0; make(); } // inzwischen ein anderes Album gewählt
+    if (tab !== t) { tried = 0; make(); } // inzwischen ein anderes Album gewählt
   }
 
   // Warteschlange: zwei gleichzeitig, mit Fortschritt, bei Unterbruch von selbst nochmals
@@ -157,16 +150,14 @@
     });
     set(act, `${list.some(again) ? '<button class="bt q" data-f="again">Nochmals</button>' : ''}${!open ? '<button class="bt q" data-f="done">Fertig</button>' : ''}`);
   }
-  const ask4 = () => `<div class="fo0"><div class="foi">${CAM}</div><h2 class="ti">${edit ? 'Anderes Album' : 'Euer Camp-Album'}</h2><p class="tx">${GROUP.on ? 'Füge den Link zum Immich-Album einmal ein. Danach haben ihn alle in deiner Gruppe.' : 'Tritt zuerst deiner Gruppe bei, dann kommt das Album von selbst. Oder füge den Link zum Immich-Album ein.'}</p><form class="fm" id="ff"><label>Album-Link<input id="fl0" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required placeholder="${HOST.slice(8)}/s/…"></label>${bad ? `<p class="tx" role="alert">Das ist kein Album-Link von ${HOST.slice(8)}.</p>` : ''}<button class="bt">Album verbinden</button>${edit ? '<button type="button" class="bt q" data-f="back">Abbrechen</button>' : ''}</form></div>`;
   function draw() {
     if (S.view !== 'fotos') return;
-    const seg = $('fos'), subs = GROUP.on ? TREFF.mySubs() : []; if (tab !== 'camp' && tab !== 'gruppe' && !subs.some(s => s.id === tab)) { tab = 'camp'; if (link() !== cur) setTimeout(load); }
-    seg.hidden = !GROUP.on; seg.classList.toggle('many', subs.length > 0); set(seg, [['camp', 'Ganzes Camp'], ['gruppe', 'Deine Gruppe'], ...subs.map(s => [s.id, esc(s.name)])].map(([k, t]) => `<button data-t="${k}" aria-pressed="${tab === k}">${t}</button>`).join(''));
-    if (!cur && tab !== 'camp') { box.dataset.m = ''; set(box, `<div class="fo0"><div class="foi">${CAM}</div><h2 class="ti">Album für ${tab === 'gruppe' ? 'deine Gruppe' : esc(subs.find(s => s.id === tab)?.name || '')}</h2><p class="tx" role="status">${making ? 'Das Album wird angelegt …' : 'Das Album entsteht von selbst, sobald der Album-Server antwortet. Bis dahin könnt ihr das Album vom ganzen Camp benutzen.'}</p>${making ? '' : '<button class="bt q" data-f="make">Nochmals versuchen</button>'}</div>`); return; }
-    if (!cur && asking && !edit) { box.dataset.m = ''; set(box, `<div class="fo0"><div class="foi">${CAM}</div><h2 class="ti">Euer Camp-Album</h2><p class="tx" role="status">Wird geladen …</p></div>`); return; }
-    if (!cur || edit) { if (box.contains(document.activeElement) && document.activeElement.id === 'fl0') return; box.dataset.m = ''; set(box, ask4()); return; }
+    const seg = $('fos'), subs = GROUP.on ? TREFF.mySubs() : []; if (tab !== 'gruppe' && !subs.some(s => s.id === tab)) { tab = 'gruppe'; if (link() !== cur) setTimeout(load); }
+    seg.hidden = !subs.length; seg.classList.toggle('many', subs.length > 1); set(seg, [['gruppe', 'Deine Gruppe'], ...subs.map(s => [s.id, esc(s.name)])].map(([k, t]) => `<button data-t="${k}" aria-pressed="${tab === k}">${t}</button>`).join(''));
+    if (!GROUP.on) { box.dataset.m = ''; set(box, `<div class="fo0"><div class="foi">${CAM}</div><h2 class="ti">Fotos deiner Gruppe</h2><p class="tx">Tritt zuerst einer Gruppe bei oder erstelle eine. Dann bekommt ihr ein eigenes Album.</p><button class="bt" data-f="join">Zur Gruppe</button></div>`); return; }
+    if (!cur) { box.dataset.m = ''; set(box, `<div class="fo0"><div class="foi">${CAM}</div><h2 class="ti">Album für ${tab === 'gruppe' ? 'deine Gruppe' : esc(subs.find(s => s.id === tab)?.name || '')}</h2><p class="tx" role="status">${making ? 'Das Album wird angelegt …' : 'Das Album entsteht von selbst, sobald der Album-Server antwortet.'}</p>${making ? '' : '<button class="bt q" data-f="make">Nochmals versuchen</button>'}</div>`); return; }
     if (box.dataset.m !== cur) { box.dataset.m = cur; delete box.dataset.h; box.innerHTML = `<div id="foh"></div><label class="bt fob"><input type="file" id="fof" accept="image/*,video/*" multiple>${I(UP)}<span>Fotos und Videos hochladen</span></label><section id="foq" class="foq" aria-label="Upload" hidden></section><div id="fog" class="fog"></div><div id="fon"></div>`; }
-    set($('foh'), `<div class="foh"><span><b>${esc(album?.name || 'Album')}</b><small>${err ? esc(err) : album ? album.n === 0 ? 'Noch leer, mach den Anfang' : `${album.n} ${album.n === 1 ? 'Aufnahme' : 'Aufnahmen'}` : 'Wird geladen …'}</small></span>${err ? `<button data-f="load" aria-label="Nochmals laden">${I(RE)}</button>` : `<a href="${page(cur)}" target="_blank" rel="noopener noreferrer">In Immich öffnen</a>`}</div>`);
+    set($('foh'), `<div class="foh"><span><b>${esc(album?.name.split(' / ').at(-1) || 'Album')}</b><small>${err ? esc(err) : album ? album.n === 0 ? 'Noch leer, mach den Anfang' : `${album.n} ${album.n === 1 ? 'Aufnahme' : 'Aufnahmen'}` : 'Wird geladen …'}</small></span>${err ? `<button data-f="load" aria-label="Nochmals laden">${I(RE)}</button>` : `<a href="${page(cur)}" target="_blank" rel="noopener noreferrer">In Immich öffnen</a>`}</div>`);
     fo.querySelector('.fob').classList.toggle('off', !!album && !album.up); $('fof').disabled = !!album && !album.up;
     queue();
     // Raster nach Tagen, das erste Bild eines Tages gross: vorhandene Kacheln bleiben stehen
@@ -182,7 +173,7 @@
     });
     for (const e of have.values()) e.remove();
     const more = shots.length > shown || shots.length < (album?.n || 0) && months.length;
-    set($('fon'), `${more ? '<button class="bt q" data-f="more">Mehr anzeigen</button>' : ''}<p class="note">Wer den Album-Link hat, sieht deine Fotos, samt Zeit und Ort der Aufnahme. Löschen kann sie nur, wem das Album gehört.</p>${tab === 'camp' ? '<button class="fox" data-f="edit">Anderes Album verbinden</button>' : ''}`);
+    set($('fon'), `${more ? '<button class="bt q" data-f="more">Mehr anzeigen</button>' : ''}<p class="note">Wer den Album-Link hat, sieht deine Fotos, samt Zeit und Ort der Aufnahme. Löschen kann sie nur, wem das Album gehört.</p>`);
   }
 
   // Grossansicht: wischen, Pfeile oder Vorschauleiste. Zwei Finger oder Doppeltippen vergrössern, nach unten ziehen schliesst
@@ -275,28 +266,21 @@
   $('foc').onclick = () => dlg.close();
 
   fo.addEventListener('change', e => { if (e.target.id === 'fof') { const a = [...e.target.files]; e.target.value = ''; if (a.length) add(a); } });
-  fo.addEventListener('submit', e => {
-    if (e.target.id !== 'ff') return; e.preventDefault();
-    const l = parse($('fl0').value); document.activeElement?.blur(); bad = !l; if (!l) { const v = $('fl0').value; draw(); $('fl0').value = v; return; }
-    edit = false; if (GROUP.on) GROUP.setAlbum('al', l); else try { localStorage.setItem(KEY, JSON.stringify([l, Date.now()])); } catch {}
-    box.dataset.m = ''; load();
-  });
   fo.addEventListener('click', e => {
-    const t = e.target.closest('[data-t]')?.dataset.t; if (t) { if (t !== tab) { tab = t; edit = bad = false; load(); draw(); tried = 0; if (t !== 'camp') make(); fo.scrollTop = 0; } return; }
+    const t = e.target.closest('[data-t]')?.dataset.t; if (t) { if (t !== tab) { tab = t; load(); draw(); tried = 0; make(); fo.scrollTop = 0; } return; }
     const id = e.target.closest('[data-id]')?.dataset.id; if (id) return big(id);
     const f = e.target.closest('[data-f]')?.dataset.f;
     if (f === 'again') { for (const x of list) if (again(x)) { x.s = 'warten'; x.p = 0; } pump(); }
     if (f === 'done') { clear(); draw(); }
     if (f === 'more') { shown += PAGE; draw(); load(); }
-    if (f === 'edit') { edit = true; bad = false; draw(); fo.scrollTop = 0; }
-    if (f === 'back') { edit = bad = false; draw(); }
+    if (f === 'join') { view('gruppe'); hash(''); }
     if (f === 'load') load();
     if (f === 'make') make(true);
   });
-  addEventListener('view', () => { edit = bad = false; if (S.view === 'fotos') { if (!GROUP.on) tab = 'camp'; if (link() !== cur || Date.now() - at > 20000 || !album) load(); draw(); if (!camp || !asked) { asked = true; findCamp(); } if (GROUP.boss || tab !== 'camp') make(); } });
+  addEventListener('view', () => { if (S.view === 'fotos') { if (link() !== cur || Date.now() - at > 20000 || !album) load(); draw(); make(); } });
   addEventListener('album', () => { if (S.view === 'fotos' && link() !== cur) load(); });
   addEventListener('online', () => draw()); addEventListener('offline', () => draw());
   document.addEventListener('visibilitychange', () => { if (document.hidden) return; lock = null; pump(); if (S.view === 'fotos') load(); });
-  setInterval(() => { if (S.view !== 'fotos' || document.hidden || dlg.open || window.uploading) return; if (Date.now() - at > 60000) load(); if (GROUP.boss || tab !== 'camp') make(); }, 15000);
+  setInterval(() => { if (S.view !== 'fotos' || document.hidden || dlg.open || window.uploading) return; if (Date.now() - at > 60000) load(); make(); }, 15000);
   if (S.view === 'fotos') { view('fotos'); hash('', true); }
 })();
