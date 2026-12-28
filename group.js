@@ -40,7 +40,7 @@
       const text = (s, l) => String(s || '').trim().slice(0, l);
       if (Number.isFinite(d.tp?.at)) { const m = d.tp, own = m.b in BLD && [m.x, m.y].every(Number.isFinite); return P.some(p => p.slug === m.z) || own ? { n, tp: { at: m.at, t: text(m.t, 30), z: P.some(p => p.slug === m.z) ? m.z : '', g: text(m.g, 22), o: text(m.o, 60), ...(Array.isArray(m.m) && { m: m.m.slice(0, 40).map(x => [text(x?.[0], 8), text(x?.[1], 20)]).filter(x => x[1]) }), ...(own && { b: m.b, f: m.f in LEVEL[m.b] ? +m.f : null, x: +m.x, y: +m.y }) } } : null; } // Treffpunkt
       if (d.kg) return text(d.kg.name, 20) && Array.isArray(d.kg.m) ? { n, kg: { name: text(d.kg.name, 20), m: d.kg.m.slice(0, 40).map(m => [text(m?.[0], 8), text(m?.[1], 20)]).filter(m => m[1]) } } : null; // Kleingruppe
-      if (typeof d.p === 'string') return { n, h: PICK[d.h] ? +d.h : 0, m: String(d.m || ''), plan: new Set(d.p.split('.').slice(0, 80)), al: album(d.al), gl: album(d.gl) }; // Auswahl im Programm, Links zum Camp-Album (al) und zum Album der Gruppe (gl)
+      if (typeof d.p === 'string') return { n, h: PICK[d.h] ? +d.h : 0, m: String(d.m || ''), plan: new Set(d.p.split('.').slice(0, 80)), al: album(d.al), gl: album(d.gl), ps: Array.isArray(d.ps) && d.ps.length === 3 && d.ps.every(x => typeof x === 'string' && x.length < 700) && /^https:/.test(d.ps[0]) ? d.ps : null }; // Auswahl im Programm, Links zum Camp-Album (al) und zum Album der Gruppe (gl), Adresse für Meldungen (ps)
       const w = /^[\w-]{22}$/.test(d.w?.i) && /^[\w-]{32}$/.test(d.w?.k) ? { i: d.w.i, k: d.w.k } : undefined;
       const h = PICK[d.h] ? +d.h : undefined; // selbst gewählte Farbe
       const o = d.k && Math.abs(d.o) <= 40 ? +d.o : undefined; // Abgleich der Höhe auf dem Gerät
@@ -94,7 +94,7 @@
   async function sendPlan(k) {
     const p = PLAN.pack;
     if (!G.pid) { G.pid = b64(rnd(16)); save(); }
-    const g = G, d = { n: g.name, h: g.h ?? auto(g.id), m: g.id, p, ...(g.al && { al: g.al }), ...(g.gl && { gl: g.gl }) }, s = JSON.stringify([g.pid, d]); if (s === planLast) return;
+    const g = G, d = { n: g.name, h: g.h ?? auto(g.id), m: g.id, p, ...(PUSH.sub && { ps: PUSH.sub }), ...(g.al && { al: g.al }), ...(g.gl && { gl: g.gl }) }, s = JSON.stringify([g.pid, d]); if (s === planLast) return;
     const a = await call(k.room, { i: g.pid, k: 1, c: await seal(k, g.pid, d) }); if (G !== g) { leave(k.room, g.pid); return; }
     planLast = s; planAt = Date.now(); await take(k, a);
   }
@@ -288,7 +288,7 @@
     const tw = twin(o), dup = tw ? `<p class="tx">«${esc(tw[1].d.n)}» heisst wie du. Bist du das aus einem anderen Tab oder Browser?</p><button class="bt q" data-g="twin">Das bin ich, nur hier zeigen</button>` : '';
     const only = planOnly();
     const them = o.length || only.length ? `<h2>Deine Gruppe</h2><div class="gr">${[...o, ...only].map(([id, e]) => `<button class="p pp" ${manage ? `data-g="kick" data-k="${id}"` : `data-g="${id}"`} style="--c:${color(id, e.d.h)}"${(e.d.far || e.d.plan) && !manage ? ' disabled' : ''}><i>${esc([...e.d.n][0].toUpperCase())}</i><span><b>${esc(e.d.n)}</b><small>${e.d.plan ? 'zeigt keinen Standort' : esc(place(e.d))}</small></span><span class="st${manage ? ' rm' : ''}">${!manage ? (e.d.plan ? '' : age(e.t)) : ask === id ? 'Wirklich entfernen?' : 'Entfernen'}</span></button>`).join('')}</div>${boss() ? `<button class="bt q" data-g="manage">${manage ? 'Fertig' : 'Personen entfernen'}</button>` : ''}${dup}` : `<p class="tx">${got ? 'Noch ist niemand sonst da. Wer der Gruppe beitritt, erscheint hier.' : 'Deine Freunde werden geladen …'}</p>`;
-    return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && LOC.err ? '<p class="tx" role="status">Dein Standort fehlt der Gruppe. Mehr dazu in den Einstellungen.</p>' : ''}${sw}${TREFF.html()}${them}${PLAN.list()}
+    return `${state ? `<p class="tx" role="status">${state}</p>` : ''}${on && LOC.err ? '<p class="tx" role="status">Dein Standort fehlt der Gruppe. Mehr dazu in den Einstellungen.</p>' : ''}${sw}${TREFF.html()}${PUSH.offer ? flip('push', false, 'Meldungen einschalten', PUSH.text) : ''}${them}${PLAN.list()}
 <div class="bts"><button class="bt" data-g="invite">Freunde einladen</button></div>${manage ? '<p class="note">Wer entfernt wurde, kann mit dem Einladungslink wieder beitreten. Willst du das verhindern, erstelle eine neue Gruppe.</p>' : ''}`;
   };
   const flip = (g, on, t, x) => `<button class="sw" role="switch" aria-checked="${on}" data-g="${g}"><span><b>${t}</b><small>${esc(x)}</small></span><u></u></button>`;
@@ -303,7 +303,7 @@
     return `<h2>Standort</h2><div class="bx">${flip('loc', LOC.on, 'Mein Standort auf der Karte', here)}${LOC.on && LOC.err ? `<p class="tx">${LOC.err}</p><button class="bt q" data-g="again">Nochmals versuchen</button>` : ''}${LOC.on && LOC.now?.b ? row('floor', 'Halle oder Stock stimmt nicht', 'Auf der Karte korrigieren') : ''}${G ? share() + (live() ? more() : '') : ''}</div>
 ${G ? `<h2>Profil</h2><div class="bx">${mine()}</div>` : ''}
 <h2>Gruppe</h2><div class="bx">${G ? `${got ? admin() : state ? `<p class="tx" role="status">${state}</p>` : ''}${row('leave', sure ? 'Wirklich verlassen?' : 'Gruppe verlassen', sure ? 'Nochmals tippen' : 'Die anderen sehen dich dann nicht mehr')}` : row('join', 'Du bist in keiner Gruppe', 'Gruppe erstellen oder beitreten')}</div>
-<h2>App</h2><div class="bx">${flip('saver', S.saver, 'Akku sparen', S.saver ? 'Misst und lädt seltener, wenn sich nichts bewegt' : 'Misst und lädt immer, braucht mehr Akku')}${row('fresh', 'Neuste Version laden', 'Öffnet die App neu')}${fold('Als App aufs Handy', HOME)}${G ? fold('Wer sieht meinen Standort?', NOTE()) : ''}</div>`;
+<h2>App</h2><div class="bx">${flip('push', PUSH.on, 'Meldungen', PUSH.text)}${flip('saver', S.saver, 'Akku sparen', S.saver ? 'Misst und lädt seltener, wenn sich nichts bewegt' : 'Misst und lädt immer, braucht mehr Akku')}${row('fresh', 'Neuste Version laden', 'Öffnet die App neu')}${fold('Als App aufs Handy', HOME)}${G ? fold('Wer sieht meinen Standort?', NOTE()) : ''}</div>`;
   }
 
   for (const box of [$('pan'), $('sp')]) {
@@ -335,6 +335,7 @@ ${G ? `<h2>Profil</h2><div class="bx">${mine()}</div>` : ''}
     else if (g === 'again') { LOC.renew(); show(); }
     else if (g === 'floor') { const l = LOC.now; S.sel = null; if (l) { S.b = l.b; S.f = l.f; } to('karte'); LOC.edit(); }
     else if (g === 'join') to('gruppe');
+    else if (g === 'push') { await PUSH.toggle(); show(); }
     else if (g === 'saver') { S.saver = !S.saver; try { localStorage.setItem(SAVER, S.saver ? '1' : '0'); } catch {} if (!S.saver) LOC.renew(); show(); }
     else if (g === 'fresh') { b.querySelector('small').textContent = 'Wird geladen …'; await Promise.race([navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {}), new Promise(ok => setTimeout(ok, 4000))]); location.reload(); }
     else if (g === 'prog') { S.from = ''; view('programm'); hash(''); }
@@ -384,8 +385,8 @@ ${G ? `<h2>Profil</h2><div class="bx">${mine()}</div>` : ''}
   }, 5000);
 
   // Für fotos.js
-  addEventListener('meets', show);
-  window.GROUP = { get on() { return !!G; }, get pid() { return G?.pid || ''; }, extras, members: () => plans().map(([pid, e]) => ({ pid, name: e.d.n })),
+  addEventListener('meets', show); addEventListener('push', () => { show(); if (G) sync(); });
+  window.GROUP = { get on() { return !!G; }, get pid() { return G?.pid || ''; }, extras, members: () => plans().map(([pid, e]) => ({ pid, name: e.d.n, ps: e.d.ps })), get ready() { return got > 0; },
     post(id, d) { id ||= b64(rnd(16)); d.v = Date.now(); (G.mine ||= {})[id] = { d, s: 0 }; seen.set(id, { t: Date.now() - shift, s: Date.now(), d: { n: G.name, ...d } }); save(); sync(); return id; },
     async drop(id) { gone.add(id); if (G.mine) delete G.mine[id]; seen.delete(id); save(); leave((await derive(G.code)).room, id); sync(); }, get name() { return G?.name || ''; }, get boss() { return !!G && boss(); }, album: w => G?.[w] || null,
     setAlbum(w, l) { if (!G) return; G[w] = [l, Date.now()]; save(); sync(); },

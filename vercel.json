@@ -9,6 +9,20 @@
     },
     "api/album.js": {
       "maxDuration": 25
+    },
+    "api/push.js": {
+      "maxDuration": 20
+    },
+    "api/ping.js": {
+      "maxDuration": 15,
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "ping",
+          "retryAfterSeconds": 30,
+          "maxDeliveries": 8
+        }
+      ]
     }
   },
   "rewrites": [

@@ -35,6 +35,11 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 - Jeder Treffpunkt ist ein eigener verschlüsselter Eintrag in der Gruppe. Treffpunkte für einzelne Personen blendet die App bei den anderen aus, verschlüsselt sind sie mit dem gemeinsamen Gruppenschlüssel.
 - Eine Stunde nach Beginn verschwinden sie.
 
+## Meldungen
+
+- Web Push, auch bei geschlossener App: neuer oder abgesagter Treffpunkt für dich und 10 Minuten vor allem, was du mit «Ich gehe hin» gewählt hast. Einschalten in den Einstellungen, auf dem iPhone nur in der App auf dem Home-Bildschirm.
+- `push.js` verschlüsselt den Text für das Empfängergerät, `api/push.js` plant ihn in Vercel Queues ein, `api/ping.js` schickt ihn zur richtigen Zeit ab. Der Server kennt nur Zeit und Adresse beim Push-Dienst. Der private Schlüssel steht in `VAPID_KEY`.
+
 ## Fotos
 
 - Fotos und Videos ins gemeinsame Immich-Album laden, mit Fortschritt, zwei gleichzeitig und bei Unterbruch von selbst nochmals. Darunter die neusten Aufnahmen, antippen öffnet sie gross.

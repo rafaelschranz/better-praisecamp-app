@@ -92,7 +92,7 @@ ${F.g === '@' ? F.all.length > 1 ? `<fieldset class="who"><legend>Mit wem</legen
     if (F.z === '@' && !here?.b) { F.err = 'Dein Standort ist gerade nicht bekannt. Wähle einen Ort.'; return paintForm(); }
     if (F.g === '@' && !F.m.length) { F.err = 'Wähle mindestens eine Person.'; return paintForm(); }
     const me = self(), id = window.GROUP.post('', { tp: { at, t: F.n.trim(), g: F.g === '@' ? '' : F.g, ...(F.g === '@' && { m: [[short(me.pid), me.name], ...F.m] }), o: F.o.trim(), v: Date.now(), ...(F.z === '@' ? { z: '', b: here.b, f: here.f, x: here.x, y: here.y } : { z: F.z }) } });
-    dlg.close(); update(); const m = meets.find(m => m.id === id); if (m && forMe({ ...m, own: false })) PLAN.toggle(m.k);
+    dlg.close(); update(); const m = meets.find(m => m.id === id); if (m) { if (forMe({ ...m, own: false })) PLAN.toggle(m.k); notify(m); }
     S.from = ''; if (S.view !== 'gruppe') { view('gruppe'); hash(''); } else dispatchEvent(new Event('meets'));
     $('pan').scrollTop = 0;
   });
@@ -112,9 +112,14 @@ ${F.g === '@' ? F.all.length > 1 ? `<fieldset class="who"><legend>Mit wem</legen
     if (t === 'edit') { keep(); const s = sub(F.g); F.sub = { id: s.id, name: s.name, m: s.m }; paintForm(); }
     if (t === 'back') { F.sub = null; F.err = ''; paintForm(); }
     if (t === 'gone') { window.GROUP.drop(F.sub.id); F.sub = null; F.g = ''; update(); paintForm(); }
-    if (t === 'off') { if (sure !== id) sure = id; else { sure = ''; window.GROUP.drop(id); update(); } if (S.sel) draw(false); else if (S.view === 'gruppe') dispatchEvent(new Event('meets')); }
+    if (t === 'off') { if (sure !== id) sure = id; else { sure = ''; const m = meets.find(m => m.id === id); if (m && m.at > Date.now()) notify(m, true); window.GROUP.drop(id); update(); } if (S.sel) draw(false); else if (S.view === 'gruppe') dispatchEvent(new Event('meets')); }
     if (t === 'go') go(id);
   });
+  // Meldung an alle, die der Treffpunkt angeht und die Meldungen eingeschaltet haben
+  function notify(m, off) {
+    const s = m.m ? m : sub(m.g), to = window.GROUP.members().filter(p => p.ps && (!s || inSub(s, p))).map(p => p.ps), d = dayOf(m.at), day = d === dayOf(Date.now()) ? 'Heute' : d === dayOf(Date.now()) + 1 ? 'Morgen' : DAYS[d];
+    PUSH.tell(to, { t: `${off ? 'Abgesagt' : 'Treffpunkt'}: ${m.t || place(m)}`, b: [`${day}, ${clock(m.at)}`, m.t ? place(m) : '', m.z ? site(m) : ''].filter(Boolean).join(' · ') + (off ? '' : `. Von ${window.GROUP.name}`), g: m.k, u: '#gruppe', ...(off && { x: 1 }) }, Math.max(600, (m.at - Date.now()) / 1000));
+  }
   const go = id => {
     const m = meets.find(m => m.id === id), p = m && spot(m); if (!m) return;
     if (p) { if (S.sel !== p) select(p); return; }

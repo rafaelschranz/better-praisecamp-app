@@ -38,6 +38,8 @@ const PLAN = (() => {
     meet(a) { for (const [k, x] of ITEMS) if (x.meet) ITEMS.delete(k); for (const x of a) ITEMS.set(x.k, x); this.last = ''; tell(); },
     who, crowd, clash, tick, list,
     toggle(k) { if (!ITEMS.has(k)) return; mine.has(k) ? mine.delete(k) : mine.add(k); try { localStorage.setItem(KEY, JSON.stringify([...mine])); } catch {} tell(); },
+    // Für die Erinnerungen in push.js
+    picked: () => [...mine].map(k => ITEMS.get(k)).filter(Boolean),
     // Nur was noch kommt, höchstens 60 Einträge
     get pack() { return [...mine].filter(k => ITEMS.has(k) && open(ITEMS.get(k))).slice(-60).join('.'); },
     group(self, others) { const s = JSON.stringify([self, others.map(f => [f.name, f.color, [...f.p]])]); if (s === this.last) return; this.last = s; me = self; friends = others; tell(); }

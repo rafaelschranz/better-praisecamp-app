@@ -31,8 +31,7 @@ const ZONES=[
 ["mcd", "um", 0, "Schwarzwaldallee 183", []],
 ["bk", "um", 0, "Centralbahnplatz 10", []],
 ["migros", "um", 0, "Untere Rebgasse 11", []],
-["klara", "um", 0, "Clarastrasse 13", []],
-["kebab", "um", 0, "Claragraben 76", []]
+["klara", "um", 0, "Clarastrasse 13", []]
 ];
 // Läden in der Umgebung ("um"): Lage auf dem Plan (aus den amtlichen Adresskoordinaten), Adresse, Weg ab Messeplatz (Luftlinie mal 1,3)
 const NEAR={
@@ -41,7 +40,6 @@ pronto: { at: [216.8, 39.7], side: "u", to: "Schwarzwaldallee 200, 4058 Basel", 
 mcd: { at: [204.4, 60.9], side: "r", to: "Schwarzwaldallee 183, 4058 Basel", way: "Etwa 9 Minuten zu Fuss" },
 bk: { at: [-232.3, 248.1], to: "Centralbahnplatz 10, 4051 Basel", way: "Etwa 20 Minuten zu Fuss" },
 migros: { at: [-110.2, 90.8], side: "u", to: "Untere Rebgasse 11, 4058 Basel", way: "Etwa 10 Minuten zu Fuss" },
-kebab: { at: [-73.7, 95.0], to: "Claragraben 76, 4058 Basel", way: "Etwa 9 Minuten zu Fuss" },
 klara: { at: [-52.8, 98.4], side: "r", to: "Clarastrasse 13, 4058 Basel", way: "Etwa 7 Minuten zu Fuss" }
 };
 // Einzelne Punkte ohne eigene Fläche, Lage auf dem Plan
@@ -92,7 +90,6 @@ const PLACES=[
 ["Coop Clarastrasse", "coop", "nah", [[28, "07:30", "20:00"], [29, "07:30", "20:00"], [30, "07:30", "20:00"], [31, "07:30", "18:00"]], "Der nächste grosse Supermarkt. Am 1. Januar geschlossen."],
 ["Migros Claramarkt", "migros", "nah", [[28, "07:30", "20:00"], [29, "07:30", "20:00"], [30, "07:30", "20:00"], [31, "07:30", "17:00"]], "Grosse Migros beim Claraplatz. Am 1. Januar geschlossen."],
 ["Klara", "klara", "nah", [[28, "11:00", "24:00"], [29, "11:00", "24:00"], [30, "11:00", "24:00"], [31, "11:00", "24:00"], [32, "11:00", "24:00"]], "Halle mit neun Küchen aus aller Welt, gut für Gruppen. Am 31.12. und 1.1. können die Zeiten abweichen."],
-["Kebab Square", "kebab", "nah", [[28, "00:00", "01:00"], [28, "10:00", "24:00"], [29, "00:00", "01:00"], [29, "10:00", "24:00"], [30, "00:00", "01:00"], [30, "10:00", "24:00"], [31, "00:00", "01:00"], [31, "10:00", "24:00"], [32, "00:00", "01:00"], [32, "10:00", "24:00"]], "Kebab, Dürüm, Falafel und Pizza, Kebab ab etwa 10 Franken. Am 31.12. und 1.1. können die Zeiten abweichen."],
 ["Coop Pronto", "pronto", "nah", [[28, "05:00", "23:00"], [29, "05:00", "23:00"], [30, "05:00", "23:00"], [31, "05:00", "23:00"], [32, "05:00", "23:00"]], "Beim Badischen Bahnhof, sonst jeden Tag offen. Für den 31.12. und 1.1. sind keine eigenen Zeiten angegeben."],
 ["McDonald’s", "mcd", "nah", [[28, "08:00", "24:00"], [29, "08:00", "24:00"], [30, "08:00", "24:00"], [31, "08:00", "24:00"], [32, "08:00", "24:00"]], "Beim Badischen Bahnhof. Am 31.12. und 1.1. können die Zeiten abweichen."],
 ["Burger King", "bk", "nah", [[28, "00:00", "01:00"], [28, "10:00", "24:00"], [29, "00:00", "01:00"], [29, "10:00", "24:00"], [30, "00:00", "01:00"], [30, "10:00", "24:00"], [31, "00:00", "01:00"], [31, "10:00", "24:00"], [32, "00:00", "01:00"], [32, "10:00", "24:00"]], "Beim Bahnhof SBB. Die Filiale am Claraplatz gibt es nicht mehr. Am 31.12. und 1.1. können die Zeiten abweichen."]

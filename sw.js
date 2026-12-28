@@ -2,8 +2,8 @@
 // Der Speicher springt nur ein, wenn das Netz fehlt oder länger als 2,5 Sekunden braucht.
 // Die Skripte tragen eine Prüfsumme (?v=…, siehe stamp.mjs). Seite und Skripte werden nur zusammen gespeichert,
 // so passen sie immer zueinander. VERSION sorgt dafür, dass der Browser jede neue Seite bemerkt.
-const CACHE = 'better-praisecamp-files', WAIT = 2500, VERSION = '67bdc40f37';
-const FILES = ['./', 'info.js?v=6e35d2c0ed', 'data.js?v=1feb86974b', 'app.js?v=c10cbedf30', 'locate.js?v=c635ac1052', 'events.js?v=c5088c3637', 'plan.js?v=7e0688cda9', 'treff.js?v=bd5b64ec3f', 'countdown.js?v=e9a4b5e197', 'group.js?v=99ed0d38fd', 'fotos.js?v=9ccbd57c01', 'lib/nacl-fast.min.js', 'manifest.webmanifest', 'icons/192.png'];
+const CACHE = 'better-praisecamp-files', WAIT = 2500, VERSION = 'e57de29549';
+const FILES = ['./', 'info.js?v=6e35d2c0ed', 'data.js?v=69379fe880', 'app.js?v=4f8b508d11', 'locate.js?v=c635ac1052', 'events.js?v=c5088c3637', 'plan.js?v=4ad587560d', 'push.js?v=792172af55', 'treff.js?v=c7cf0f9052', 'countdown.js?v=e9a4b5e197', 'group.js?v=2553750781', 'fotos.js?v=9ccbd57c01', 'lib/nacl-fast.min.js', 'manifest.webmanifest', 'icons/192.png'];
 const LIBS = ['https://cdnjs.cloudflare.com', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
 // Während ein Deployment anläuft, kann ein Server zur neuen Adresse (?v=…) noch die alte Datei liefern. Darum gilt ein
@@ -56,4 +56,23 @@ self.addEventListener('message', e => {
   // Skripte früherer Versionen aufräumen
   e.waitUntil(caches.open(CACHE).then(async c => { const keep = FILES.map(f => new URL(f, location).href); for (const q of await c.keys()) if (new URL(q.url).origin === location.origin && /^\/[\w-]+\.js$/.test(new URL(q.url).pathname) && !keep.includes(q.url)) await c.delete(q); }));
   e.waitUntil(caches.open(CACHE).then(async c => { for (const p of e.data.plans) if (!await c.match(p)) await c.add(p).catch(() => {}); for (const u of e.data.libs || []) if (!await c.match(u)) await fetch(u, { mode: 'no-cors' }).then(r => c.put(u, r)).catch(() => {}); }));
+});
+
+// Meldungen (push.js). Abgesagte Treffpunkte merkt sich das Gerät: Die schon geplante Erinnerung meldet dann die Absage
+const OFF = 'better-praisecamp-abgesagt';
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data.json(); } catch {}
+  e.waitUntil((async () => {
+    const id = `/abgesagt/${encodeURIComponent(d.g || '')}`;
+    try { const c = await caches.open(OFF); if (d.x) await c.put(id, new Response(d.t)); else { const off = await c.match(id); if (off) d.t = await off.text(); } } catch {}
+    await self.registration.showNotification(String(d.t || 'PraiseCamp'), { body: String(d.b || ''), tag: String(d.g || 'info'), renotify: true, icon: 'icons/192.png', badge: 'icons/192.png', lang: 'de-CH', data: { u: /^#[\w-]+$/.test(d.u) ? d.u : '' } });
+  })());
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close(); const u = e.notification.data?.u || '';
+  e.waitUntil((async () => {
+    const w = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))[0];
+    if (!w) return self.clients.openWindow('/' + u);
+    await w.focus().catch(() => {}); if (u) w.postMessage({ go: u });
+  })());
 });
