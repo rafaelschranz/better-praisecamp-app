@@ -33,6 +33,8 @@ const ZONES=[
 ["migros", "um", 0, "Untere Rebgasse 11", []],
 ["klara", "um", 0, "Clarastrasse 13", []],
 ["wc10", "h1", 0, "auf der Zwischenhöhe zum 1. OG", []],
+["wc11", "h1", 1, "an beiden Längsseiten", []],
+["wc12", "h1", 2, "an beiden Längsseiten", []],
 ["wc20", "h2", 0, "in den Ecken aussen", []],
 ["wc21", "h2", 1, "in den Ecken aussen", []],
 ["wc40", "ccb", 0, "im schrägen Anbau", []],
@@ -49,9 +51,11 @@ klara: { at: [-52.8, 98.4], side: "r", to: "Clarastrasse 13, 4058 Basel", way: "
 };
 // Einzelne Punkte ohne eigene Fläche, Lage auf dem Plan
 const POINT={ mplatz: [42.75, 116.75] };
-// Toiletten je Stock, abgelesen aus den Plänen der Art Basel 2025 (Halle 1 und 2) und der ABIM 2026 (CCB). Die zwei hinteren in der langen Halle 1 nach Angabe vom Camp vor Ort. Für die übrigen Stockwerke fehlt ein Plan.
+// Toiletten je Stock, abgelesen aus den Plänen der Art Basel 2025 (Halle 1 und 2) und der ABIM 2026 (CCB). Die zwei hinteren in der langen Halle 1 und die im 1. und 2. OG nach Angabe vom Camp vor Ort. Für die übrigen Stockwerke fehlt ein Plan.
 const WC={
 wc10: [[37.2, 32.9], [59.3, 32.9], [37.2, 56.4], [59.3, 56.4], [53.8, 80.7]],
+wc11: [[37.2, 87], [59.3, 87], [37.2, 112], [59.3, 112]],
+wc12: [[37.2, 87], [59.3, 87], [37.2, 112], [59.3, 112]],
 wc20: [[80, 44.8], [91.9, 44.8], [80, 81.6], [91.9, 81.6]],
 wc21: [[78.2, 44.8], [93.9, 44.8], [77.6, 81.6], [93.9, 81.6]],
 wc40: [[6, 131]],
@@ -110,6 +114,8 @@ const PLACES=[
 ["McDonald’s", "mcd", "nah", [[28, "08:00", "24:00"], [29, "08:00", "24:00"], [30, "08:00", "24:00"], [31, "08:00", "24:00"], [32, "08:00", "24:00"]], "Beim Badischen Bahnhof. Am 31.12. und 1.1. können die Zeiten abweichen."],
 ["Burger King", "bk", "nah", [[28, "00:00", "01:00"], [28, "10:00", "24:00"], [29, "00:00", "01:00"], [29, "10:00", "24:00"], [30, "00:00", "01:00"], [30, "10:00", "24:00"], [31, "00:00", "01:00"], [31, "10:00", "24:00"], [32, "00:00", "01:00"], [32, "10:00", "24:00"]], "Beim Bahnhof SBB. Die Filiale am Claraplatz gibt es nicht mehr. Am 31.12. und 1.1. können die Zeiten abweichen."],
 ["Toiletten", "wc10", "wc", [], "Auf der Zwischenhöhe zwischen EG und 1. OG, erreichbar über die Treppenhäuser, die vom EG bis nach oben führen. Links und rechts in der langen Halle, je einmal vorne beim Plenum und einmal weiter hinten vor den Rolltreppen. Weitere sind beim Aufgang im Foyer Nord."],
+["Toiletten", "wc11", "wc", [], "Beim Schlafbereich, links und rechts an den Längsseiten: je einmal vor und einmal hinter dem runden Loch in der Mitte."],
+["Toiletten", "wc12", "wc", [], "Beim Schlafbereich, links und rechts an den Längsseiten: je einmal vor und einmal hinter dem runden Loch in der Mitte."],
 ["Toiletten", "wc20", "wc", [], "Je zwei auf der Seite zum Messeplatz und auf der Seite gegenüber. Das Rollstuhl-Zeichen steht im Plan gegenüber vom Messeplatz, auf der Seite zu Halle 1."],
 ["Toiletten", "wc21", "wc", [], "Je zwei auf der Seite zum Messeplatz und auf der Seite gegenüber. Das Rollstuhl-Zeichen steht im Plan gegenüber vom Messeplatz, auf der Seite zu Halle 1."],
 ["Toiletten", "wc40", "wc", [], "In der Ecke auf der Seite zur Strasse, weg von Halle 1."],
