@@ -28,7 +28,7 @@ const TREFF = (() => {
     subs = all.filter(e => e.kg).map(e => ({ id: e.id, own: e.own, ...e.kg })).sort((a, b) => a.name.localeCompare(b.name));
     meets = all.filter(e => e.tp).flatMap(e => live(e.tp).map(at => ({ id: e.id, own: e.own, n: e.n, ...e.tp, at, at0: e.tp.at, k: key(e.id) + (e.tp.r ? dayOf(at) : ''), nk: key(e.id), ...(e.tp.p === 2 && { b: 'um', f: 0 }) }))).filter(m => !m.m || forMe(m)).sort((a, b) => a.at - b.at);
     PLAN.meet(meets.map(m => ({ k: m.k, d: dayOf(m.at), a: clock(m.at), b: dayOf(m.at + 9e5) === dayOf(m.at) ? clock(m.at + 9e5) : '', t: m.t || `Treffen: ${place(m)}`, slug: m.z, meet: true, r: m.p ? Math.abs(Math.round(m.x * 977 + m.y * 131)) % 30000 : 0 })));
-    showMeets(next().map(m => { const p = spot(m); return { id: m.id, mine: forMe(m), soon: m.at - Date.now() < 18e5, t: m.t || 'Treffpunkt', sub: `${clock(m.at)} · ${m.m ? 'nur ihr' : sub(m.g)?.name || 'alle'}${m.q === 'p' ? ' · Pflicht' : ''}`, z: p?.z, b: p ? Z[p.z].b : m.b, f: p ? Z[p.z].f : m.f, x: m.x, y: m.y, mv: m.own || window.GROUP.boss, by: m.n }; }));
+    showMeets(next().map(m => { const p = spot(m); return { id: m.id, mine: forMe(m), soon: m.at - Date.now() < 18e5, t: m.t || 'Treffpunkt', day: !!m.r, /* Serie: kleines Schild, nur Name und Zeit */ sub: m.r ? `${dayOf(m.at) === dayOf(Date.now()) ? '' : DAYS[dayOf(m.at)].slice(0, 3)}${clock(m.at)}` : `${clock(m.at)} · ${m.m ? 'nur ihr' : sub(m.g)?.name || 'alle'}${m.q === 'p' ? ' · Pflicht' : ''}`, z: p?.z, b: p ? Z[p.z].b : m.b, f: p ? Z[p.z].f : m.f, x: m.x, y: m.y, mv: m.own || window.GROUP.boss, by: m.n }; }));
     badge(); if (S.sel) draw(false); dispatchEvent(new Event('meets'));
   }
   // Punkt an der Navigation: ein Treffpunkt für dich, den du noch nicht gesehen hast

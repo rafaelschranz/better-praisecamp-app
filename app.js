@@ -477,7 +477,7 @@ function start3D() {
     pins.forEach(p => p.s.remove());
     pins = a.map(m => {
       const at = m.z && !Number.isFinite(m.x) && L.find(l => l.k === 'z' && l.z.id === m.z); if (!at && !Number.isFinite(m.x)) return null;
-      const s = document.createElement('span'); s.className = `mt${m.mine ? '' : ' other'}${m.soon ? ' soon' : ''}`; s.innerHTML = '<b></b><i></i>'; s.firstChild.textContent = m.t; s.lastChild.textContent = m.sub; lab.append(s);
+      const s = document.createElement('span'); s.className = `mt${m.mine ? '' : ' other'}${m.day ? ' day' : m.soon ? ' soon' : ''}`; s.innerHTML = '<b></b><i></i>'; s.firstChild.textContent = m.t; s.lastChild.textContent = m.sub; lab.append(s);
       return { ...m, s, at, f: m.f ?? 0, v: at ? null : new THREE.Vector3(m.x, yOf(m.f ?? 0, m.b) + TH + 1, m.y) };
     }).filter(Boolean); kick();
   };
@@ -566,10 +566,10 @@ function start3D() {
     const set = [];
     for (const p of pins) {
       const v = (p.at ? p.at.v : p.v).clone().project(cam), here = (!S.b || p.b === S.b) && (S.f === null || p.f === S.f), x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * F - (p.at?.show && !p.at.s.classList.contains('mini') ? 21 : 12);
-      const w = p.w || (p.w = p.s.offsetWidth), h = 46, left = Math.max(4, Math.min(W - w - right, x - w / 2)); let top = y - h - 14, on = false;
+      const w = p.w || (p.w = p.s.offsetWidth), h = p.day ? 26 : 46, left = Math.max(4, Math.min(W - w - right, x - w / 2)); let top = y - h - 14, on = false;
       p.up = !S.q && !S.cat && (here || !S.b) && x > 6 && x < W - 6 && y > 20 && y < H - 6 && v.z < 1;
-      if (p.up) for (let q; (q = set.find(r => left < r[0] + r[2] + 4 && r[0] < left + w + 4 && top < r[1] + h + 4 && r[1] < top + h + 4));) { top = q[1] - h - 8; on = Math.abs(q[3] - x) < 2; }
-      p.up &&= top > -h / 2; if (p.up) { top = Math.max(4, top); set.push([left, top, w, x]); used.push([left, top, w], [left, top + h - 26, w]); }
+      if (p.up) for (let q; (q = set.find(r => left < r[0] + r[2] + 4 && r[0] < left + w + 4 && top < r[1] + r[4] + 4 && r[1] < top + h + 4));) { top = q[1] - h - 8; on = Math.abs(q[3] - x) < 2; }
+      p.up &&= top > -h / 2; if (p.up) { top = Math.max(4, top); set.push([left, top, w, x, h]); used.push([left, top, w], [left, top + h - 26, w]); }
       p.box = [left, top, w, h]; p.tip = [x, y]; p.s.style.zIndex = 40 - pins.indexOf(p); // Stiele der oberen Schilder laufen hinter den unteren durch
       p.s.style.visibility = p.up ? 'visible' : 'hidden'; p.s.style.opacity = here ? 1 : .6;
       p.s.style.transform = `translate(${left.toFixed(1)}px,${top.toFixed(1)}px)`;
