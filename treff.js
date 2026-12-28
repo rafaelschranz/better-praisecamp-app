@@ -22,13 +22,17 @@ const TREFF = (() => {
   const run = ds => ds.length < 2 ? DAYS[ds[0]] : ds.every((d, i) => !i || d === ds[i - 1] + 1) ? ds.length === 2 ? `${DAYS[ds[0]]} und ${DAYS[ds[1]]}` : `Täglich bis ${DAYS[ds.at(-1)]}` : ds.map(d => DAYS[d].slice(0, 2)).join(', ');
   const row = m => meets.filter(x => x.id === m.id), next = () => meets.filter((m, i) => meets.findIndex(x => x.id === m.id) === i);
 
+  // Auf der Karte: Einzelne Treffpunkte bis 15 Minuten nach dem Beginn. Serien nur am selben Tag und erst 30 Minuten vorher gross
+  const big = t => t - Date.now() < 18e5, over = t => t < Date.now() - 9e5;
+  const shown = () => { const a = meets.filter(m => !over(m.at)); return a.filter((m, i) => a.findIndex(x => x.id === m.id) === i && (!m.r || big(m.at) || dayOf(m.at) === dayOf(Date.now()))); };
+
   // Neuer Stand aus der Gruppe
   function update() {
-    const all = window.GROUP?.on ? window.GROUP.extras() : [], live = tp => turns(tp).filter(t => t > Date.now() - 36e5), s = JSON.stringify([all, all.map(e => e.tp ? live(e.tp).length : 0)]); if (s === sig) return badge(); sig = s;
+    const all = window.GROUP?.on ? window.GROUP.extras() : [], live = tp => turns(tp).filter(t => t > Date.now() - 36e5), s = JSON.stringify([all, dayOf(Date.now()), all.map(e => e.tp ? [live(e.tp).length, turns(e.tp).map(t => [big(t), over(t)])] : 0)]); if (s === sig) return badge(); sig = s;
     subs = all.filter(e => e.kg).map(e => ({ id: e.id, own: e.own, ...e.kg })).sort((a, b) => a.name.localeCompare(b.name));
     meets = all.filter(e => e.tp).flatMap(e => live(e.tp).map(at => ({ id: e.id, own: e.own, n: e.n, ...e.tp, at, at0: e.tp.at, k: key(e.id) + (e.tp.r ? dayOf(at) : ''), nk: key(e.id), ...(e.tp.p === 2 && { b: 'um', f: 0 }) }))).filter(m => !m.m || forMe(m)).sort((a, b) => a.at - b.at);
     PLAN.meet(meets.map(m => ({ k: m.k, d: dayOf(m.at), a: clock(m.at), b: dayOf(m.at + 9e5) === dayOf(m.at) ? clock(m.at + 9e5) : '', t: m.t || `Treffen: ${place(m)}`, slug: m.z, meet: true, o: m.u || (m.r ? dayOf(m.at) === dayOf(m.at0) ? m.nk : '' : m.nk + dayOf(m.at)) /* frühere Kennung, wenn aus einem Termin eine Serie wurde oder umgekehrt */, must: m.q === 'p' && forMe(m), r: m.p ? Math.abs(Math.round(m.x * 977 + m.y * 131)) % 30000 : 0 })));
-    showMeets(next().map(m => { const p = spot(m); return { id: m.id, mine: forMe(m), soon: m.at - Date.now() < 18e5, t: m.t || 'Treffpunkt', day: !!m.r, /* Serie: kleines Schild, nur Name und Zeit */ sub: m.r ? `${dayOf(m.at) === dayOf(Date.now()) ? '' : DAYS[dayOf(m.at)].slice(0, 3)}${clock(m.at)}` : `${clock(m.at)} · ${m.m ? 'nur ihr' : sub(m.g)?.name || 'alle'}${m.q === 'p' ? ' · Pflicht' : ''}`, z: p?.z, b: p ? Z[p.z].b : m.b, f: p ? Z[p.z].f : m.f, x: m.x, y: m.y, mv: m.own || window.GROUP.boss, by: m.n }; }));
+    showMeets(shown().map(m => { const p = spot(m); return { id: m.id, mine: forMe(m), soon: big(m.at), t: m.t || 'Treffpunkt', day: !!m.r && !big(m.at), /* Serie: vorher nur ein Punkt */ sub: m.r && !big(m.at) ? clock(m.at) : `${clock(m.at)} · ${m.m ? 'nur ihr' : sub(m.g)?.name || 'alle'}${m.q === 'p' ? ' · Pflicht' : ''}`, z: p?.z, b: p ? Z[p.z].b : m.b, f: p ? Z[p.z].f : m.f, x: m.x, y: m.y, mv: m.own || window.GROUP.boss, by: m.n }; }));
     badge(); if (S.sel) draw(false); dispatchEvent(new Event('meets'));
   }
   // Punkt an der Navigation: ein Treffpunkt für dich, den du noch nicht gesehen hast
@@ -47,7 +51,7 @@ const TREFF = (() => {
   };
   const NEW = z => `<button class="bt q" data-tr="new"${z ? ` data-z="${z}"` : ''}>${z ? 'Hier treffen' : 'Treffpunkt abmachen'}</button>`;
   // Für die Seite "Gruppe": zuerst, was dich angeht
-  function html() { const a = next().filter(forMe), b = next().filter(m => !forMe(m)); return `<h2>Treffpunkte</h2>${a.map(m => card(m)).join('')}${known.has('mv') || !meets.some(m => m.own) ? '' : '<p class="tx sm mvh">Verschieben: Schild auf der Karte lang drücken und ziehen.</p>'}${b.length ? `<h3 class="tr3">Andere Kleingruppen</h3>${b.map(m => card(m)).join('')}` : ''}${NEW()}`; }
+  function html() { const a = next().filter(forMe), b = next().filter(m => !forMe(m)); return `<h2>Treffpunkte</h2>${a.map(m => card(m)).join('')}${known.has('mv') || !meets.some(m => m.own) ? '' : '<p class="tx sm mvh">Verschieben: Schild oder Punkt auf der Karte lang drücken und ziehen.</p>'}${b.length ? `<h3 class="tr3">Andere Kleingruppen</h3>${b.map(m => card(m)).join('')}` : ''}${NEW()}`; }
   const at = p => window.GROUP?.on ? `${next().filter(m => m.z === p.slug).map(m => card(m)).join('')}${NEW(p.slug)}` : '';
   const list = () => meets.filter(m => forMe(m) || PLAN.who(m.k).some(p => p.name === 'Du'));
 

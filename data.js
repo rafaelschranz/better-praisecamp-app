@@ -32,7 +32,7 @@ const ZONES=[
 ["bk", "um", 0, "Centralbahnplatz 10", []],
 ["migros", "um", 0, "Untere Rebgasse 11", []],
 ["klara", "um", 0, "Clarastrasse 13", []],
-["wc10", "h1", 0, "an beiden Längsseiten und im Foyer Nord", []],
+["wc10", "h1", 0, "auf der Zwischenhöhe zum 1. OG", []],
 ["wc20", "h2", 0, "in den Ecken aussen", []],
 ["wc21", "h2", 1, "in den Ecken aussen", []],
 ["wc40", "ccb", 0, "im schrägen Anbau", []],
@@ -57,6 +57,8 @@ wc21: [[78.2, 44.8], [93.9, 44.8], [77.6, 81.6], [93.9, 81.6]],
 wc40: [[6, 131]],
 wc41: [[6, 131]]
 };
+// Toiletten, die auf halber Höhe zum nächsten Stock liegen (Halle 1: Angabe vom Camp vor Ort, die Pläne zeigen nur die Lage)
+const MID={ wc10: 1 };
 // Ort: Name, Zone, Kategorie, Zeiten [Tag, von, bis], Text
 const PLACES=[
 ["Plenum", "plenum", "prog", [], "Der grosse Saal für Opener, Plenum und Konzerte."],
@@ -106,7 +108,7 @@ const PLACES=[
 ["Coop Pronto", "pronto", "nah", [[28, "05:00", "23:00"], [29, "05:00", "23:00"], [30, "05:00", "23:00"], [31, "05:00", "23:00"], [32, "05:00", "23:00"]], "Beim Badischen Bahnhof, sonst jeden Tag offen. Für den 31.12. und 1.1. sind keine eigenen Zeiten angegeben."],
 ["McDonald’s", "mcd", "nah", [[28, "08:00", "24:00"], [29, "08:00", "24:00"], [30, "08:00", "24:00"], [31, "08:00", "24:00"], [32, "08:00", "24:00"]], "Beim Badischen Bahnhof. Am 31.12. und 1.1. können die Zeiten abweichen."],
 ["Burger King", "bk", "nah", [[28, "00:00", "01:00"], [28, "10:00", "24:00"], [29, "00:00", "01:00"], [29, "10:00", "24:00"], [30, "00:00", "01:00"], [30, "10:00", "24:00"], [31, "00:00", "01:00"], [31, "10:00", "24:00"], [32, "00:00", "01:00"], [32, "10:00", "24:00"]], "Beim Bahnhof SBB. Die Filiale am Claraplatz gibt es nicht mehr. Am 31.12. und 1.1. können die Zeiten abweichen."],
-["Toiletten", "wc10", "wc", [], "Links und rechts in der langen Halle, je einmal vorne beim Plenum und einmal beim Durchgang zum Foyer. Weitere sind beim Aufgang im Foyer Nord."],
+["Toiletten", "wc10", "wc", [], "Auf der Zwischenhöhe zwischen EG und 1. OG. Links und rechts in der langen Halle, je einmal vorne beim Plenum und einmal beim Durchgang zum Foyer. Weitere sind beim Aufgang im Foyer Nord."],
 ["Toiletten", "wc20", "wc", [], "Je zwei auf der Seite zum Messeplatz und auf der Seite gegenüber. Das Rollstuhl-Zeichen steht im Plan gegenüber vom Messeplatz, auf der Seite zu Halle 1."],
 ["Toiletten", "wc21", "wc", [], "Je zwei auf der Seite zum Messeplatz und auf der Seite gegenüber. Das Rollstuhl-Zeichen steht im Plan gegenüber vom Messeplatz, auf der Seite zu Halle 1."],
 ["Toiletten", "wc40", "wc", [], "In der Ecke auf der Seite zur Strasse, weg von Halle 1."],

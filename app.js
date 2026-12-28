@@ -401,6 +401,9 @@ function start3D() {
     s.moveTo(r, -w); s.lineTo(n - r, -w); s.quadraticCurveTo(n, -w, n, r - w); s.lineTo(n, w - r); s.quadraticCurveTo(n, w, n - r, w); s.lineTo(r, w); s.quadraticCurveTo(0, w, 0, w - r); s.lineTo(0, r - w); s.quadraticCurveTo(0, -w, r, -w);
     const g = new THREE.ExtrudeGeometry(s, { depth: .12, bevelEnabled: false }); g.rotateX(-Math.PI / 2); put(turn(g, l), b, on, 'one', '#1b3a2b');
   };
+  // Toiletten auf halber Höhe: kleine Plattform auf einer Stütze
+  const RISE = id => id in MID ? REST_H : 0;
+  for (const id in MID) for (const [x, y] of WC[id]) for (const [w, h, at] of [[3.6, SLAB, REST_H - SLAB / 2], [.7, REST_H - SLAB, (REST_H - SLAB) / 2]]) { const g = new THREE.BoxGeometry(w, h, w); g.translate(x, at, y); put(g, Z[id].b, Z[id].f, 'wc'); }
   const mean = ls => [0, 1, 2, 3].map(k => ls.reduce((a, l) => a + l[k], 0) / ls.length);
   const spots = []; // Stellen mit Rolltreppen je Stock. Was näher als 6 beieinander liegt, bekommt zusammen eine Fläche und ein Schild
   const spot = (b, on, t, l) => {
@@ -452,7 +455,7 @@ function start3D() {
   // CCB ohne Stockwahl: Schilder an der sichtbaren Kante. Sydney und Singapore liegen unter dem 3. Stock und bleiben dann weg.
   const STACK = { u4: [25, 127], ccbeg: [16, 131.5], h41: [9, 134.5], foyer2: [23.5, 122.5], montreal: [8, 132], foyer3: [12.3, 128.6], sydney: null, singapore: null };
   const SHORT = { mplatz: 'Schlafplatz Männer MK', migros: 'Migros', klara: 'Klara', coop: 'Coop', pronto: 'Coop Pronto', mcd: 'McDonald’s', bk: 'Burger King', h1c: 'Shop & Parkour', nord: 'Infodesk', galerie: 'Staff Café', sued: 'Sanität', event: 'Sport', h1c1: 'Teehaus & Cafés', h2b: 'Duschen & Archery', h21: 'Ministry', h2d: 'Staff Unterkunft', h22: 'Hope Space & MoveNow', ccbeg: 'Rooms', h41: 'Halle 4.1', u4: 'Halle 4.U', foyer2: 'Urban Lounge', foyer3: 'Speeddating', essen: 'Essen', piazza: 'Piazza', plenum: 'Plenum', maenner: 'Schlafen Männer', frauen: 'Schlafen Frauen' };
-  for (const z of Object.values(Z)) { if (WC[z.id]) { for (const [x, y] of WC[z.id]) label('WC', 'w', x, yOf(z.f, z.b) + TH + 1, y, { k: 'w', b: z.b, f: z.f, id: z.id }); continue; } const [x, y] = SPOT[z.id] || cen(z.id); label(SHORT[z.id] || z.name, '', x, yOf(z.f, z.b) + TH + 1 + (z.id === 'galerie' ? 4.2 : 0), y, { k: 'z', z }); }
+  for (const z of Object.values(Z)) { if (WC[z.id]) { for (const [x, y] of WC[z.id]) label('WC', 'w', x, yOf(z.f, z.b) + RISE(z.id) + TH + 1, y, { k: 'w', b: z.b, f: z.f, id: z.id }); continue; } const [x, y] = SPOT[z.id] || cen(z.id); label(SHORT[z.id] || z.name, '', x, yOf(z.f, z.b) + TH + 1 + (z.id === 'galerie' ? 4.2 : 0), y, { k: 'z', z }); }
 
   for (const l of L) if (l.z && l.z.id in STACK) { const a = STACK[l.z.id]; l.v1 = l.v; l.v2 = a && new THREE.Vector3(a[0], yOf(l.z.f, 'ccb') + TH / 2, a[1]); }
   for (const { b, f, x, y, t } of spots) label(t.sort((p, q) => '↑→↓'.indexOf(p[0]) - '↑→↓'.indexOf(q[0])).join('\u2002'), 'e', x, yOf(f, b) + TH + 1, y, { k: 'e', b, f });
@@ -470,7 +473,7 @@ function start3D() {
   showPals = a => { pals.forEach(p => p.s.remove()); pals = a.map(p => { const s = document.createElement('span'); s.className = 'pal'; s.style.setProperty('--c', p.color); s.innerHTML = '<em></em>'; lab.append(s); return { ...p, s, v: new THREE.Vector3(p.x, yOf(p.f, p.b) + TH + .3, p.y) }; }); kick(); };
   queueMicrotask(() => { tintMe(meColor); if (lastMe) showMe(lastMe); showPals(lastPals); showMeets(lastMeets); });
   // Pin mit Name und Zeit über dem Ort
-  let pins = [], drag = null;
+  let pins = [], drag = null, opened = new Set(); // opened: Serien, deren Punkt angetippt ist
   showMeets = a => {
     lastMeets = a; if (drag) return; // erst nach dem Loslassen neu zeichnen
     pins.forEach(p => p.s.remove());
@@ -523,7 +526,7 @@ function start3D() {
     near.visible = S.b === 'um';
     for (const p of parts) {
       const out = S.b && S.b !== 'um' && p.b !== S.b, mine = !S.b || p.b === S.b, above = S.f !== null && S.b !== 'um' && mine && p.f > S.f, below = S.f !== null && S.b !== 'um' && mine && p.f < S.f;
-      let o = p.e ? (p.e === 'way' ? (S.f === null || S.b === 'um') && S.b !== 'ccb' : p.e === 'all' ? S.f === null && !out : p.e === 'hall' ? S.f === null && S.b === p.b : S.f === p.f && !out) ? 1 : 0 : out ? .09 : above ? .02 : below ? .12 : p.b === 'x' ? .5 : 1;
+      let o = p.e ? (p.e === 'way' ? (S.f === null || S.b === 'um') && S.b !== 'ccb' : p.e === 'all' ? S.f === null && !out : p.e === 'wc' ? !out && (S.sel ? S.sel.z in MID : S.cat === 'wc' ? S.f === null || S.f === p.f : S.f === p.f) : p.e === 'hall' ? S.f === null && S.b === p.b : S.f === p.f && !out) ? 1 : 0 : out ? .09 : above ? .02 : below ? .12 : p.b === 'x' ? .5 : 1;
       if (q && !S.sel && !out && !p.e) o = q.has(p.zone) ? 1 : S.cat === 'wc' ? Math.min(o, .5) : .13;
       p.to = o;
       const on = S.sel && p.zone === S.sel.z, fade = S.sel && S.b !== 'um' && !on && S.f === p.f && p.zone;
@@ -570,11 +573,13 @@ function start3D() {
     const set = [];
     for (const p of pins) {
       const v = (p.at ? p.at.v : p.v).clone().project(cam), here = (!S.b || p.b === S.b) && (S.f === null || p.f === S.f), x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * F - (p.at?.show && !p.at.s.classList.contains('mini') ? 21 : 12);
-      const w = p.w || (p.w = p.s.offsetWidth), h = p.day ? 26 : 46, left = Math.max(4, Math.min(W - w - col, x - w / 2)); let top = y - h - 14, on = false;
+      // Serien sind nur ein Punkt, bis man sie antippt oder verschiebt
+      const dot = !!p.day && !p.big && !opened.has(p.id); if (p.dot !== dot) { p.dot = dot; p.w = 0; p.s.classList.toggle('dot', dot); }
+      const w = p.w || (p.w = p.s.offsetWidth), h = dot ? 14 : p.day ? 26 : 46, left = dot ? x - 7 : Math.max(4, Math.min(W - w - col, x - w / 2)); let top = dot ? y - 7 : y - h - 14, on = false;
       p.up = !S.q && !S.cat && (here || !S.b) && x > 6 && x < W - 6 && y > 20 && y < H - 6 && v.z < 1;
-      if (p.up) for (let q; (q = set.find(r => left < r[0] + r[2] + 4 && r[0] < left + w + 4 && top < r[1] + r[4] + 4 && r[1] < top + h + 4));) { top = q[1] - h - 8; on = Math.abs(q[3] - x) < 2; }
-      p.up &&= top > -h / 2; if (p.up) { top = Math.max(4, top); set.push([left, top, w, x, h]); used.push([left, top, w], [left, top + h - 26, w]); }
-      p.box = [left, top, w, h]; p.tip = [x, y]; p.s.style.zIndex = 40 - pins.indexOf(p); // Stiele der oberen Schilder laufen hinter den unteren durch
+      if (p.up && !dot) for (let q; (q = set.find(r => left < r[0] + r[2] + 4 && r[0] < left + w + 4 && top < r[1] + r[4] + 4 && r[1] < top + h + 4));) { top = q[1] - h - 8; on = Math.abs(q[3] - x) < 2; }
+      p.up &&= top > -h / 2; if (p.up && !dot) { top = Math.max(4, top); set.push([left, top, w, x, h]); used.push([left, top, w], [left, top + h - 26, w]); }
+      p.box = [left, top, w, h]; p.tip = [x, y]; p.s.style.zIndex = dot ? 0 : 40 - pins.indexOf(p); // Stiele der oberen Schilder laufen hinter den unteren durch
       p.s.style.visibility = p.up ? 'visible' : 'hidden'; p.s.style.opacity = here ? 1 : .6;
       p.s.style.transform = `translate(${left.toFixed(1)}px,${top.toFixed(1)}px)`;
       p.s.style.setProperty('--x', `${Math.max(12, Math.min(w - 12, x - left)).toFixed(1)}px`); p.s.style.setProperty('--h', `${on ? 8 : Math.max(0, y - top - h).toFixed(1)}px`); p.s.classList.toggle('on2', on);
@@ -689,7 +694,7 @@ function start3D() {
     say(t); kick();
   }
   function lift(p, x, y) {
-    hold = 0; if (!pins.includes(p)) return; still(); moved = 99;
+    hold = 0; p = pins.find(q => q.id === p.id); if (!p) return; /* während des Drückens neu gezeichnet */ still(); moved = 99; p.big = true;
     if (!p.mv) { p.s.lastChild.textContent = `Nur ${p.by} kann das verschieben`; p.w = 0; kick(); setTimeout(() => showMeets(lastMeets), 2500); return; }
     try { navigator.vibrate?.(15); } catch {}
     drag = { p, from: { b: p.b, f: p.f }, to: null, x, y }; p.s.classList.add('lift'); p.s.lastChild.textContent = 'Zieh mich an den neuen Ort'; p.w = 0; kick();
@@ -742,14 +747,19 @@ function start3D() {
     if (calm || pt.size || moved <= slack || e.timeStamp - seen > 60) still(); else kick();
     if (e.type !== 'pointerup' || moved > slack || pt.size) return;
     const r = cv.getBoundingClientRect(), tx = e.clientX - r.left, ty = e.clientY - r.top;
-    const pin = pins.find(p => p.up && tx > p.box[0] - 4 && tx < p.box[0] + p.box[2] + 4 && ty > p.box[1] - 4 && ty < p.box[1] + p.box[3] + 8);
+    const pin = pins.find(p => p.up && !p.dot && tx > p.box[0] - 4 && tx < p.box[0] + p.box[2] + 4 && ty > p.box[1] - 4 && ty < p.box[1] + p.box[3] + 8);
     if (pin) { dispatchEvent(new CustomEvent('pin', { detail: pin.id })); return; }
     // Dann die Leute: Antippen zeigt den Namen, bei mehreren an derselben Stelle alle
     const near = pals.filter(p => p.up).map(p => [Math.hypot(p.x2 - tx, p.y2 - ty), p]).sort((a, b) => a[0] - b[0])[0];
+    // Punkte der Serien ebenso: Antippen zeigt Name und Zeit, der nächste Tipp darauf öffnet den Treffpunkt
+    const dot = pins.filter(p => p.up && p.dot).map(p => [Math.hypot(p.tip[0] - tx, p.tip[1] - ty), p]).sort((a, b) => a[0] - b[0])[0];
+    if (dot && dot[0] < 22 && !(near && near[0] <= dot[0])) {
+      const o = dot[1]; opened = new Set(pins.filter(p => p.up && p.dot && Math.hypot(p.tip[0] - o.tip[0], p.tip[1] - o.tip[1]) < 12).map(p => p.id)); kick(); return;
+    }
     if (near && near[0] < 22) {
       const o = near[1]; named = named.has(o.id) ? new Set() : new Set(pals.filter(p => p.up && Math.hypot(p.x2 - o.x2, p.y2 - o.y2) < 16).map(p => p.id)); kick(); return;
     }
-    if (named.size) { named = new Set(); kick(); }
+    if (named.size || opened.size) { named = new Set(); opened = new Set(); kick(); }
     const wc = L.find(l => l.up && l.k === 'w' && Math.abs(tx - l.x2) < 17 && Math.abs(ty - l.y2) < 17); if (wc) return select(P.find(p => p.z === wc.id));
     const shop = L.find(l => l.up && l.k === 'z' && l.z.b === 'um' && Math.abs(tx - l.x2) < l.w / 2 + 6 && Math.abs(ty - l.y2) < 22); if (shop) return select(P.find(p => p.z === shop.z.id));
     ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam);
