@@ -22,6 +22,7 @@ const FL = f => f < 0 ? 'UG' : f ? f + '. OG' : 'EG';
 const DAY = { 27: 'Sonntag, 27.12.', 28: 'Montag, 28.12.', 29: 'Dienstag, 29.12.', 30: 'Mittwoch, 30.12.', 31: 'Donnerstag, 31.12.', 32: 'Freitag, 1.1.' };
 const Z = Object.fromEntries(ZONES.map(([id, b, f, name, plans]) => [id, { id, b, f, name, plans }]));
 const P = PLACES.map(([name, z, cat, hours, text]) => ({ name, z, cat, hours, text, slug: name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }));
+{ const old = P.find(p => p.z === 'mplatz'); if (location.hash === '#maennerschlafplatz') history.replaceState(null, '', '#' + old.slug); } // hiess am 28.12. kurz anders
 const spotName = (b, f) => b === 'um' ? BLD.um : `${BLD[b]}, ${FL(f)}`; // Halle und Stock, draussen ohne Stock
 const where = z => `${spotName(z.b, z.f)}, ${z.name}`.replace(', EG, Erdgeschoss', ', Erdgeschoss');
 const SAVER = 'better-praisecamp-save';
@@ -451,7 +452,7 @@ function start3D() {
   const SPOT = { ...POINT, ...Object.fromEntries(Object.entries(NEAR).map(([k, n]) => [k, n.at])), h2b: [71, 63], h21: [79, 48.5], h2d: [100.5, 63], h22: [92, 78], maenner: [48, 88], frauen: [48, 78], foyer2: [22, 120.5], foyer3: [16, 118.4], nord: [42, 80], galerie: [55, 79], sued: [42, 106] };
   // CCB ohne Stockwahl: Schilder an der sichtbaren Kante. Sydney und Singapore liegen unter dem 3. Stock und bleiben dann weg.
   const STACK = { u4: [25, 127], ccbeg: [16, 131.5], h41: [9, 134.5], foyer2: [23.5, 122.5], montreal: [8, 132], foyer3: [12.3, 128.6], sydney: null, singapore: null };
-  const SHORT = { mplatz: 'Männerschlafplatz', coop: 'Coop', pronto: 'Coop Pronto', mcd: 'McDonald’s', bk: 'Burger King', h1c: 'Shop & Parkour', nord: 'Infodesk', galerie: 'Staff Café', sued: 'Sanität', event: 'Sport', h1c1: 'Teehaus & Cafés', h2b: 'Duschen & Archery', h21: 'Ministry', h2d: 'Staff Unterkunft', h22: 'Hope Space & MoveNow', ccbeg: 'Rooms', h41: 'Halle 4.1', u4: 'Halle 4.U', foyer2: 'Urban Lounge', foyer3: 'Speeddating', essen: 'Essen', piazza: 'Piazza', plenum: 'Plenum', maenner: 'Schlafen Männer', frauen: 'Schlafen Frauen' };
+  const SHORT = { mplatz: 'Schlafplatz Männer MK', migros: 'Migros', kebab: 'Kebab Square', klara: 'Klara', coop: 'Coop', pronto: 'Coop Pronto', mcd: 'McDonald’s', bk: 'Burger King', h1c: 'Shop & Parkour', nord: 'Infodesk', galerie: 'Staff Café', sued: 'Sanität', event: 'Sport', h1c1: 'Teehaus & Cafés', h2b: 'Duschen & Archery', h21: 'Ministry', h2d: 'Staff Unterkunft', h22: 'Hope Space & MoveNow', ccbeg: 'Rooms', h41: 'Halle 4.1', u4: 'Halle 4.U', foyer2: 'Urban Lounge', foyer3: 'Speeddating', essen: 'Essen', piazza: 'Piazza', plenum: 'Plenum', maenner: 'Schlafen Männer', frauen: 'Schlafen Frauen' };
   for (const z of Object.values(Z)) { const [x, y] = SPOT[z.id] || cen(z.id); label(SHORT[z.id] || z.name, '', x, yOf(z.f, z.b) + TH + 1 + (z.id === 'galerie' ? 4.2 : 0), y, { k: 'z', z }); }
 
   for (const l of L) if (l.z && l.z.id in STACK) { const a = STACK[l.z.id]; l.v1 = l.v; l.v2 = a && new THREE.Vector3(a[0], yOf(l.z.f, 'ccb') + TH / 2, a[1]); }
