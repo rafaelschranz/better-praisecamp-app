@@ -47,7 +47,7 @@
       const u = raw(c), d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12), additionalData: utf(id) }, k.key, u.slice(12))));
       const n = String(d.n || '').trim().slice(0, 20); if (!n) return null;
       const text = (s, l) => String(s || '').trim().slice(0, l);
-      if (Number.isFinite(d.tp?.at)) { const m = d.tp, own = m.b in BLD && [m.x, m.y].every(Number.isFinite); return P.some(p => p.slug === m.z) || own ? { n, tp: { at: m.at, t: text(m.t, 30), z: P.some(p => p.slug === m.z) ? m.z : '', g: text(m.g, 22), o: text(m.o, 60), ...(Array.isArray(m.m) && { m: m.m.slice(0, 40).map(x => [text(x?.[0], 8), text(x?.[1], 20)]).filter(x => x[1]) }), ...((m.p === 1 || m.p === 2) && { p: m.p }), ...((m.q === 'p' || m.q === 'o') && { q: m.q }), ...(own && { b: m.b, f: m.f in LEVEL[m.b] ? +m.f : null, x: +m.x, y: +m.y }) } } : null; } // Treffpunkt
+      if (Number.isFinite(d.tp?.at)) { const m = d.tp, own = m.b in BLD && [m.x, m.y].every(Number.isFinite); return P.some(p => p.slug === m.z) || own ? { n, tp: { at: m.at, t: text(m.t, 30), z: P.some(p => p.slug === m.z) ? m.z : '', g: text(m.g, 22), o: text(m.o, 60), ...(Array.isArray(m.m) && { m: m.m.slice(0, 40).map(x => [text(x?.[0], 8), text(x?.[1], 20)]).filter(x => x[1]) }), ...((m.p === 1 || m.p === 2) && { p: m.p }), ...((m.q === 'p' || m.q === 'o') && { q: m.q }), ...(Array.isArray(m.r) && { r: [...new Set(m.r)].filter(d => Number.isInteger(d) && d > 26 && d < 33).sort() }), ...(own && { b: m.b, f: m.f in LEVEL[m.b] ? +m.f : null, x: +m.x, y: +m.y }) } } : null; } // Treffpunkt
       if (d.kg) return text(d.kg.name, 20) && Array.isArray(d.kg.m) ? { n, kg: { name: text(d.kg.name, 20), m: d.kg.m.slice(0, 40).map(m => [text(m?.[0], 8), text(m?.[1], 20)]).filter(m => m[1]) } } : null; // Kleingruppe
       if (typeof d.p === 'string') return { n, h: PICK[d.h] ? +d.h : 0, m: String(d.m || ''), plan: new Set(d.p.split('.').slice(0, 80)), al: album(d.al), gl: album(d.gl), ps: Array.isArray(d.ps) && d.ps.length === 3 && d.ps.every(x => typeof x === 'string' && x.length < 700) && /^https:/.test(d.ps[0]) ? d.ps : null }; // Auswahl im Programm, Links zum Camp-Album (al) und zum Album der Gruppe (gl), Adresse für Meldungen (ps)
       const w = /^[\w-]{22}$/.test(d.w?.i) && /^[\w-]{32}$/.test(d.w?.k) ? { i: d.w.i, k: d.w.k } : undefined;
@@ -114,7 +114,7 @@
   const gone = new Set(), extras = () => [...seen].filter(([id, e]) => (e.d?.tp || e.d?.kg) && !gone.has(id) && (G?.mine?.[id] || got - e.s < 180000)).map(([id, e]) => ({ id, n: e.d.n, own: !!G?.mine?.[id], tp: e.d.tp, kg: e.d.kg }));
   async function sendExtras(k) {
     const g = G; for (const [id, o] of Object.entries(g.mine || {})) {
-      if (o.d.tp && o.d.tp.at < Date.now() - 108e5) { delete g.mine[id]; seen.delete(id); leave(k.room, id); continue; }
+      if (o.d.tp && TREFF.end(o.d.tp) < Date.now() - 108e5) { delete g.mine[id]; seen.delete(id); leave(k.room, id); continue; }
       if (o.s) continue;
       const v = o.d.v, a = await call(k.room, { i: id, k: 1, c: await seal(k, id, { n: g.name, ...o.d }) }); if (G !== g) { leave(k.room, id); return; }
       if (g.mine[id] && g.mine[id].d.v === v) Object.assign(g.mine[id], { s: 1, a: Date.now() }); save(); await take(k, a); if (G !== g) return;

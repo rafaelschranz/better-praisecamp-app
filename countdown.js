@@ -77,7 +77,7 @@
     const now = Date.now(), today = dayOf(now), d = chosen || today + 1, all = EV.filter(e => dayOf(e.a) === d - 1), done = d - 1 === today ? all.filter(e => (e.b || e.a) <= now) : [];
     el('cdDays').innerHTML = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr'].map((t, i) => `<button data-day="${i + 1}" aria-pressed="${i + 1 === d}" aria-label="${day(DAY1 + i * 864e5 + 432e5)}">${t}<small>${i < 5 ? 27 + i : 1}</small></button>`).join('');
     el('cdHero').innerHTML = d - 1 === today ? head(now) : '';
-    el('cdNext').innerHTML = (done.length ? `<li><button class="ov" data-over aria-expanded="${over}">${over ? 'Vergangenes ausblenden' : `${done.length} vergangene anzeigen`}</button></li>` : '') + [...all.filter(e => over || !done.includes(e)).map(e => [e.a, row(e, now)]), ...TREFF.list().filter(m => dayOf(m.at) === d - 1).map(m => [m.at, `<li class="ev trl">${TREFF.card(m)}</li>`])].sort((x, y) => x[0] - y[0]).map(x => x[1]).join('');
+    el('cdNext').innerHTML = (done.length ? `<li><button class="ov" data-over aria-expanded="${over}">${over ? 'Vergangenes ausblenden' : `${done.length} vergangene anzeigen`}</button></li>` : '') + [...all.filter(e => over || !done.includes(e)).map(e => [e.a, row(e, now)]), ...TREFF.list().filter(m => dayOf(m.at) === d - 1).map(m => [m.at, `<li class="ev trl">${TREFF.card(m, true)}</li>`])].sort((x, y) => x[0] - y[0]).map(x => x[1]).join('');
     el('cdEnd').textContent = now >= START && now < END ? `Noch ${left(END - now)} bis zum Lagerende.` : '';
     // Notizen zu Punkten, die es im Programm nicht mehr gibt
     const old = Object.keys(notes).filter(id => !EV.some(e => e.id === id));
@@ -102,7 +102,7 @@
     save();
   });
 
-  addEventListener('plan', () => { if (!el('cd').hidden && !typing()) { const y = el('cd').scrollTop; render(); el('cd').scrollTop = y; } });
+  for (const e of ['plan', 'meets']) addEventListener(e, () => { if (!el('cd').hidden && !typing()) { const y = el('cd').scrollTop; render(); el('cd').scrollTop = y; } });
 
   let timer, top = 0;
   el('cd').addEventListener('scroll', () => { if (!el('cd').hidden) top = el('cd').scrollTop; }, { passive: true });

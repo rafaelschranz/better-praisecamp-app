@@ -26,7 +26,8 @@ const PLAN = (() => {
   const crowd = (k, t) => { const a = who(k); return a.length ? `<span class="gw">${t ? `<small>${esc(t)}</small>` : ''}${a.map(x => `<span><i style="--c:${x.color}"></i>${esc(x.name)}</span>`).join(' ')}</span>` : ''; };
   // Was du zur gleichen Zeit auch noch gewählt hast
   const clash = k => { const x = ITEMS.get(k); if (!x || !mine.has(k)) return ''; const [a, b] = span(x), o = [...mine].map(i => ITEMS.get(i)).find(y => y && y !== x && y.d === x.d && span(y)[0] < b && a < span(y)[1]); return o ? `<span class="cl2">Gleichzeitig gewählt: ${esc(o.t)}</span>` : ''; };
-  const tick = k => { const on = mine.has(k); return `<button class="go" data-pick="${k}" aria-pressed="${on}" aria-label="${on ? 'Du gehst hin' : 'Ich gehe hin'}: ${esc(ITEMS.get(k).t)}"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${on ? 'M4 10.500l4 4 8-9' : 'M10 4v12M4 10h12'}"/></svg></button>`; };
+  // ks: mehrere auf einmal, für einen Treffpunkt an mehreren Tagen
+  const tick = (k, ks = [k]) => { const on = ks.every(i => mine.has(i)); return `<button class="go" data-pick="${ks.join(' ')}" aria-pressed="${on}" aria-label="${on ? 'Du gehst hin' : 'Ich gehe hin'}: ${esc(ITEMS.get(k).t)}${ks.length > 1 ? ', alle Tage' : ''}"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${on ? 'M4 10.500l4 4 8-9' : 'M10 4v12M4 10h12'}"/></svg></button>`; };
   // Übersicht für den Bereich "Gruppe"
   function list() {
     const a = [...ITEMS.values()].filter(x => open(x) && who(x.k).length && !x.meet).sort((x, y) => x.d - y.d || x.a.localeCompare(y.a) || who(y.k).length - who(x.k).length);
@@ -37,7 +38,7 @@ const PLAN = (() => {
     // Treffpunkte aus treff.js: kommen und gehen
     meet(a) { for (const [k, x] of ITEMS) if (x.meet) ITEMS.delete(k); for (const x of a) ITEMS.set(x.k, x); this.last = ''; tell(); },
     who, crowd, clash, tick, list,
-    toggle(k) { if (!ITEMS.has(k)) return; mine.has(k) ? mine.delete(k) : mine.add(k); try { localStorage.setItem(KEY, JSON.stringify([...mine])); } catch {} tell(); },
+    toggle(k) { const ks = k.split(' ').filter(i => ITEMS.has(i)), on = ks.every(i => mine.has(i)); if (!ks.length) return; for (const i of ks) on ? mine.delete(i) : mine.add(i); try { localStorage.setItem(KEY, JSON.stringify([...mine])); } catch {} tell(); },
     // Für die Erinnerungen in push.js
     has: k => mine.has(k), item: k => ITEMS.get(k),
     picked: () => [...mine].map(k => ITEMS.get(k)).filter(Boolean),

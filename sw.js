@@ -2,8 +2,8 @@
 // Der Speicher springt nur ein, wenn das Netz fehlt oder länger als 2,5 Sekunden braucht.
 // Die Skripte tragen eine Prüfsumme (?v=…, siehe stamp.mjs). Seite und Skripte werden nur zusammen gespeichert,
 // so passen sie immer zueinander. VERSION sorgt dafür, dass der Browser jede neue Seite bemerkt.
-const CACHE = 'better-praisecamp-files', WAIT = 2500, VERSION = '59cfe3b9e7';
-const FILES = ['./', 'info.js?v=6e35d2c0ed', 'data.js?v=69379fe880', 'app.js?v=86688ca864', 'locate.js?v=708ab395c2', 'events.js?v=c5088c3637', 'plan.js?v=28e81af14b', 'push.js?v=183853d4ec', 'treff.js?v=a18572f514', 'countdown.js?v=102244c42a', 'group.js?v=c9576a9cc3', 'fotos.js?v=03afb4ddd4', 'lib/nacl-fast.min.js', 'manifest.webmanifest', 'icons/192.png'];
+const CACHE = 'better-praisecamp-files', WAIT = 2500, VERSION = 'd16aa08e4d';
+const FILES = ['./', 'info.js?v=6e35d2c0ed', 'data.js?v=69379fe880', 'app.js?v=86688ca864', 'locate.js?v=708ab395c2', 'events.js?v=c5088c3637', 'plan.js?v=8955c5db0f', 'push.js?v=183853d4ec', 'treff.js?v=3a4e52c0c4', 'countdown.js?v=54af02b7d9', 'group.js?v=13fbfa65de', 'fotos.js?v=03afb4ddd4', 'lib/nacl-fast.min.js', 'manifest.webmanifest', 'icons/192.png'];
 const LIBS = ['https://cdnjs.cloudflare.com', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
 // Während ein Deployment anläuft, kann ein Server zur neuen Adresse (?v=…) noch die alte Datei liefern. Darum gilt ein
@@ -64,7 +64,7 @@ self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch {}
   e.waitUntil((async () => {
     const id = `/abgesagt/${encodeURIComponent(d.g || '')}`;
-    try { const c = await caches.open(OFF); if (d.x) await c.put(id, new Response(d.t)); else { const off = await c.match(id); if (off) d.t = await off.text(); } } catch {}
+    try { const c = await caches.open(OFF); if (d.x) for (const k of [d.g, ...(Array.isArray(d.x) ? d.x : [])]) await c.put(`/abgesagt/${encodeURIComponent(k || '')}`, new Response(d.t)); else { const off = await c.match(id); if (off) d.t = await off.text(); } } catch {}
     await self.registration.showNotification(String(d.t || 'PraiseCamp'), { body: String(d.b || ''), tag: String(d.g || 'info'), renotify: true, icon: 'icons/192.png', badge: 'icons/192.png', lang: 'de-CH', data: { u: /^#[\w-]+$/.test(d.u) ? d.u : '' } });
   })());
 });
