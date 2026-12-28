@@ -11,6 +11,7 @@ const ZONES=[
 ["essen", "h1", 1, "Bereich D", ["Halle_1-1OG-Essbereich"]],
 ["h1c1", "h1", 1, "Bereich C", ["Halle_1-1OG-Bereich-C"]],
 ["maenner", "h1", 1, "Bereich A/B", ["Halle_1-1OG-Schlafbereich-Herren"]],
+["mplatz", "h1", 1, "über der Eventhalle", ["Halle_1-1OG-Schlafbereich-Herren"]],
 ["frauen", "h1", 2, "Bereich A/B", ["Halle_1-2OG-Schlafbereich-Damen"]],
 ["h2b", "h2", 0, "Bereich B", ["Halle_2-0-Bereich-B"]],
 ["h21", "h2", 1, "Bereich B/C", ["Halle_2-1"]],
@@ -24,8 +25,21 @@ const ZONES=[
 ["singapore", "ccb", 2, "Singapore", ["Halle_4_CCB-Singapore", "CCB-2-Stock-Singapore"]],
 ["sydney", "ccb", 2, "Sydney", ["Halle_4_CCB-Sydney", "CCB-2-Stock-Sydney"]],
 ["foyer3", "ccb", 3, "Foyer 4.3", ["Halle_4_CCB-Foyer-4-3", "CCB-Foyer-3-Stock"]],
-["sf", "ccb", 3, "San Francisco", ["Halle_4_CCB-San-Francisco", "CCB-3-Stock-San-Francisco"]]
+["sf", "ccb", 3, "San Francisco", ["Halle_4_CCB-San-Francisco", "CCB-3-Stock-San-Francisco"]],
+["coop", "um", 0, "Clarastrasse 41", []],
+["pronto", "um", 0, "Schwarzwaldallee 200", []],
+["mcd", "um", 0, "Schwarzwaldallee 183", []],
+["bk", "um", 0, "Centralbahnplatz 10", []]
 ];
+// Läden in der Umgebung ("um"): Lage auf dem Plan (aus den amtlichen Adresskoordinaten), Adresse, Weg ab Messeplatz (Luftlinie mal 1,3)
+const NEAR={
+coop: { at: [-11.1, 94.8], to: "Clarastrasse 41, 4058 Basel", way: "etwa 5 Minuten zu Fuss" },
+pronto: { at: [216.8, 39.7], to: "Schwarzwaldallee 200, 4058 Basel", way: "etwa 10 Minuten zu Fuss" },
+mcd: { at: [204.4, 60.9], to: "Schwarzwaldallee 183, 4058 Basel", way: "etwa 9 Minuten zu Fuss" },
+bk: { at: [-232.3, 248.1], to: "Centralbahnplatz 10, 4051 Basel", way: "etwa 20 Minuten zu Fuss" }
+};
+// Einzelne Punkte ohne eigene Fläche, Lage auf dem Plan
+const POINT={ mplatz: [42.75, 116.75] };
 // Ort: Name, Zone, Kategorie, Zeiten [Tag, von, bis], Text
 const PLACES=[
 ["Plenum", "plenum", "prog", [], "Der grosse Saal für Opener, Plenum und Konzerte."],
@@ -47,6 +61,7 @@ const PLACES=[
 ["Büchercafé", "h1c1", "food", [[28, "12:00", "19:00"], [28, "22:00", "23:00"], [29, "12:00", "19:00"], [29, "22:00", "23:00"], [30, "12:00", "19:00"], [30, "22:00", "23:00"], [31, "12:00", "19:00"], [31, "22:00", "23:00"]], "Vintage-Café zum Lesen und Austauschen. Ob schon am 27.12. offen ist, steht nicht in der Camp-App."],
 ["Friends Lounge", "h1c1", "food", [[27, "18:00", "19:00"], [27, "22:00", "23:00"], [28, "12:00", "19:00"], [28, "22:00", "23:00"], [29, "12:00", "19:00"], [29, "22:00", "23:00"], [30, "12:00", "19:00"], [30, "22:00", "23:00"], [31, "12:00", "19:00"], [31, "22:00", "23:00"]], "Barista-Kaffee und befreundete Organisationen. Ab 22:00 nur Kaffee."],
 ["Schlafen Männer", "maenner", "schlaf", [], "Nachtruhe: U18 um 23:30, Ü18 um 00:15."],
+["Männerschlafplatz", "mplatz", "schlaf", [], "Im 1. OG im Bereich A/B, auf der Seite der Eventhalle. Nachtruhe: U18 um 23:30, Ü18 um 00:15."],
 ["Schlafen Frauen", "frauen", "schlaf", [], "Nachtruhe: U18 um 23:30, Ü18 um 00:15."],
 ["Duschen", "h2b", "schlaf", [], "Öffnungszeiten stehen nicht in der App."],
 ["Archery Tag", "h2b", "akt", [], "25 Minuten pro Spiel. Slots buchst du auf archerytag.praisecamp.ch."],
@@ -67,7 +82,11 @@ const PLACES=[
 ["Sydney", "sydney", "prog", [], "Seminarraum."],
 ["San Francisco", "sf", "prog", [], "Grosser Saal mit Bühne, auch für die Leiterangebote."],
 ["Ü18-Lounge", "sf", "food", [[27, "22:00", "24:00"], [28, "22:00", "24:00"], [29, "22:00", "24:00"], [30, "22:00", "24:00"], [32, "00:15", "02:15"]], "Bar, Konzerte und zum Schluss die GoodNightShow."],
-["Speeddating", "foyer3", "akt", [[28, "16:00", "18:00"], [29, "16:00", "18:00"], [30, "16:00", "18:00"], [31, "16:00", "18:00"]], "Zwischen San Francisco und Osaka/Samarkand. Ab 24, am 29.12. ab 20. CHF 5, mit Anmeldung."]
+["Speeddating", "foyer3", "akt", [[28, "16:00", "18:00"], [29, "16:00", "18:00"], [30, "16:00", "18:00"], [31, "16:00", "18:00"]], "Zwischen San Francisco und Osaka/Samarkand. Ab 24, am 29.12. ab 20. CHF 5, mit Anmeldung."],
+["Coop Clarastrasse", "coop", "nah", [[28, "07:30", "20:00"], [29, "07:30", "20:00"], [30, "07:30", "20:00"], [31, "07:30", "18:00"]], "Der nächste grosse Supermarkt. Am 1. Januar geschlossen."],
+["Coop Pronto", "pronto", "nah", [[28, "05:00", "23:00"], [29, "05:00", "23:00"], [30, "05:00", "23:00"], [31, "05:00", "23:00"], [32, "05:00", "23:00"]], "Beim Badischen Bahnhof, sonst jeden Tag offen. Für den 31.12. und 1.1. sind keine eigenen Zeiten angegeben."],
+["McDonald’s", "mcd", "nah", [[28, "08:00", "24:00"], [29, "08:00", "24:00"], [30, "08:00", "24:00"], [31, "08:00", "24:00"], [32, "08:00", "24:00"]], "Beim Badischen Bahnhof. Am 31.12. und 1.1. können die Zeiten abweichen."],
+["Burger King", "bk", "nah", [[28, "00:00", "01:00"], [28, "10:00", "24:00"], [29, "00:00", "01:00"], [29, "10:00", "24:00"], [30, "00:00", "01:00"], [30, "10:00", "24:00"], [31, "00:00", "01:00"], [31, "10:00", "24:00"], [32, "00:00", "01:00"], [32, "10:00", "24:00"]], "Beim Bahnhof SBB. Die Filiale am Claraplatz gibt es nicht mehr. Am 31.12. und 1.1. können die Zeiten abweichen."]
 ];
 // Programm: Tag, von, bis, Titel, Zone, Zusatz
 const EVENTS=[

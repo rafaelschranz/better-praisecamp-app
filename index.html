@@ -53,8 +53,8 @@ h1{margin:0;font-size:24px;line-height:1.1;font-weight:700;color:var(--cream);le
 .bt{height:48px;border-radius:24px;padding:0 20px;background:var(--cream);color:var(--deep);font-weight:600;width:100%}.bt.q{background:var(--card);color:var(--ink);font-weight:500}.bts{display:grid;gap:8px;margin-top:14px}.st.rm{color:var(--cream);font-weight:600}.gr+.bt{margin-top:8px}.sw+.bt{margin-top:8px}.bx{display:flow-root;background:var(--card);border-radius:18px;padding:0 14px}.bx .sw{background:none;border-radius:0;margin:0;padding:8px 0;min-height:60px}.bx>*+*{border-top:1px solid var(--line)}.bx summary{list-style:none;cursor:pointer}.bx summary::-webkit-details-marker{display:none}.bx summary::after{content:'';width:8px;height:8px;margin-right:6px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg)}.bx [open] summary::after{transform:rotate(225deg)}.bx .note{margin:0 0 10px;line-height:1.45}.bx .note:last-child{margin-bottom:16px}.bx .bt.q{background:var(--bg);margin-bottom:12px}#set h2:first-child{margin-top:8px}.sw s{width:32px;height:32px;margin-right:10px;border-radius:50%;background:var(--c)}.cl9{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));gap:4px}.cl9 button{height:44px;display:grid;place-items:center}.cl9 button::before{content:'';width:32px;height:32px;border-radius:50%;background:var(--c)}.cl9 [aria-pressed=true]::before{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--cream)}.ol{margin:12px 0;padding-left:24px;max-width:60ch}.ol li{padding:4px 0}.ol a:not(.bt){color:var(--cream)}.ol .bt{display:grid;place-items:center;text-decoration:none;margin-top:8px}.sw>svg{color:var(--mute)}
 #msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mute);padding:24px}
 #side{position:relative;grid-row:2/4;align-self:end;z-index:1;background:var(--over);border-radius:22px 22px 0 0;box-shadow:0 -8px 24px #0005;overflow:hidden;display:grid;grid-template-rows:auto auto auto minmax(0,1fr)}#pan{grid-row:4}#side.mv{will-change:transform}#view{grid-row:2/4}header,#view,#side,#cd,#set,#fo,#nav{grid-column:1}
-#bl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:0 10px 4px;touch-action:none;gap:2px}
-#bl button{height:44px;padding:0;font-size:15px;font-weight:500;color:var(--mute);border-radius:22px}
+#bl{display:grid;grid-template-columns:repeat(5,auto);padding:0 10px 4px;touch-action:none;gap:2px}
+#bl button{height:44px;padding:0 8px;white-space:nowrap;font-size:15px;font-weight:500;color:var(--mute);border-radius:22px}
 #bl [aria-pressed=true]{color:var(--deep);background:var(--cream);font-weight:600}
 #grip{position:relative;height:24px;width:100%;padding:0;touch-action:none;cursor:grab;border-radius:22px 22px 0 0;outline-offset:-4px}#grip::after{content:'';position:absolute;inset:0}#grip i{position:absolute;top:10px;left:50%;width:22px;height:5px;border-radius:3px;background:var(--mute);transition:transform .25s,background .2s}#grip i:first-child{margin-left:-20px;transform-origin:19.5px 50%}#grip i:last-of-type{margin-left:-2px;transform-origin:2.5px 50%}
 .mv #grip i{background:var(--cream)}.min #grip i:first-child,.big #grip i:last-of-type{transform:rotate(-18deg)}.min #grip i:last-of-type,.big #grip i:first-child{transform:rotate(18deg)}.min #grip::after{bottom:-20px}
@@ -146,13 +146,13 @@ body:not(.fr) #rst,.fr .find,.fr .chips,.fr #bl,.mcd .find,.mcd .chips,.mcd #vie
 if(navigator.standalone){const root=document.documentElement,check=()=>{if(document.activeElement?.matches('input,textarea'))return;root.classList.remove('short');root.classList.toggle('short',document.body.offsetHeight-innerHeight>4)};setTimeout(check,2500);addEventListener('orientationchange',()=>setTimeout(check,1500))}
 </script>
 <script src="info.js?v=6e35d2c0ed"></script>
-<script src="data.js?v=d87c4a058e"></script>
-<script src="app.js?v=62fb567e5f"></script>
-<script src="locate.js?v=e2948efe12"></script>
+<script src="data.js?v=73b64f9100"></script>
+<script src="app.js?v=58f7a3e46c"></script>
+<script src="locate.js?v=730e68982c"></script>
 <script src="events.js?v=c5088c3637"></script>
 <script src="plan.js?v=7e0688cda9"></script>
-<script src="treff.js?v=3174cf3694"></script>
-<script src="countdown.js?v=a578ed6eae"></script>
+<script src="treff.js?v=63a3266b17"></script>
+<script src="countdown.js?v=e9a4b5e197"></script>
 <script src="group.js?v=2c5a6b90f6"></script>
 <script src="fotos.js?v=1da0a75c51"></script>
 <script>

@@ -107,7 +107,7 @@ let LOC;
   }
   function area() { // Bereich nur nennen, wenn die Messung dafür genau genug ist
     if (M.f === null || !M.sure || M.fix.acc > 35) return '';
-    const p = nearest(M.fix.p, FOOT[M.b]).p, z = ZONES.find(z => z[1] === M.b && z[2] === M.f && inside(p, SHAPE[z[0]][0]));
+    const p = nearest(M.fix.p, FOOT[M.b]).p, z = ZONES.find(z => z[1] === M.b && z[2] === M.f && SHAPE[z[0]] && inside(p, SHAPE[z[0]][0]));
     return z && z[3] !== FL(M.f) ? `, wohl ${z[3]}` : '';
   }
   const isFar = () => !!M.fix && !M.b && Math.min(...Object.values(FOOT).map(q => nearest(M.fix.p, q).d)) > 400;
@@ -135,7 +135,7 @@ let LOC;
         if (M.b && !M.sure && M.f !== null) o += `<p class="ask">In welchem Stock bist du?</p>${floors()}`;
       }
       else {
-        o += `<div class="rw" role="group" aria-label="Halle">${Object.entries(BLD).map(([b, t]) => chip('mb', b, t, b === M.b)).join('')}</div>`;
+        o += `<div class="rw" role="group" aria-label="Halle">${Object.entries(BLD).filter(([b]) => b !== 'um').map(([b, t]) => chip('mb', b, t, b === M.b)).join('')}</div>`;
         if (M.b) o += floors();
         const seen = M.b ? Object.keys(M.refs[M.b] || {}).map(Number).sort((a, b) => a - b).map(f => `${FL(f)} ${metre(M.refs[M.b][f])}`) : [];
         if (seen.length) o += `<p class="ask">Gemessen: ${seen.join(', ')}</p>`;

@@ -5,7 +5,7 @@ if (!document.querySelector('#side #grip')) {
 }
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const CAT = { prog: ['Bühnen & Räume', '#f2a07b'], food: ['Essen & Kaffee', '#f3c969'], akt: ['Aktivitäten', '#7ccdb8'], gebet: ['Gebet & Gespräch', '#d79ac9'], schlaf: ['Schlafen & Duschen', '#8aa9e6'], hilfe: ['Hilfe', '#ee6c62'], staff: ['Staff', '#a9b697'] };
+const CAT = { prog: ['Bühnen & Räume', '#f2a07b'], food: ['Essen & Kaffee', '#f3c969'], akt: ['Aktivitäten', '#7ccdb8'], gebet: ['Gebet & Gespräch', '#d79ac9'], schlaf: ['Schlafen & Duschen', '#8aa9e6'], hilfe: ['Hilfe', '#ee6c62'], staff: ['Staff', '#a9b697'], nah: ['In der Umgebung', '#e9b7a6'] };
 const ICON = {
   prog: '<path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
   food: '<path d="M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10.5h1.5a2.7 2.7 0 0 1 0 5.4H16M7.5 3v2.5M12 3v2.5"/>',
@@ -13,15 +13,17 @@ const ICON = {
   gebet: '<path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.4 4.2 4.2 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z"/>',
   schlaf: '<path d="M20 14.500A8.300 8.300 0 0 1 9.500 4 8.300 8.300 0 1 0 20 14.500z"/>',
   hilfe: '<path d="M9.500 3.500h5v6h6v5h-6v6h-5v-6h-6v-5h6z"/>',
+  nah: '<path d="M5 8h14l-1 12H6zM8.500 8V7a3.500 3.500 0 0 1 7 0v1"/>',
   staff: '<circle cx="12" cy="8" r="3.700"/><path d="M4.500 20.500c.6-4 3.700-6 7.500-6s6.900 2 7.500 6"/>'
 };
 const ico = c => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[c]}</svg>`;
-const BLD = { h1: 'Halle 1', h2: 'Halle 2', ccb: 'CCB' };
+const BLD = { h1: 'Halle 1', h2: 'Halle 2', ccb: 'CCB', um: 'Umgebung' };
 const FL = f => f < 0 ? 'UG' : f ? f + '. OG' : 'EG';
 const DAY = { 27: 'Sonntag, 27.12.', 28: 'Montag, 28.12.', 29: 'Dienstag, 29.12.', 30: 'Mittwoch, 30.12.', 31: 'Donnerstag, 31.12.', 32: 'Freitag, 1.1.' };
 const Z = Object.fromEntries(ZONES.map(([id, b, f, name, plans]) => [id, { id, b, f, name, plans }]));
 const P = PLACES.map(([name, z, cat, hours, text]) => ({ name, z, cat, hours, text, slug: name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') }));
-const where = z => `${BLD[z.b]}, ${FL(z.f)}, ${z.name}`.replace(', EG, Erdgeschoss', ', Erdgeschoss');
+const spotName = (b, f) => b === 'um' ? BLD.um : `${BLD[b]}, ${FL(f)}`; // Halle und Stock, draussen ohne Stock
+const where = z => `${spotName(z.b, z.f)}, ${z.name}`.replace(', EG, Erdgeschoss', ', Erdgeschoss');
 const SAVER = 'better-praisecamp-save';
 const S = { view: 'karte', saver: (() => { try { return localStorage.getItem(SAVER) !== '0'; } catch { return true; } })(), from: '', b: '', f: null, cat: '', q: '', sel: null, pals: false };
 for (const [d, a, b] of P.find(p => p.slug === 'mahlzeiten').hours) EVENTS.push([d, a, b, a < '10' ? 'Frühstück' : a < '15' ? 'Mittagessen' : 'Abendessen', 'essen', '']);
@@ -72,19 +74,19 @@ function cards() {
   return all.length ? `<h2>Jetzt und als Nächstes</h2><div class="cds">${all.join('')}</div>` : '';
 }
 function list() {
-  const h = hits(), n = now(), order = ['h1', 'h2', 'ccb'];
+  const h = hits(), n = now(), order = ['h1', 'h2', 'ccb', 'um'];
   let o = S.q || S.cat || S.b || S.f !== null ? '' : cards();
   if (S.q || S.cat) o = h.length ? `<div class="gr">${h.map(row).join('')}</div>` : '';
   else for (const b of order) for (const f of [-1, 0, 1, 2, 3]) {
     const g = h.filter(p => Z[p.z].b === b && Z[p.z].f === f);
-    if (g.length) o += `<h2>${BLD[b]}, ${FL(f)}</h2><div class="gr">${g.map(row).join('')}</div>`;
+    if (g.length) o += `<h2>${spotName(b, f)}</h2><div class="gr">${g.map(row).join('')}</div>`;
   }
   if (S.q) {
     const q = norm(S.q.trim()), ev = EVENTS.filter(e => evNext(e, n) && norm(e[3] + ' ' + e[5]).includes(q)).slice(0, 25);
     let d = 0;
     if (ev.length) o += '<h3>Im Programm</h3>' + ev.map(e => (d !== e[0] ? (d = e[0], `<h2>${DAY[d]}</h2>`) : '') + evRow(e, n, 1).replace('<div class="e', `<div data-z="${e[4]}" class="e`)).join('');
   }
-  return (o || `<p class="tx">Nichts gefunden${S.q ? ' für «' + esc(S.q) + '»' : ' auf diesem Stock'}. ${S.q || S.cat ? 'Versuch ein anderes Wort oder nimm den Filter heraus.' : ''}</p>`) + '<p class="note">Stand 27.12.2026, Quelle app.praisecamp.ch. Das 3D-Modell ist schematisch, massgebend sind die Lagepläne beim jeweiligen Ort.</p>';
+  return (o || `<p class="tx">Nichts gefunden${S.q ? ' für «' + esc(S.q) + '»' : ' auf diesem Stock'}. ${S.q || S.cat ? 'Versuch ein anderes Wort oder nimm den Filter heraus.' : ''}</p>`) + '<p class="note">Stand 27.12.2026, Quelle app.praisecamp.ch, Umgebung nach Angaben von Coop und Verzeichnissen, Stand 28.12.2026. Das 3D-Modell ist schematisch, massgebend sind die Lagepläne beim jeweiligen Ort.</p>';
 }
 function detail(p) {
   const z = Z[p.z], s = status(p), n = now(), others = P.filter(x => x.z === p.z && x !== p);
@@ -94,7 +96,7 @@ function detail(p) {
   let d = 0;
   return `<button class="bk" data-back>‹ ${{ programm: 'Programm', gruppe: 'Gruppe', ort: 'Zurück' }[S.from] || 'Alle Orte'}</button><div class="hd" style="--c:${CAT[p.cat][1]}"><i>${ico(p.cat)}</i><div><h2 class="ti" tabindex="-1">${esc(p.name)}</h2><div class="wo">${esc(where(z))}</div></div></div>${s ? `<div class="pl${s.open ? ' o' : ''}">${s.open ? 'Jetzt ' + s.txt : s.txt === 'geschlossen' ? 'Geschlossen' : 'Öffnet ' + s.txt}</div>` : ''}
 <p class="tx">${esc(p.text)}</p>
-${TREFF.at(p)}
+${NEAR[p.z] ? `<p class="tx">${NEAR[p.z].way} ab Messeplatz</p><a class="bt q foa" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${encodeURIComponent(p.name + ', ' + NEAR[p.z].to)}" target="_blank" rel="noopener noreferrer">Weg anzeigen</a>` : ''}${typeof TREFF === 'undefined' ? '' /* Direktlink: treff.js kommt erst noch */ : TREFF.at(p)}
 <div class="im">${z.plans.map(f => `<button data-img="${f}" class="${/^(CCB|Event)/.test(f) ? 'l' : ''}" aria-label="Lageplan vergrössern"><img src="plan/${f}.webp" loading="lazy" alt="Lageplan ${esc(where(z))}"></button>`).join('')}</div>
 ${days.length ? `<h3>Öffnungszeiten</h3><dl class="hr">${days.map(x => `<dt class="${x === n.day ? 't' : ''}">${DAY[x]}</dt><dd class="${x === n.day ? 't' : ''}">${p.hours.filter(h => h[0] === x).map(h => h[1] === '00:00' && h[2] === '24:00' ? 'rund um die Uhr' : h[1] + '–' + h[2]).join(', ')}</dd>`).join('')}</dl>` : ''}
 ${evs.length ? `<h3>Programm in diesem Bereich</h3>${evs.map(e => (d !== e[0] ? (d = e[0], `<h2>${DAY[d]}</h2>`) : '') + evRow(e, n)).join('')}` : ''}
@@ -116,7 +118,7 @@ function draw(top = true) {
   $('bl').innerHTML = [['', 'Alle'], ...Object.entries(BLD)].map(([k, t]) => `<button data-b="${k}" aria-pressed="${S.b === k}">${t}</button>`).join('');
   // Ohne Halle gilt der Stock für das ganze Gelände
   const fs = [...new Set(ZONES.filter(z => !S.b || z[1] === S.b).map(z => z[2]))].sort((a, b) => a - b);
-  $('fl').hidden = !!S.q; $('rst').hidden = !S.b && !S.sel;
+  $('fl').hidden = !!S.q || S.b === 'um'; $('rst').hidden = !S.b && !S.sel;
   $('fl').innerHTML = fs.map(f => `<button data-f="${f}" aria-label="${FL(f)}" aria-pressed="${S.f === f}">${f < 0 ? 'UG' : f || 'EG'}</button>`).join('');
   $('clr').hidden = !S.q; $('cat').hidden = !S.filter && !S.cat; $('flt').setAttribute('aria-expanded', !$('cat').hidden); $('flt').classList.toggle('on', !!S.cat);
   // Suche und Details brauchen mehr Platz, sonst gehört er der Karte
@@ -379,7 +381,7 @@ function start3D() {
   }
   const catOf = id => P.find(p => p.z === id).cat;
   PLATE.forEach(([b, f, s]) => add(s, b, f, '#2b4f3b', null, -.75, .7));
-  for (const z of Object.values(Z)) add(SHAPE[z.id], z.b, z.f, CAT[catOf(z.id)][1], z.id, z.id === 'galerie' ? 4.4 : 0);
+  for (const z of Object.values(Z)) if (SHAPE[z.id]) add(SHAPE[z.id], z.b, z.f, CAT[catOf(z.id)][1], z.id, z.id === 'galerie' ? 4.4 : 0);
   REST.forEach(([b, f, s]) => add([s], b, f, '#3d6650', null));
   // Rolltreppen: ohne Stockwahl als glatte Rampen (e: 'all', im CCB und in Halle 2 erst mit gewählter Halle: 'hall'), auf einem Stock als dunkle Öffnung im Boden mit einem Schild ('one')
   const put = (g, b, on, e, hex = '#e4eee7') => {
@@ -435,15 +437,21 @@ function start3D() {
   { // weicher Rand der Bodenfläche
     const k = document.createElement('canvas'); k.width = k.height = 256; const x = k.getContext('2d'), a = x.createRadialGradient(128, 128, 40, 128, 128, 128); a.addColorStop(0, '#fff'); a.addColorStop(.6, '#999'); a.addColorStop(1, '#000'); x.fillStyle = a; x.fillRect(0, 0, 256, 256); ground.material.alphaMap = new THREE.CanvasTexture(k); ground.material.depthWrite = false; ground.renderOrder = -2;
   }
+  // Umgebung: weiterer Boden, zwei Strassen und ein kleiner Block pro Laden, nur wenn dieser Bereich offen ist
+  const near = new THREE.Group(); near.visible = false; sc.add(near);
+  { const m = new THREE.Mesh(new THREE.CircleGeometry(420, 72), ground.material.clone()); m.rotation.x = -Math.PI / 2; m.position.set(20, -1.3, 110); m.renderOrder = -3; near.add(m);
+    const way = (x0, y0, x1, y1) => { const w = new THREE.Mesh(new THREE.PlaneGeometry(Math.hypot(x1 - x0, y1 - y0), 1.6), new THREE.MeshBasicMaterial({ color: tint('#24503a') })); w.rotation.set(-Math.PI / 2, 0, -Math.atan2(y1 - y0, x1 - x0)); w.position.set((x0 + x1) / 2, -.94, (y0 + y1) / 2); near.add(w); };
+    way(2, 94.6, -62, 94.6); way(107, 94.6, 208, 54);
+    for (const n of Object.values(NEAR)) { const o = new THREE.Mesh(new THREE.BoxGeometry(12, 5, 12), new THREE.MeshLambertMaterial({ color: tint(CAT.nah[1]) })); o.position.set(n.at[0], 1.5, n.at[1] - 8); near.add(o); } }
   const L = [];
   const label = (t, cls, x, y, z, o) => { const s = document.createElement('span'); s.className = cls; if (o.z) { s.style.setProperty('--c', CAT[catOf(o.z.id)][1]); s.innerHTML = ico(catOf(o.z.id)) + '<em></em>'; s.lastChild.textContent = t; } else s.textContent = t; lab.append(s); L.push({ s, t, v: new THREE.Vector3(x, y, z), ...o }); };
   label('Halle 1', 'b', 48, 2 * GAP + 9, 94, { k: 'b', b: 'h1' }); label('Halle 2', 'b', 86, 2 * REST_H + 9, 63, { k: 'b', b: 'h2' }); label('CCB', 'b', 16, yOf(3, 'ccb') + 9, 117, { k: 'b', b: 'ccb' });
   label('Riehenring', 's', 32.6, 0, 22, { k: 's' }); label('Messeplatz', 's', 86, 0, 97, { k: 's' }); label('Clarastrasse', 's', 12, 0, 92, { k: 's' });
   const cen = id => { let a = [1e9, 1e9, -1e9, -1e9]; SHAPE[id][0].forEach(p => { a = [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[2], p[0]), Math.max(a[3], p[1])]; }); return [(a[0] + a[2]) / 2, (a[1] + a[3]) / 2]; };
-  const SPOT = { h2b: [71, 63], h21: [79, 48.5], h2d: [100.5, 63], h22: [92, 78], maenner: [48, 88], frauen: [48, 78], foyer2: [22, 120.5], foyer3: [16, 118.4], nord: [42, 80], galerie: [55, 79], sued: [42, 106] };
+  const SPOT = { ...POINT, ...Object.fromEntries(Object.entries(NEAR).map(([k, n]) => [k, n.at])), h2b: [71, 63], h21: [79, 48.5], h2d: [100.5, 63], h22: [92, 78], maenner: [48, 88], frauen: [48, 78], foyer2: [22, 120.5], foyer3: [16, 118.4], nord: [42, 80], galerie: [55, 79], sued: [42, 106] };
   // CCB ohne Stockwahl: Schilder an der sichtbaren Kante. Sydney und Singapore liegen unter dem 3. Stock und bleiben dann weg.
   const STACK = { u4: [25, 127], ccbeg: [16, 131.5], h41: [9, 134.5], foyer2: [23.5, 122.5], montreal: [8, 132], foyer3: [12.3, 128.6], sydney: null, singapore: null };
-  const SHORT = { h1c: 'Shop & Parkour', nord: 'Infodesk', galerie: 'Staff Café', sued: 'Sanität', event: 'Sport', h1c1: 'Teehaus & Cafés', h2b: 'Duschen & Archery', h21: 'Ministry', h2d: 'Staff Unterkunft', h22: 'Hope Space & MoveNow', ccbeg: 'Rooms', h41: 'Halle 4.1', u4: 'Halle 4.U', foyer2: 'Urban Lounge', foyer3: 'Speeddating', essen: 'Essen', piazza: 'Piazza', plenum: 'Plenum', maenner: 'Schlafen Männer', frauen: 'Schlafen Frauen' };
+  const SHORT = { mplatz: 'Männerschlafplatz', coop: 'Coop', pronto: 'Coop Pronto', mcd: 'McDonald’s', bk: 'Burger King', h1c: 'Shop & Parkour', nord: 'Infodesk', galerie: 'Staff Café', sued: 'Sanität', event: 'Sport', h1c1: 'Teehaus & Cafés', h2b: 'Duschen & Archery', h21: 'Ministry', h2d: 'Staff Unterkunft', h22: 'Hope Space & MoveNow', ccbeg: 'Rooms', h41: 'Halle 4.1', u4: 'Halle 4.U', foyer2: 'Urban Lounge', foyer3: 'Speeddating', essen: 'Essen', piazza: 'Piazza', plenum: 'Plenum', maenner: 'Schlafen Männer', frauen: 'Schlafen Frauen' };
   for (const z of Object.values(Z)) { const [x, y] = SPOT[z.id] || cen(z.id); label(SHORT[z.id] || z.name, '', x, yOf(z.f, z.b) + TH + 1 + (z.id === 'galerie' ? 4.2 : 0), y, { k: 'z', z }); }
 
   for (const l of L) if (l.z && l.z.id in STACK) { const a = STACK[l.z.id]; l.v1 = l.v; l.v2 = a && new THREE.Vector3(a[0], yOf(l.z.f, 'ccb') + TH / 2, a[1]); }
@@ -483,16 +491,16 @@ function start3D() {
 
   // Kamera so weit weg, dass alle gezeigten Teile ins Bild passen
   frame = () => {
-    const sel = S.sel && S.sel.z, ps = parts.filter(p => p.b !== 'x' && !p.e && (!S.b || (p.b === S.b && (S.f === null || p.f === S.f))));
+    const sel = S.sel && S.sel.z, um = S.b === 'um', ps = parts.filter(p => p.b !== 'x' && !p.e && (!S.b || um || (p.b === S.b && (S.f === null || p.f === S.f))));
     own = false; cam.clearViewOffset();
-    const pts = memo[S.b + S.f] ||= (() => {
-      const m = new Map(); ps.forEach(p => { const a = p.m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(a, i); v.y += p.y; m.set([v.x, v.y, v.z].map(n => Math.round(n)).join(), v); } }); return [...m.values()];
+    const pts = memo[S.b + S.f + (um ? sel : '')] ||= (() => {
+      const m = new Map(); ps.forEach(p => { const a = p.m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(a, i); v.y += p.y; m.set([v.x, v.y, v.z].map(n => Math.round(n)).join(), v); } }); if (um) for (const [k, n] of Object.entries(NEAR)) if (sel ? k === sel : k !== 'bk') for (const x of [-9, 9]) for (const y of [-9, 9]) m.set(k + x + y, new THREE.Vector3(n.at[0] + x, 4, n.at[1] + y)); return [...m.values()];
     })();
     new THREE.Box3().setFromPoints(pts).getCenter(g.t);
     // Bei hoher Karte (Handy) steiler und diagonal, damit das Gelände die Fläche füllt
     const tall = cam.aspect < 1.3, home = tall ? { yaw: -2.4, pitch: .9 } : HOME;
     g.yaw = { h1: tall ? -2.45 : -1.15, h2: -.62, ccb: .5 }[S.b] ?? home.yaw; g.pitch = S.f !== null && S.b ? .92 : S.b ? (tall ? .8 : .62) : home.pitch;
-    const fit = () => { let lo = 30, hi = 900; for (let i = 0; i < 18; i++) { const d = (lo + hi) / 2; place({ ...g, d }); const ok = pts.every(p => { const v = tmp.copy(p).project(cam); return Math.abs(v.x) < (S.b ? .86 : .92) && v.y < .84 && v.y > -.9; }); ok ? hi = d : lo = d; } return hi; };
+    const fit = () => { let lo = 30, hi = 1500; for (let i = 0; i < 18; i++) { const d = (lo + hi) / 2; place({ ...g, d }); const ok = pts.every(p => { const v = tmp.copy(p).project(cam); return Math.abs(v.x) < (S.b ? .86 : .92) && v.y < .84 && v.y > -.9; }); ok ? hi = d : lo = d; } return hi; };
     // Bildmitte nachführen, damit das Modell den Platz ausfüllt
     for (let i = 0; i < 3; i++) {
       g.d = fit(); place(g);
@@ -501,18 +509,19 @@ function start3D() {
       g.t.addScaledVector(new THREE.Vector3(e[0], e[1], e[2]), cx * s * cam.aspect).addScaledVector(new THREE.Vector3(e[4], e[5], e[6]), cy * s);
     }
     g.d = fit();
-    if (sel) { const [x, y] = SPOT[sel] || cen(sel); g.t.lerp(new THREE.Vector3(x, yOf(S.f, S.b), y), .55); g.d *= .82; }
+    if (sel && !um) { const [x, y] = SPOT[sel] || cen(sel); g.t.lerp(new THREE.Vector3(x, yOf(S.f, S.b), y), .55); g.d *= .82; }
     g.yaw = c.yaw + Math.atan2(Math.sin(g.yaw - c.yaw), Math.cos(g.yaw - c.yaw));
     cut(); place(c); kick();
   };
   paint = () => {
     const q = S.q || S.cat ? new Set(hits().map(p => p.z)) : null;
+    near.visible = S.b === 'um';
     for (const p of parts) {
-      const out = S.b && p.b !== S.b, mine = !S.b || p.b === S.b, above = S.f !== null && mine && p.f > S.f, below = S.f !== null && mine && p.f < S.f;
-      let o = p.e ? (p.e === 'way' ? S.f === null && S.b !== 'ccb' : p.e === 'all' ? S.f === null && !out : p.e === 'hall' ? S.f === null && S.b === p.b : S.f === p.f && !out) ? 1 : 0 : out ? .09 : above ? .02 : below ? .12 : p.b === 'x' ? .5 : 1;
+      const out = S.b && S.b !== 'um' && p.b !== S.b, mine = !S.b || p.b === S.b, above = S.f !== null && S.b !== 'um' && mine && p.f > S.f, below = S.f !== null && S.b !== 'um' && mine && p.f < S.f;
+      let o = p.e ? (p.e === 'way' ? (S.f === null || S.b === 'um') && S.b !== 'ccb' : p.e === 'all' ? S.f === null && !out : p.e === 'hall' ? S.f === null && S.b === p.b : S.f === p.f && !out) ? 1 : 0 : out ? .09 : above ? .02 : below ? .12 : p.b === 'x' ? .5 : 1;
       if (q && !S.sel && !out && !p.e) o = q.has(p.zone) ? 1 : .13;
       p.to = o;
-      const on = S.sel && p.zone === S.sel.z, fade = S.sel && !on && S.f === p.f && p.zone;
+      const on = S.sel && p.zone === S.sel.z, fade = S.sel && S.b !== 'um' && !on && S.f === p.f && p.zone;
       const hex = on ? '#f7d68a' : p.zone && q && !S.sel && S.cat && q.has(p.zone) ? CAT[S.cat][1] : p.hex;
       p.upTo = on ? 1.6 : 0;
       const w = fade ? .6 : 0, dark = '#2f5641';
@@ -521,7 +530,7 @@ function start3D() {
     for (const l of L) {
       if (l.k === 'z') { l.show = S.sel ? l.z.b === S.b && l.z.f === S.f : q ? q.has(l.z.id) : (!S.b || l.z.b === S.b) && (S.f === null || l.z.f === S.f); if (l.v1) { const st = S.b === 'ccb' && S.f === null && !q; l.v = st && l.v2 || l.v1; if (st && !l.v2) l.show = false; } l.s.classList.toggle('mini', !S.b && S.f === null && !q); l.s.classList.toggle('on', !!S.sel && S.sel.z === l.z.id); l.pr = S.sel && S.sel.z === l.z.id ? 2 : 1; const x = l.pr === 2 ? S.sel.name : l.t; const em = l.s.lastChild; if (em.textContent !== x) { em.textContent = x; l.w = 0; } const mini = !S.b && S.f === null && !q; if (l.mini !== mini) { l.mini = mini; l.w = 0; } }
       else if (l.k === 'e') l.show = S.b === l.b && S.f === l.f;
-      else l.show = l.k === 'b' ? !S.b : S.f === null && !q && !S.b;
+      else l.show = l.k === 'b' ? !S.b || S.b === 'um' : S.f === null && !q && !S.b;
       if (l.k === 'b') l.pr = 3; if (l.k === 's') l.pr = 0; if (l.k === 'e') l.pr = l.t[0] !== '↓' ? .6 : .5;
     }
     L.sort((a, b) => b.pr - a.pr);
@@ -579,11 +588,11 @@ function start3D() {
         // Bei Überlappung etwas nach oben oder unten ausweichen, solange nur ein Stock gezeigt wird. Ein einmal
         // gewählter Platz bleibt, bis die Mitte deutlich frei ist, damit nichts hin und her springt.
         const free = (o, pad) => { const y = y0 + o; return y > 0 && y < H - h && !used.some(r => x < r[0] + r[2] + 2 + pad && r[0] < x + w + 2 + pad && y < r[1] + h + pad && r[1] < y + h + pad); };
-        const o = ax < 6 || ax > W - 6 || y0 + h / 2 < 6 || y0 + h / 2 > H - 16 || v.z > 1 ? undefined : S.f === null ? (free(0, l.up ? 0 : 4) ? 0 : undefined) : l.up && l.o && !free(0, 8) && free(l.o, 0) ? l.o : [0, 28, -28].find(o => free(o, 0));
+        const o = ax < 6 || ax > W - 6 || y0 + h / 2 < 6 || y0 + h / 2 > H - 16 || v.z > 1 ? undefined : S.f === null && S.b !== 'um' ? (free(0, l.up ? 0 : 4) ? 0 : undefined) : l.up && l.o && !free(0, 8) && free(l.o, 0) ? l.o : [0, 28, -28].find(o => free(o, 0));
         if (o !== undefined) { l.o = o; l.e = l.up ? l.e + (o - l.e) * .3 : o; if (Math.abs(o - l.e) < .5) l.e = o; else late = true; }
         const y = o === undefined ? undefined : y0 + l.e;
         vis = y !== undefined;
-        if (vis) { used.push([x, y, w]); l.s.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
+        if (vis) { l.x2 = x + w / 2; l.y2 = y + 13; used.push([x, y, w]); l.s.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
       }
       l.up = vis; l.s.style.visibility = vis ? 'visible' : 'hidden';
     }
@@ -633,11 +642,11 @@ function start3D() {
   // Drehen, zoomen, antippen
   const pt = new Map(); let moved = 0, two = null, seen = 0, fresh = false;
   // Eine laufende Fahrt endet dort, wo der Finger sie anhält
-  const take = () => { own = true; if (!fresh) return; fresh = false; g.yaw = c.yaw; g.pitch = c.pitch; g.d = c.d; g.t.copy(c.t); const t = g.t, q = memo[S.b + S.f] || [], X = q.map(p => p.x), Z = q.map(p => p.z); room = [Math.min(t.x, ...X), Math.max(t.x, ...X), Math.min(t.z, ...Z), Math.max(t.z, ...Z)]; };
+  const take = () => { own = true; if (!fresh) return; fresh = false; g.yaw = c.yaw; g.pitch = c.pitch; g.d = c.d; g.t.copy(c.t); const t = g.t, q = memo[S.b + S.f + (S.b === 'um' ? S.sel && S.sel.z : '')] || [], X = q.map(p => p.x), Z = q.map(p => p.z); room = [Math.min(t.x, ...X), Math.max(t.x, ...X), Math.min(t.z, ...Z), Math.max(t.z, ...Z)]; };
   // Die Bildmitte bleibt über dem gezeigten Teil, sonst schiebt man die Karte ganz weg
   let room = [4, 106, 10, 135];
   const still = () => { vel.yaw = vel.pitch = vel.x = vel.z = 0; };
-  const lim = () => { g.pitch = Math.max(.15, Math.min(1.5, g.pitch)); g.d = Math.max(35, Math.min(700, g.d)); g.t.x = Math.max(room[0], Math.min(room[1], g.t.x)); g.t.z = Math.max(room[2], Math.min(room[3], g.t.z)); };
+  const lim = () => { g.pitch = Math.max(.15, Math.min(1.5, g.pitch)); g.d = Math.max(35, Math.min(1400, g.d)); g.t.x = Math.max(room[0], Math.min(room[1], g.t.x)); g.t.z = Math.max(room[2], Math.min(room[3], g.t.z)); };
   // Tempo der letzten Bewegungen, geglättet
   const push = (o, now) => { const dt = Math.max(4, now - seen) / 1000, w = Math.min(1, dt * 25); seen = now; for (const a in vel) vel[a] += ((o[a] || 0) / dt - vel[a]) * w; };
   // Zwei Finger: Mitte, Abstand und Winkel
@@ -677,6 +686,7 @@ function start3D() {
       const o = near[1]; named = named.has(o.id) ? new Set() : new Set(pals.filter(p => p.up && Math.hypot(p.x2 - o.x2, p.y2 - o.y2) < 16).map(p => p.id)); kick(); return;
     }
     if (named.size) { named = new Set(); kick(); }
+    const shop = L.find(l => l.up && l.k === 'z' && l.z.b === 'um' && Math.abs(tx - l.x2) < l.w / 2 + 6 && Math.abs(ty - l.y2) < 22); if (shop) return select(P.find(p => p.z === shop.z.id));
     ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam);
     const h = ray.intersectObjects(parts.filter(p => p.to > .3 && p.b !== 'x' && !p.e && (p.zone || !S.b)).map(p => p.m))[0]; if (!h) return;
     const u = h.object.userData;

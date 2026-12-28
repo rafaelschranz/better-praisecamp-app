@@ -12,7 +12,7 @@ const TREFF = (() => {
   const key = id => 't' + id.slice(0, 10), short = s => String(s || '').slice(0, 8), same = (a, b) => a.toLowerCase() === b.toLowerCase();
   const sub = id => subs.find(s => s.id === id), inSub = (s, p) => s.m.some(([i, n]) => (p.pid && i === short(p.pid)) || same(n, p.name));
   const self = () => ({ pid: window.GROUP.pid, name: window.GROUP.name }), forMe = m => m.m ? m.own || inSub(m, self()) : !m.g || m.own || !sub(m.g) || inSub(sub(m.g), self());
-  const spot = m => P.find(p => p.slug === m.z), site = m => { const p = spot(m), b = p ? Z[p.z].b : m.b, f = p ? Z[p.z].f : m.f; return b ? `${BLD[b]}, ${f === null ? 'Stock unbekannt' : FL(f)}` : 'draussen'; };
+  const spot = m => P.find(p => p.slug === m.z), site = m => { const p = spot(m), b = p ? Z[p.z].b : m.b, f = p ? Z[p.z].f : m.f; return b ? f === null ? `${BLD[b]}, Stock unbekannt` : spotName(b, f) : 'draussen'; };
   const place = m => spot(m)?.name || `Bei ${m.own ? 'dir' : m.n}`;
   const left = m => { const n = Math.round((m.at - Date.now()) / 6e4); return n < 0 ? `seit ${-n} Min.` : n < 1 ? 'jetzt' : n < 60 ? `in ${n} Min.` : dayOf(m.at) === dayOf(Date.now()) ? `in ${Math.floor(n / 60)} Std.${n % 60 ? ` ${n % 60} Min.` : ''}` : DAYS[dayOf(m.at)]; };
 
@@ -42,7 +42,7 @@ const TREFF = (() => {
 
   // Abmachen
   const dlg = $('trd'), form = $('trf'); let F = null;
-  const opts = () => { let h = LOC.now?.b ? '<option value="@">Hier, wo ich gerade bin</option>' : ''; for (const b of Object.keys(BLD)) for (const f of [-1, 0, 1, 2, 3]) { const a = P.filter(p => Z[p.z].b === b && Z[p.z].f === f); if (a.length) h += `<optgroup label="${BLD[b]}, ${FL(f)}">${a.map(p => `<option value="${p.slug}">${esc(p.name)}</option>`).join('')}</optgroup>`; } return h; };
+  const opts = () => { let h = LOC.now?.b ? '<option value="@">Hier, wo ich gerade bin</option>' : ''; for (const b of Object.keys(BLD)) for (const f of [-1, 0, 1, 2, 3]) { const a = P.filter(p => Z[p.z].b === b && Z[p.z].f === f); if (a.length) h += `<optgroup label="${spotName(b, f)}">${a.map(p => `<option value="${p.slug}">${esc(p.name)}</option>`).join('')}</optgroup>`; } return h; };
   const pad = n => String(n).padStart(2, '0');
   const quick = min => Math.ceil((Date.now() + min * 6e4) / 3e5) * 3e5, first = () => Math.min(32, Math.max(27, dayOf(Date.now())));
   function setTime(t) { F.d = Math.min(32, Math.max(first(), dayOf(t))); F.t = clock(t); }

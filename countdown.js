@@ -43,7 +43,7 @@
   }
   const about = e => e.x ? INFO.of(e.x) : INFO.point(e.d, name(e).replace('Gruppenleiter', 'Gruppenleitende'));
   const PIN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.500-7-11.500a7 7 0 0 1 14 0C19 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>';
-  const site = p => `${BLD[Z[p.z].b]}, ${FL(Z[p.z].f)}`;
+  const site = p => spotName(Z[p.z].b, Z[p.z].f);
   const key = x => PLAN.id(x[0], x[1], x[3]);
   // Zugeklappt: wer aus der Gruppe was gewählt hat
   const going = e => (e.pick ? [[e.pick, '']] : e.all.map(x => [key(x), x[3]])).map(([k, t]) => PLAN.crowd(k, t)).join('');
