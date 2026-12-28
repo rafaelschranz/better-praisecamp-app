@@ -8,7 +8,16 @@
   // G: Gruppe auf diesem Gerät. bye: Abmeldungen, die der Server noch nicht bestätigt hat.
   let G = null, bye = [], invite = '', keys = null, seen = new Map(), shift = 0, state = '', busy = false, sure = false;
   let got = 0, sent = 0, last = '', help = false, edit = false, draft = null, adm = '', manage = false, ask = '', pw = null, pwErr = '', out = false, track = 0; // track: wann OwnTracks zuletzt gesendet hat
-  const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); G = s?.g || null; bye = s?.bye || []; } catch {} };
+  // Dieselbe Gruppe bleibt dasselbe Objekt. Sonst hielte eine Anfrage, die gerade läuft, sie für gewechselt und meldete den Standort ab
+  const load = () => {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY)), g = s?.g || null; bye = s?.bye || [];
+      if (G && g && g.code === G.code) { for (const k of Object.keys(G)) if (!(k in g)) delete G[k]; Object.assign(G, g); } else G = g;
+      if (G?.until === ALWAYS && !G.af) G.until = CAMP_END; // eingeschaltet, bevor es das Ende gab
+    } catch {}
+  };
+  // Zeigen gilt, bis man es ausschaltet, längstens bis zum Lagerende. af: erst danach eingeschaltet
+  const share1 = () => { const late = Date.now() >= CAMP_END; if (late) G.af = 1; else delete G.af; G.until = late ? ALWAYS : CAMP_END; };
   load();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ g: G, bye })); } catch {} };
 
@@ -44,9 +53,10 @@
       const w = /^[\w-]{22}$/.test(d.w?.i) && /^[\w-]{32}$/.test(d.w?.k) ? { i: d.w.i, k: d.w.k } : undefined;
       const h = PICK[d.h] ? +d.h : undefined; // selbst gewählte Farbe
       const o = d.k && Math.abs(d.o) <= 40 ? +d.o : undefined; // Abgleich der Höhe auf dem Gerät
-      if (d.far) return { n, h, w, o, far: 1 };
+      const af = d.af ? 1 : undefined; // erst nach dem Camp eingeschaltet
+      if (d.far) return { n, h, w, o, af, far: 1 };
       if (!Number.isFinite(d.x) || !Number.isFinite(d.y) || (d.b && !(d.b in BLD))) return null;
-      return { n, h, w, o, l: Number.isInteger(d.l) ? d.l : undefined, b: d.b || '', f: d.b && d.f in LEVEL[d.b] ? +d.f : null, x: Math.max(-20, Math.min(130, d.x)), y: Math.max(-20, Math.min(160, d.y)), a: Math.round(+d.a) || 0 };
+      return { n, h, w, o, af, l: Number.isInteger(d.l) ? d.l : undefined, b: d.b || '', f: d.b && d.f in LEVEL[d.b] ? +d.f : null, x: Math.max(-20, Math.min(130, d.x)), y: Math.max(-20, Math.min(160, d.y)), a: Math.round(+d.a) || 0 };
     } catch { return null; }
   }
 
@@ -83,7 +93,7 @@
   const place = d => d.far ? 'nicht auf dem Gelände' : !d.b ? 'draussen bei den Hallen' : `${BLD[d.b]}, ${d.f === null ? 'Stock unbekannt' : (d.g ? 'zuletzt ' : '') + FL(d.f)}`;
   const age = t => { const n = Math.max(0, Math.floor((Date.now() - shift - t) / 6e4)); return n < 1 ? 'gerade eben' : n < 60 ? `vor ${n} Min.` : n < 1440 ? `vor ${Math.floor(n / 60)} Std.` : n < 2880 ? 'vor 1 Tag' : `vor ${Math.floor(n / 1440)} Tagen`; };
   // Wer drei Minuten lang in keiner Antwort mehr vorkommt, ist weg
-  const others = () => [...seen].filter(([id, e]) => e.d && !e.d.plan && !e.d.tp && !e.d.kg && id !== G?.id && got - e.s < 180000).sort((a, b) => a[1].d.n.localeCompare(b[1].d.n));
+  const others = () => [...seen].filter(([id, e]) => e.d && !e.d.plan && !e.d.tp && !e.d.kg && id !== G?.id && got - e.s < 180000 && (e.d.af || Date.now() < CAMP_END)).sort((a, b) => a[1].d.n.localeCompare(b[1].d.n)); // nach dem Camp sind alle aus, auch wessen App zu ist
 
   // Name und Auswahl im Programm: ein eigener Eintrag pro Person, auch wenn sie leer ist. So sieht die Gruppe alle, auch ohne Standort
   const same = (a, b) => a.toLowerCase() === b.toLowerCase();
@@ -189,13 +199,13 @@
       if (G) {
         if (keys?.code !== G.code) keys = await derive(G.code);
         if (!got && !seen.size) await recall(keys);
-        const k = keys, me = G, p = live() ? LOC.now : null, t = Date.now();
+        const k = keys, me = G, id = G.id, p = live() ? LOC.now : null, t = Date.now();
         if (p) {
           const o = last && JSON.parse(last), { name: n, h } = me, jump = !o || o.n !== n || o.h !== h || o.b !== p.b || o.f !== p.f || o.far !== p.far, move = !jump && !p.far && Math.hypot(o.x - p.x, o.y - p.y) * GEO.m > 10;
           if (jump || (move && t - sent > 20000) || t - sent > 90000) {
-            const a = await call(k.room, { i: me.id, k: me.until === ALWAYS ? 1 : 0, w: me.w?.i, c: await seal(k, me.id, { n, h, w: me.w, ...p }) });
+            const a = await call(k.room, { i: id, k: 1, w: me.w?.i, c: await seal(k, id, { n, h, w: me.w, ...(me.af && { af: 1 }), ...p }) });
             // Während des Sendens ausgeschaltet: gleich wieder abmelden
-            if (G !== me || !live()) leave(k.room, me.id, me.w?.i); else { sent = t; last = JSON.stringify({ ...p, n, h }); }
+            if (G !== me || G.id !== id || !live()) leave(k.room, id, me.w?.i); else { sent = t; last = JSON.stringify({ ...p, n, h }); }
             await take(k, a);
           }
         }
@@ -256,7 +266,7 @@
     const d = seen.get(id)?.d, room = (await derive(G.code)).room; if (!d) return;
     if (d.w) { if (G.w && live()) leave(room, G.id, G.w.i); G.w = d.w; G.id = b64(rnd(16)); }
     seen.delete(id); leave(room, id); last = '';
-    if (!live()) { G.id = b64(rnd(16)); G.until = ALWAYS; LOC.shared = true; if (LOC.on && !LOC.err) LOC.card(); else LOC.start(); }
+    if (!live()) { G.id = b64(rnd(16)); share1(); LOC.shared = true; if (LOC.on && !LOC.err) LOC.card(); else LOC.start(); }
     save(); show(); sync();
   }
   const NOTE = () => `<p class="note">Deinen Standort sieht nur, wer den Einladungslink hat. Dein Name steht in der Gruppe auch dann, wenn du keinen Standort zeigst. Name, Ort und Auswahl im Programm werden schon auf dem Handy verschlüsselt.</p><p class="note">Gesendet wird nur, solange die App offen ist${G?.w ? ' oder OwnTracks läuft' : ''}. Danach bleibt dein letzter Standort mit Zeitangabe stehen, höchstens 7 Tage.</p><p class="note">Er verschwindet, sobald du das Zeigen ausschaltest oder die Gruppe verlässt.</p>`;
@@ -294,7 +304,7 @@
   const arrow = d => `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   const flip = (g, on, t, x) => `<button class="sw" role="switch" aria-checked="${on}" data-g="${g}"><span><b>${t}</b><small>${esc(x)}</small></span><u></u></button>`;
   function share() {
-    const on = live(), until = !on ? '' : fresh() ? ', auch bei geschlossener App' : G.until === ALWAYS ? ', bis du es ausschaltest' : ', bis ' + new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' }).format(G.until) + ' Uhr';
+    const on = live(), until = !on ? '' : fresh() ? ', auch bei geschlossener App' : G.until === CAMP_END ? ', bis zum Lagerende' : G.until === ALWAYS ? ', bis du es ausschaltest' : ', bis ' + new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' }).format(G.until) + ' Uhr';
     return flip('share', on, 'Der Gruppe zeigen, wo ich bin', !on ? 'Zurzeit sieht niemand, wo du bist' : LOC.err ? 'Kein Zugriff auf den Standort' : !LOC.now ? 'Standort wird gesucht …' : `Sichtbar als ${G.name}${until}`);
   }
   // Bereich "Einstellungen": alles, was man einmal einstellt, an einem Ort
@@ -353,7 +363,7 @@ ${G ? `<h2>Profil</h2><div class="bx">${mine()}</div>` : ''}
       if (help && !G.w) { G.w = { i: b64(rnd(16)), k: b64(rnd(24)) }; last = ''; save(); }
       show(); sync();
     } else if (g === 'share') {
-      if (live()) { await hide(); LOC.card(); } else { G.id = b64(rnd(16)); /* eine noch laufende Abmeldung gilt der alten Kennung */ G.until = ALWAYS; LOC.shared = true; save(); if (LOC.on && !LOC.err) LOC.card(); else LOC.start(); }
+      if (live()) { await hide(); LOC.card(); } else { G.id = b64(rnd(16)); /* eine noch laufende Abmeldung gilt der alten Kennung */ share1(); LOC.shared = true; save(); if (LOC.on && !LOC.err) LOC.card(); else LOC.start(); }
       show(); sync();
     } else if (g === 'invite') {
       const url = `${location.origin}${location.pathname}#gruppe=${G.code}`, text = 'Zeig mir am PraiseCamp, wo du bist:';

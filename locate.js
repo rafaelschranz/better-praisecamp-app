@@ -3,6 +3,7 @@
 const GEO = { lat: 47.5640, lon: 7.6000, e: 9.13, n: -36.73, rot: -20.5 * Math.PI / 180, x: 48.3, y: 94.7, m: 3.685 };
 // Höhe der Stockwerke über dem Erdgeschoss in Metern: Raumhöhen aus den Factsheets der Messe Basel
 // (Halle 1: 9 und 7 m, Halle 2: 4 und 4 m, CCB: 5, 4,5 und 3,5 m) plus geschätzte Decken (3, 2 und 1 m), CCB 3. OG geschätzt
+const CAMP_END = Date.parse('2027-01-01T13:00:00+01:00'); // dann schaltet sich der Standort von selbst aus
 const LEVEL = { h1: { 0: 0, 1: 12, 2: 22 }, h2: { 0: 0, 1: 6, 2: 12 }, ccb: { '-1': -5.7, 0: 0, 1: 5.2, 2: 9.4, 3: 14.1 } };
 
 // Gelände bei der Messe: 256,7 m ü. M. (swisstopo), dazu das Handy in der Hand auf gut einem Meter.
@@ -169,12 +170,17 @@ let LOC;
     if (away && !LOC.shared) rest(Infinity); // im Programm braucht es den Standort nur für die Gruppe
     else if (t - spot.t > STILL) rest(t + (away ? 120000 : 60000));
   }
-  setInterval(pace, 5000);
+  setInterval(() => {
+    if (M.on && !M.after && Date.now() >= CAMP_END) return stop();
+    pace();
+    // Manche Handys hören ohne Meldung auf zu messen, vor allem nach einer Pause: dann neu anfangen
+    if (M.on && watch !== null && !nap && !M.no && !document.hidden && Date.now() - M.cb > 60000) listen(!M.fix);
+  }, 5000);
   addEventListener('view', () => { if (nap && S.view !== 'programm') wake(); });
-  document.addEventListener('visibilitychange', () => { if (!M.on) return; if (!document.hidden) wake(); else if (!M.err) rest(Infinity); });
+  document.addEventListener('visibilitychange', () => { if (!M.on) return; if (!document.hidden) { if (M.err) listen(!M.fix); else wake(); } else if (!M.err) rest(Infinity); });
   function stop() { nap = 0; spot = null; if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; reset(false); store(AUTO, '0'); showMe(null); card(); }
   function start(quiet) { // quiet: von selbst beim Öffnen, dann bleibt die Ansicht, wie sie ist
-    reset(true); nap = 0; spot = null; woke = Date.now(); M.quiet = quiet === true;
+    reset(true); M.after = Date.now() >= CAMP_END; nap = 0; spot = null; woke = Date.now(); M.quiet = quiet === true;
     if (!M.quiet) { document.body.classList.remove('big'); openUp(); }
     if (!navigator.geolocation) { M.err = 'Dein Browser gibt keinen Standort weiter.'; card(); return; }
     card();
@@ -182,12 +188,13 @@ let LOC;
   }
   function listen(first) {
     if (watch !== null) navigator.geolocation.clearWatch(watch);
+    M.cb = Date.now(); M.no = false;
     watch = navigator.geolocation.watchPosition(({ coords: c }) => {
-      M.err = ''; M.fresh = true; M.fix = { p: toPlan(c.latitude, c.longitude), acc: c.accuracy, alt: c.altitude ?? null, altAcc: c.altitudeAccuracy > 0 ? c.altitudeAccuracy : 99, floor: c.floorLevel };
+      M.cb = Date.now(); M.err = ''; M.fresh = true; M.fix = { p: toPlan(c.latitude, c.longitude), acc: c.accuracy, alt: c.altitude ?? null, altAcc: c.altitudeAccuracy > 0 ? c.altitudeAccuracy : 99, floor: c.floorLevel };
       const h = heightOf(c.altitude); if (h !== null && M.fix.altAcc <= 20) M.hs.push({ h, t: Date.now() });
       if (first) {
         first = false;
-        store(AUTO, '1');
+        store(AUTO, M.after ? '2' : '1');
         // Gemerkt für einige Stunden: Abgleich der Höhe und, falls die Höhe fehlt, der Stock
         let old = null; try { old = JSON.parse(localStorage.getItem(KEY)); } catch {}
         if (old && Math.abs(old.o) <= 40 && old.c && Date.now() - old.c < VALID) { M.off = old.o; M.cal = old.c; M.refs = old.r || {}; }
@@ -199,7 +206,9 @@ let LOC;
       } else update();
       card();
     }, e => {
-      if (e.code === 1 && M.quiet && !LOC.shared) { stop(); return; }
+      M.no = e.code === 1;
+      // Noch nie benutzt: still aus. Sonst bleibt er an und versucht es beim nächsten Öffnen wieder, aus geht er nur von Hand
+      if (e.code === 1 && M.quiet && !LOC.shared && LOC.auto !== '1') { stop(); return; }
       if (e.code === 1) M.err = '<b>Kein Zugriff auf den Standort</b> ' + (/iPhone|iPad/.test(navigator.userAgent) ? 'Einstellungen, Datenschutz & Sicherheit, Ortungsdienste, Safari-Websites: «Beim Verwenden der App» und «Genauer Standort» einschalten.' + (navigator.standalone ? ' Ist das schon so, verweigert das iPhone ihn nur der App auf dem Home-Bildschirm. Öffne dann den Einladungslink in Safari.' : '') : 'Erlaube ihn in den Einstellungen deines Browsers.');
       else if (!M.fix) M.err = 'Dein Standort ist gerade nicht verfügbar. Die App versucht es weiter.';
       card();
@@ -219,7 +228,7 @@ let LOC;
     return { g, b: hit?.b || '', f: n, x: q[0], y: q[1], a: Math.round(acc) };
   }
   // Für group.js: Zustand lesen, einschalten, nach einer Pause neu messen
-  LOC = { shared: false, start, stop, card, edit() { wake(); M.edit = true; M.quiet = false; card(); }, get b() { return M.b; }, get far() { return isFar(); }, at, plane(b, l, f) { (group[b] ||= {})[l] = f; }, learn(o) { if (M.on && !M.cal && Number.isFinite(o)) { M.off = o; M.grp = true; } }, get on() { return M.on; }, get auto() { try { return localStorage.getItem(AUTO); } catch { return null; } }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation) { M.fresh = false; nap = 0; woke = Date.now(); listen(!M.fix); } },
+  LOC = { shared: false, start, stop, card, edit() { wake(); M.edit = true; M.quiet = false; card(); }, get b() { return M.b; }, get far() { return isFar(); }, at, plane(b, l, f) { (group[b] ||= {})[l] = f; }, learn(o) { if (M.on && !M.cal && Number.isFinite(o)) { M.off = o; M.grp = true; } }, get on() { return M.on; }, get auto() { let v = null; try { v = localStorage.getItem(AUTO); } catch {} return Date.now() >= CAMP_END ? v === '2' ? '1' : '0' : v; }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation) { M.fresh = false; nap = 0; woke = Date.now(); listen(!M.fix); } },
     get now() { return M.on && M.fix && M.fresh ? (isFar() ? { far: 1 } : { b: M.b, f: M.f, x: +M.pos[0].toFixed(1), y: +M.pos[1].toFixed(1), a: Math.round(M.fix.acc), ...(own[M.b]?.[M.fix.floor] === M.f && M.f !== null && { l: M.fix.floor }), ...(M.cal && { o: +M.off.toFixed(1), k: 1 }) }) : null; } };
   $('loc').onclick = () => M.on ? stop() : start();
   $('me').onclick = e => {
