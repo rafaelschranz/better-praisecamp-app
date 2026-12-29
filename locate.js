@@ -133,7 +133,7 @@ let LOC;
       // Ohne Höhenmessung lässt sich der Stock nicht erkennen, dann stehen die Stöcke zur Wahl
       const none = !!M.b && M.f === null, late = Date.now() - M.t > 8000;
       open = M.edit || (none && late && !M.quiet);
-      o = `<p><b>${M.b ? BLD[M.b] + (none ? late ? ', Stock unbekannt' : ', Stock wird gesucht …' : `, ${M.sure ? '' : 'wohl '}${FL(M.f)}${area()}`) : 'Ausserhalb der Hallen'}</b><small>± ${Math.round(x.acc)} m, ${LOC.shared ? 'Gruppe sieht dich' : 'automatisch erkannt'}${open && M.b ? height() !== null ? `, Höhe ${metre(height())} (± ${Math.round(x.altAcc)})` : ', Höhe fehlt' : ''}${open && Number.isInteger(x.floor) ? `, Ebene ${x.floor}` : ''}</small></p>`;
+      o = `<p><b>${M.b ? BLD[M.b] + (none ? late ? ', Stock unbekannt' : ', Stock wird gesucht …' : `, ${M.sure ? '' : 'wohl '}${FL(M.f)}${area()}`) : 'Ausserhalb der Hallen'}</b><small>± ${Math.round(x.acc)} m, ${LOC.shared ? LOC.hid ? 'für die Gruppe unsichtbar' : 'Gruppe sieht dich' : 'automatisch erkannt'}${open && M.b ? height() !== null ? `, Höhe ${metre(height())} (± ${Math.round(x.altAcc)})` : ', Höhe fehlt' : ''}${open && Number.isInteger(x.floor) ? `, Ebene ${x.floor}` : ''}</small></p>`;
       const floors = () => `<div class="rw" role="group" aria-label="Stock">${Object.keys(LEVEL[M.b]).map(Number).sort((a, b) => a - b).map(f => chip('mf', f, FL(f), f === M.f && (open || M.sure))).join('')}</div>`;
       if (!open) {
         // Unsicher: gleich zum Antippen anbieten, das gleicht die Messung für die nächsten Stunden ab. Der Text öffnet die ganze Auswahl
@@ -239,7 +239,7 @@ let LOC;
     return { g, b: hit?.b || '', f: n, x: q[0], y: q[1], a: Math.round(acc) };
   }
   // Für group.js: Zustand lesen, einschalten, nach einer Pause neu messen
-  LOC = { shared: false, start, stop, again, card, edit() { wake(); M.edit = true; M.quiet = false; card(); }, get b() { return M.b; }, get far() { return isFar(); }, at, plane(b, l, f) { (group[b] ||= {})[l] = f; }, learn(o) { if (M.on && !M.cal && Number.isFinite(o)) { M.off = o; M.grp = true; } }, get on() { return M.on; }, get auto() { let v = null; try { v = localStorage.getItem(AUTO); } catch {} return Date.now() >= CAMP_END ? v === '2' ? '1' : '0' : v; }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation && !M.no) { M.fresh = false; nap = 0; woke = Date.now(); listen(!M.fix); } },
+  LOC = { shared: false, hid: false, start, stop, again, card, edit() { wake(); M.edit = true; M.quiet = false; card(); }, get b() { return M.b; }, get far() { return isFar(); }, at, plane(b, l, f) { (group[b] ||= {})[l] = f; }, learn(o) { if (M.on && !M.cal && Number.isFinite(o)) { M.off = o; M.grp = true; } }, get on() { return M.on; }, get auto() { let v = null; try { v = localStorage.getItem(AUTO); } catch {} return Date.now() >= CAMP_END ? v === '2' ? '1' : '0' : v; }, get err() { return M.err; }, renew() { if (M.on && navigator.geolocation && !M.no) { M.fresh = false; nap = 0; woke = Date.now(); listen(!M.fix); } },
     get now() { return M.on && M.fix && M.fresh ? (isFar() ? { far: 1 } : { b: M.b, f: M.f, x: +M.pos[0].toFixed(1), y: +M.pos[1].toFixed(1), a: Math.round(M.fix.acc), ...(own[M.b]?.[M.fix.floor] === M.f && M.f !== null && { l: M.fix.floor }), ...(M.cal && { o: +M.off.toFixed(1), k: 1 }) }) : null; } };
   $('loc').onclick = () => M.on ? stop() : start();
   $('me').onclick = e => {

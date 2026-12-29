@@ -54,9 +54,11 @@
       const h = PICK[d.h] ? +d.h : undefined; // selbst gewählte Farbe
       const o = d.k && Math.abs(d.o) <= 40 ? +d.o : undefined; // Abgleich der Höhe auf dem Gerät
       const af = d.af ? 1 : undefined; // erst nach dem Camp eingeschaltet
-      if (d.far) return { n, h, w, o, af, far: 1 };
+      const ni = d.ni ? 1 : undefined; // nachts unsichtbar
+      if (d.hid) return { n, h, w, o, ni, hid: 1 };
+      if (d.far) return { n, h, w, o, af, ni, far: 1 };
       if (!Number.isFinite(d.x) || !Number.isFinite(d.y) || (d.b && !(d.b in BLD))) return null;
-      return { n, h, w, o, af, l: Number.isInteger(d.l) ? d.l : undefined, b: d.b || '', f: d.b && d.f in LEVEL[d.b] ? +d.f : null, x: Math.max(-20, Math.min(130, d.x)), y: Math.max(-20, Math.min(160, d.y)), a: Math.round(+d.a) || 0 };
+      return { n, h, w, o, af, ni, l: Number.isInteger(d.l) ? d.l : undefined, b: d.b || '', f: d.b && d.f in LEVEL[d.b] ? +d.f : null, x: Math.max(-20, Math.min(130, d.x)), y: Math.max(-20, Math.min(160, d.y)), a: Math.round(+d.a) || 0 };
     } catch { return null; }
   }
 
@@ -77,8 +79,9 @@
       const w = e.d?.w, list = w && boxes.get(w.i); if (!list?.length) continue;
       // Zu ungenaue überspringen
       for (const p of await spots(w, list).catch(() => [])) {
+        if (e.d.ni && night(p.t)) continue; // auch am Morgen nicht zeigen, wo jemand in der Nacht war
         let a = null; try { a = p.t > e.t + 120000 && LOC.at(p.lat, p.lon, p.acc, e.d.b, e.d.f, p.alt, p.vac, e.d.o); } catch {} // ein einzelner Standort darf die Gruppe nicht aufhalten
-        if (a) { e.d = { n: e.d.n, h: e.d.h, w, o: e.d.o, ...a }; e.t = p.t; break; }
+        if (a) { e.d = { n: e.d.n, h: e.d.h, w, o: e.d.o, ni: e.d.ni, ...a }; e.t = p.t; break; }
       }
     }
   }
@@ -89,11 +92,16 @@
   const codeOf = s => /#gruppe=([\w-]{22})(?![\w-])/.exec(s)?.[1] || '';
   const live = () => !!G && G.until > Date.now();
   const auto = id => [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length;
+  // «Nachts unsichtbar» aus dem Ü18-Panel (night.js). ni steht im eigenen Eintrag: Die Handys der anderen blenden ihn von 22:00 bis 07:00 aus,
+  // auch wenn diese App dann zu ist oder OwnTracks weiter sendet. Ist sie offen, schickt sie in dieser Zeit statt des Orts nur hid.
+  let ni = false; const readNi = () => { try { const d = JSON.parse(localStorage.getItem('better-praisecamp-ue18')); ni = !!(d?.on && d.hide); } catch { ni = false; } }; readNi();
+  const night = t => { const m = Math.floor(t / 6e4 + 60) % 1440; return t < CAMP_END && (m >= 1320 || m < 420); }; // Schweizer Winterzeit
+  const veil = () => ni && night(Date.now() - shift);
   const color = (id, h) => PICK[h ?? auto(id)];
   const place = d => d.far ? 'nicht auf dem Gelände' : !d.b ? 'draussen bei den Hallen' : `${BLD[d.b]}, ${d.f === null ? 'Stock unbekannt' : (d.g ? 'zuletzt ' : '') + FL(d.f)}`;
   const age = t => { const n = Math.max(0, Math.floor((Date.now() - shift - t) / 6e4)); return n < 1 ? 'gerade eben' : n < 60 ? `vor ${n} Min.` : n < 1440 ? `vor ${Math.floor(n / 60)} Std.` : n < 2880 ? 'vor 1 Tag' : `vor ${Math.floor(n / 1440)} Tagen`; };
   // Wer drei Minuten lang in keiner Antwort mehr vorkommt, ist weg
-  const others = () => [...seen].filter(([id, e]) => e.d && !e.d.plan && !e.d.tp && !e.d.kg && id !== G?.id && got - e.s < 180000 && (e.d.af || Date.now() < CAMP_END)).sort((a, b) => a[1].d.n.localeCompare(b[1].d.n)); // nach dem Camp sind alle aus, auch wessen App zu ist
+  const others = () => [...seen].filter(([id, e]) => e.d && !e.d.plan && !e.d.tp && !e.d.kg && id !== G?.id && got - e.s < 180000 && (e.d.af || Date.now() < CAMP_END) && !e.d.hid && !(e.d.ni && night(Date.now() - shift))).sort((a, b) => a[1].d.n.localeCompare(b[1].d.n)); // nach dem Camp sind alle aus, auch wessen App zu ist
 
   // Name und Auswahl im Programm: ein eigener Eintrag pro Person, auch wenn sie leer ist. So sieht die Gruppe alle, auch ohne Standort
   const same = (a, b) => a.toLowerCase() === b.toLowerCase();
@@ -199,13 +207,13 @@
       if (G) {
         if (keys?.code !== G.code) keys = await derive(G.code);
         if (!got && !seen.size) await recall(keys);
-        const k = keys, me = G, id = G.id, p = live() ? LOC.now : null, t = Date.now();
+        const k = keys, me = G, id = G.id, p = !live() ? null : veil() ? { hid: 1 } : LOC.now, t = Date.now(), nn = ni;
         if (p) {
-          const o = last && JSON.parse(last), { name: n, h } = me, jump = !o || o.n !== n || o.h !== h || o.b !== p.b || o.f !== p.f || o.far !== p.far, move = !jump && !p.far && Math.hypot(o.x - p.x, o.y - p.y) * GEO.m > 10;
+          const o = last && JSON.parse(last), { name: n, h } = me, jump = !o || o.n !== n || o.h !== h || o.b !== p.b || o.f !== p.f || o.far !== p.far || o.hid !== p.hid || o.ni !== nn, move = !jump && !p.far && Math.hypot(o.x - p.x, o.y - p.y) * GEO.m > 10;
           if (jump || (move && t - sent > 20000) || t - sent > 90000) {
-            const a = await call(k.room, { i: id, k: 1, w: me.w?.i, c: await seal(k, id, { n, h, w: me.w, ...(me.af && { af: 1 }), ...p }) });
+            const a = await call(k.room, { i: id, k: 1, w: me.w?.i, c: await seal(k, id, { n, h, w: me.w, ...(me.af && { af: 1 }), ...(nn && { ni: 1 }), ...p }) });
             // Während des Sendens ausgeschaltet: gleich wieder abmelden
-            if (G !== me || G.id !== id || !live()) leave(k.room, id, me.w?.i); else { sent = t; last = JSON.stringify({ ...p, n, h }); }
+            if (G !== me || G.id !== id || !live()) leave(k.room, id, me.w?.i); else { sent = t; last = JSON.stringify({ ...p, n, h, ni: nn }); }
             await take(k, a);
           }
         }
@@ -226,6 +234,7 @@
 
   let old = '';
   function show() {
+    if (LOC.hid !== veil()) { LOC.hid = veil(); LOC.card(); }
     spread(); TREFF.update();
     const o = others(), old30 = e => Date.now() - shift - e.t > 18e5, key = JSON.stringify(o.map(([id, e]) => [id, e.d, old30(e) && age(e.t)]));
     if (key !== old) { old = key; showPals(o.filter(([, e]) => !e.d.far).map(([id, e]) => [id, e.d, old30(e) ? ' · ' + age(e.t) : '']).map(([id, d, since]) => ({ id, name: d.n + since, color: color(id, d.h), at: d.b ? (d.f === null ? BLD[d.b] : FL(d.f)) : 'draussen', b: d.b, f: d.f ?? 0, x: d.x, y: d.y }))); }
@@ -305,7 +314,7 @@
   const flip = (g, on, t, x) => `<button class="sw" role="switch" aria-checked="${on}" data-g="${g}"><span><b>${t}</b><small>${esc(x)}</small></span><u></u></button>`;
   function share() {
     const on = live(), until = !on ? '' : fresh() ? ', auch bei geschlossener App' : G.until === CAMP_END ? ', bis zum Lagerende' : G.until === ALWAYS ? ', bis du es ausschaltest' : ', bis ' + new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit' }).format(G.until) + ' Uhr';
-    return flip('share', on, 'Der Gruppe zeigen, wo ich bin', !on ? 'Zurzeit sieht niemand, wo du bist' : LOC.err ? 'Kein Zugriff auf den Standort' : !LOC.now ? 'Standort wird gesucht …' : `Sichtbar als ${G.name}${until}`);
+    return flip('share', on, 'Der Gruppe zeigen, wo ich bin', !on ? 'Zurzeit sieht niemand, wo du bist' : veil() ? 'Bis 07:00 unsichtbar, danach wieder sichtbar' : LOC.err ? 'Kein Zugriff auf den Standort' : !LOC.now ? 'Standort wird gesucht …' : `Sichtbar als ${G.name}${until}`);
   }
   // Bereich "Einstellungen": alles, was man einmal einstellt, an einem Ort
   function settings() {
@@ -396,6 +405,7 @@ ${G ? `<h2>Profil</h2><div class="bx">${mine()}</div>` : ''}
   }, 5000);
 
   // Für fotos.js
+  addEventListener('night', () => { const was = ni; readNi(); if (ni === was) return; last = ''; show(); if (G) sync(); });
   addEventListener('meets', show); addEventListener('push', () => { show(); if (G) sync(); });
   window.GROUP = { get on() { return !!G; }, get pid() { return G?.pid || ''; }, extras, members: () => plans().map(([pid, e]) => ({ pid, name: e.d.n, ps: e.d.ps })), get ready() { return got > 0; },
     post(id, d) { id ||= b64(rnd(16)); d.v = Date.now(); (G.mine ||= {})[id] = { d, s: 0 }; seen.set(id, { t: Date.now() - shift, s: Date.now(), d: { n: G.name, ...d } }); save(); sync(); return id; },

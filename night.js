@@ -8,6 +8,10 @@ const NIGHT = (() => {
   const NIGHTS = [28, 29, 30, 31], AT = 15, LOUNGE = P.find(p => p.name === 'Ü18-Lounge');
   const ASK = ['Wofür bist du heute dankbar?', 'Welcher Moment am Camp ist dir bis jetzt am meisten geblieben?', 'Was gibt dir Hoffnung, wenn es schwierig wird?', 'Welchen Rat hättest du mit 14 gebraucht?', 'Wer hat deinen Glauben am stärksten geprägt?', 'Was würdest du tun, wenn du keine Angst hättest?', 'Welche Frage würdest du Gott gerne direkt stellen?', 'Was möchtest du im neuen Jahr loslassen?', 'Was soll in einem Jahr anders sein?', 'Wann hast du zuletzt deine Meinung geändert?', 'Welches Lied beschreibt dein Jahr?', 'Was wissen die wenigsten hier über dich?', 'Worüber hast du zuletzt Tränen gelacht?', 'Welche Gewohnheit tut dir richtig gut?', 'Wofür können wir für dich beten?', 'Welche Begegnung hat dich dieses Jahr überrascht?', 'Was heisst für dich «unerschütterlich»?', 'Wann fühlst du dich am meisten zu Hause?', 'Welche kleine Sache macht dich sofort glücklich?', 'Was würdest du mit einem freien Jahr machen?'];
 
+  // Pub gleich bei der Halle, nur hier und nicht auf der Karte. Zeiten: finde-offen.ch und bajour.ch, geprüft am 29.12.2026
+  const PUB = { name: 'The Pub', to: 'Clarastrasse 56, 4058 Basel', way: 'rund 100 m neben Halle 1' };
+  const pub = n => n.day > 30 ? 'Zeiten an Silvester und Neujahr nicht bestätigt' : 'Normalerweise bis 00:00 offen';
+
   const looks = () => { root.classList.toggle('gold', !!(D.on && D.gold)); root.classList.toggle('disco', !!(D.on && D.disco)); };
   const flip = (k, t, x) => `<button class="sw" role="switch" aria-checked="${!!D[k]}" data-ue="${k}"><span><b>${t}</b><small>${esc(x)}</small></span><u></u></button>`;
   const left = m => m < 60 ? `in ${m} Min.` : `in ${Math.floor(m / 60)} Std.${m % 60 ? ` ${m % 60} Min.` : ''}`;
@@ -29,9 +33,11 @@ const NIGHT = (() => {
     return `<h2>Ü18</h2><div class="bx">${go(LOUNGE, [spotName('ccb', 3), st?.txt, gig && `${gig[1]} ${gig[3]}`].filter(Boolean).join(' · '))}
 <div class="sw"><span><b>Nachtruhe Ü18</b><small>${bed()}</small></span></div>
 ${flip('bed', 'Vor der Nachtruhe erinnern', !D.bed ? 'Meldung um 00:05' : PUSH.on ? 'Du bekommst um 00:05 eine Meldung' : 'Schalte dafür oben «Meldungen» ein')}
+${flip('hide', 'Nachts unsichtbar', 'Die Gruppe sieht von 22:00 bis 07:00 nicht, wo du bist')}
 ${flip('gold', 'Nachtlook', 'Schwarz und Gold statt Grün')}
 ${flip('disco', 'Disco', 'Bunte Lichter auf der Karte, braucht mehr Akku')}</div>
 <h2>Heute nach 22 Uhr offen</h2><div class="bx">${l.length ? l.map(([p, h]) => go(p, `${min(h[1]) > n.m ? h[1] + ' ' : ''}bis ${h[2] === '24:00' ? '00:00' : h[2]} · ${Z[p.z].b === 'um' ? 'Umgebung' : spotName(Z[p.z].b, Z[p.z].f)}`)).join('') : '<p class="tx">Heute ist nichts mehr offen.</p>'}</div>
+<h2>Pub bei der Halle</h2><div class="bx"><a class="sw" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${encodeURIComponent(PUB.name + ', ' + PUB.to)}" target="_blank" rel="noopener noreferrer"><span><b>${PUB.name}</b><small>Clarastrasse 56 · ${PUB.way}<br>${pub(n)}</small></span></a></div>
 <h2>Frage für die Runde</h2><div class="bx"><p class="ueq" role="status">${ASK[q]}</p><div class="bts"><button class="bt" data-ue="ask">Nächste Frage</button></div></div>
 <div class="bts"><button class="bt q" data-ue="off">Ü18 wieder verstecken</button></div>`;
   }
