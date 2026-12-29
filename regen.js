@@ -2,21 +2,29 @@
 // Das Bild liegt nie in diesem Repo. Es kommt vom Handy und liegt verschlüsselt in einem eigenen Raum der Gruppe (window.GROUP.heads),
 // den die App nur öffnet, wenn es regnet. Ein Kopf ist ein kleines JPEG (j) und dazu der Umriss (r): 72 Abstände von der Mitte.
 const RAIN = (() => {
-  const KEY = 'better-praisecamp-kopf', DONE = 'better-praisecamp-regen', N = 72, SIZE = 144, SECONDS = 9;
+  const KEY = 'better-praisecamp-kopf', DONE = 'better-praisecamp-regen', N = 72, SIZE = 144, SECONDS = 9, CALL = ['Time Has Come', 'Nour shall come down on YOU'];
   const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const ok = h => !!h && /^[\w-]{22}$/.test(h.k) && /^[A-Za-z0-9+/=]{100,7000}$/.test(h.j) && Array.isArray(h.r) && h.r.length === N && h.r.every(x => Number.isFinite(x) && x >= 0 && x <= 100);
   const told = () => dispatchEvent(new Event('regen')), done = new Set(get(DONE) || []);
-  let own = get(KEY), pic = null, text = '', until = 0, busy = false, wet = false; if (!ok(own)) own = null;
+  let own = get(KEY), pic = null, text = '', until = 0, busy = false, wet = false; if (!ok(own) || !own.s) own = null; // s: selbst gewählt
   const load = src => new Promise((yes, no) => { const i = new Image(); i.onload = () => yes(i); i.onerror = no; i.src = src; });
   const sheet = n => { const c = document.createElement('canvas'); c.width = c.height = n; return c; };
 
-  // Aus einem Foto: Ist der Hintergrund durchsichtig, gilt der Umriss, sonst ein Oval in der Mitte
+  // Das iPhone macht beim Sichern aus durchsichtig oft schwarz. Ist der Rand rundum einfarbig, gilt er darum als Hintergrund
+  function plain(d, M, [l, t, r, b]) {
+    const at = (i, j) => (j * M + i) * 4, c = [0, 1, 2].map(k => d[at(l, t) + k]), like = p => d[p + 3] > 128 && Math.abs(d[p] - c[0]) + Math.abs(d[p + 1] - c[1]) + Math.abs(d[p + 2] - c[2]) < 24;
+    const edge = []; for (let i = l; i <= r; i++) edge.push([i, t], [i, b]); for (let j = t; j <= b; j++) edge.push([l, j], [r, j]);
+    if (edge.filter(([i, j]) => like(at(i, j))).length < edge.length * .85) return;
+    while (edge.length) { const [i, j] = edge.pop(); if (i < 0 || j < 0 || i >= M || j >= M) continue; const p = at(i, j); if (!like(p)) continue; d[p + 3] = 0; edge.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); }
+  }
+  // Aus einem Foto: Ist der Hintergrund durchsichtig oder einfarbig, gilt der Umriss, sonst ein Oval in der Mitte
   async function cut(file) {
     const url = URL.createObjectURL(file); let img; try { img = await load(url); } finally { URL.revokeObjectURL(url); }
     const M = 288, a = sheet(M), x = a.getContext('2d', { willReadFrequently: true }), w = img.naturalWidth, h = img.naturalHeight, small = M / Math.max(w, h);
     x.drawImage(img, (M - w * small) / 2, (M - h * small) / 2, w * small, h * small);
     const d = x.getImageData(0, 0, M, M).data, full = (i, j) => i >= 0 && j >= 0 && i < M && j < M && d[(j * M + i) * 4 + 3] > 128;
-    const ix = Math.round((M - w * small) / 2) + 3, iy = Math.round((M - h * small) / 2) + 3, clear = [[ix, iy], [M - ix, iy], [ix, M - iy], [M - ix, M - iy]].filter(([i, j]) => !full(i, j)).length > 2;
+    const ix = Math.round((M - w * small) / 2) + 3, iy = Math.round((M - h * small) / 2) + 3; plain(d, M, [ix, iy, M - 1 - ix, M - 1 - iy]);
+    const clear = [[ix, iy], [M - ix, iy], [ix, M - iy], [M - ix, M - iy]].filter(([i, j]) => !full(i, j)).length > 2;
     let cx = w / 2, cy = h / 2, half = Math.min(w, h) / 2, r;
     if (clear) {
       let l = M, t = M, R = 0, b = 0; for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) if (full(i, j)) { l = Math.min(l, i); R = Math.max(R, i); t = Math.min(t, j); b = Math.max(b, j); }
@@ -40,7 +48,7 @@ const RAIN = (() => {
   async function pour(head, who) { // es regnet
     const face = await build(head); if (wet) return; wet = true;
     const box = document.createElement('div'), c = document.createElement('canvas'), b = document.createElement('button'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-    box.id = 'rain'; b.type = 'button'; b.textContent = who ? `${who} lässt es regnen` : 'Let it rain'; b.setAttribute('aria-label', b.textContent + ', beenden'); box.append(c, b); document.body.append(box);
+    box.id = 'rain'; b.type = 'button'; b.innerHTML = `<b>${CALL[0]}</b><span>${CALL[1]}</span>${who ? `<small>von ${esc(who)}</small>` : ''}`; b.setAttribute('aria-label', CALL.join('. ') + (who ? `, von ${who}` : '') + '. Beenden'); box.append(c, b); document.body.append(box);
     const D = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight, x = c.getContext('2d'); c.width = W * D; c.height = H * D;
     const drops = Array.from({ length: Math.round(Math.min(60, 26 + W / 30)) }, (_, i) => { const s = 44 + Math.random() * 62; return { s, x: Math.random() * W, at: i < 3 ? i * .15 : Math.random() * (SECONDS - 3), v: H * (.3 + s / 300 + Math.random() * .15), a: Math.random() * 6.3, t: (Math.random() - .5) * 4, w: Math.random() * 6.3 }; }).sort((p, q) => p.s - q.s);
     await new Promise(end => {
@@ -71,10 +79,14 @@ const RAIN = (() => {
   }
   addEventListener('gruppe', check);
 
-  // Hat jemand in der Gruppe schon einen Kopf gewählt, dürfen ihn alle benutzen
+  // Ohne eigene Wahl gilt der Kopf, der für die Gruppe in Immich liegt (api/album.js), sonst einer, den schon jemand gewählt hat
   let asked = 0;
   async function borrow() {
     if (own || !window.GROUP?.on || Date.now() - asked < 60000) return; asked = Date.now();
+    try {
+      const r = await fetch('api/album', { method: 'POST', body: JSON.stringify({ r: await window.GROUP.room(), id: await window.GROUP.albumId(), kopf: 1 }), signal: AbortSignal.timeout?.(25000) });
+      if (r.ok) { const h = await cut(await r.blob()); if (!own) { own = h; await show(); told(); } return; }
+    } catch {}
     try { const h = (await window.GROUP.heads()).find(ok); if (h && !own) { own = h; await show(); told(); } } catch {}
   }
   const show = async () => { pic = own ? (await build(own)).toDataURL() : null; };
@@ -82,7 +94,7 @@ const RAIN = (() => {
   const input = document.createElement('input'); input.type = 'file'; input.accept = 'image/*'; input.hidden = true; document.body.append(input);
   input.addEventListener('change', async () => {
     const f = input.files[0]; input.value = ''; if (!f) return;
-    try { own = await cut(f); put(KEY, own); await show(); say('Kopf gespeichert', 3); } catch { say('Dieses Bild geht nicht, versuche ein anderes'); }
+    try { own = { ...await cut(f), s: 1 }; put(KEY, own); await show(); say('Kopf gespeichert', 3); } catch { say('Dieses Bild geht nicht, versuche ein anderes'); }
   });
   let last = 0;
   async function send(list, name) {
@@ -93,7 +105,7 @@ const RAIN = (() => {
       if (!(await window.GROUP.heads()).some(h => h.k === own.k)) await window.GROUP.addHead(own);
       window.GROUP.rain(own.k, list.map(m => m.pid)); say(`Unterwegs zu ${name}. Es regnet, sobald dort die App offen ist.`, 12);
       const h = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Zurich', hour: '2-digit', hourCycle: 'h23' }).format(); // nachts weckt es niemanden
-      if (h >= 7 && h < 22) PUSH.tell(list.map(m => m.ps).filter(Boolean), { t: 'Let it rain', b: `${window.GROUP.name} lässt es bei dir regnen. Öffne die App.`, g: 'regen', u: '#karte' }, 1800);
+      if (h >= 7 && h < 22) PUSH.tell(list.map(m => m.ps).filter(Boolean), { t: CALL[0], b: `${CALL[1]}. Öffne die App.`, g: 'regen', u: '#karte' }, 1800);
     } catch { last = 0; say('Das hat nicht geklappt. Versuche es nochmals.'); }
   }
   show().then(told, () => { own = null; });

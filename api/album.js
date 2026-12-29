@@ -2,6 +2,7 @@
 //   { r, id, name }  Link zum eigenen Album der Gruppe, beim ersten Mal wird es angelegt
 //   { …, in }        Album einer Kleingruppe, in ist die id der Gruppe. Unteralben kennt Immich nicht, darum steht der
 //                    Pfad im Namen: "PraiseCamp 26 / Gruppe von Rafi / Mädels"
+//   { r, id, kopf: 1 }  Bild für «Let it rain»: das neuste Foto im Album mit der Beschreibung "Praisecamp-App kopf <id>", sonst 404
 // Die id ist ein Hash des Gruppencodes, nur Mitglieder kennen sie. Sie steht in der Beschreibung des Albums,
 // darum bekommt dieselbe Gruppe immer wieder dasselbe Album.
 import { getCache } from '@vercel/functions';
@@ -22,6 +23,16 @@ export async function POST(req) {
   let d; try { const s = await req.text(); d = s.length < 600 && JSON.parse(s); } catch {}
   if (!/^[0-9a-f]{64}$/.test(d?.r)) return json({ error: 'input' }, 400);
   const group = await getCache().get('group:' + d.r); if (!group || !Object.keys(group).length) return json({ error: 'group' }, 404);
+  if (d.kopf === 1) {
+    if (!/^[0-9a-f]{32}$/.test(d.id)) return json({ error: 'input' }, 400);
+    try {
+      const { album } = await find('kopf ' + d.id); if (!album) return json({ error: 'kein' }, 404);
+      const a = (await immich('albums/' + album.id)).assets.filter(a => a.type === 'IMAGE').sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0]; if (!a) return json({ error: 'kein' }, 404);
+      const get = p => fetch(`${HOST}/api/assets/${a.id}/${p}`, { headers: { 'x-api-key': process.env.IMMICH_KEY }, signal: AbortSignal.timeout(10000) });
+      let r = await get('original'); if (!/^image\/(png|jpeg|webp)/.test(r.headers.get('content-type')) || +r.headers.get('content-length') > 4e6) r = await get('thumbnail?size=preview'); if (!r.ok) throw new Error('kopf ' + r.status);
+      return new Response(await r.arrayBuffer(), { headers: { 'Content-Type': r.headers.get('content-type'), 'Cache-Control': 'no-store' } });
+    } catch (e) { console.error('Immich:', e.message); return json({ error: 'immich' }, 502); }
+  }
   const name = String(d.name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
   if (!/^[0-9a-f]{32}$/.test(d.id) || !name || (d.in !== undefined && !/^[0-9a-f]{32}$/.test(d.in))) return json({ error: 'input' }, 400);
   if (!process.env.IMMICH_KEY) return json({ error: 'key' }, 503);
