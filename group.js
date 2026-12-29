@@ -48,6 +48,7 @@
       const n = String(d.n || '').trim().slice(0, 20); if (!n) return null;
       const text = (s, l) => String(s || '').trim().slice(0, l);
       if (Number.isFinite(d.tp?.at)) { const m = d.tp, own = m.b in BLD && [m.x, m.y].every(Number.isFinite); return P.some(p => p.slug === m.z) || own ? { n, tp: { at: m.at, t: text(m.t, 30), z: P.some(p => p.slug === m.z) ? m.z : '', g: text(m.g, 22), o: text(m.o, 60), ...(Array.isArray(m.m) && { m: m.m.slice(0, 40).map(x => [text(x?.[0], 8), text(x?.[1], 20)]).filter(x => x[1]) }), ...((m.p === 1 || m.p === 2) && { p: m.p }), ...((m.q === 'p' || m.q === 'o') && { q: m.q }), ...(/^t[\w-]{10,12}$/.test(m.u) && { u: m.u }), ...(Array.isArray(m.r) && { r: [...new Set(m.r)].filter(d => Number.isInteger(d) && d > 26 && d < 33).sort() }), ...(own && { b: m.b, f: m.f in LEVEL[m.b] ? +m.f : null, x: +m.x, y: +m.y }) } } : null; } // Treffpunkt
+      if (d.rn) return /^[\w-]{22}$/.test(d.rn.k) && Array.isArray(d.rn.to) ? { n, rn: { k: d.rn.k, to: d.rn.to.slice(0, 60).map(x => text(x, 22)) } } : null; // Kopfregen (regen.js)
       if (d.kg) return text(d.kg.name, 20) && Array.isArray(d.kg.m) ? { n, kg: { name: text(d.kg.name, 20), m: d.kg.m.slice(0, 40).map(m => [text(m?.[0], 8), text(m?.[1], 20)]).filter(m => m[1]) } } : null; // Kleingruppe
       if (typeof d.p === 'string') return { n, h: PICK[d.h] ? +d.h : 0, m: String(d.m || ''), plan: new Set(d.p.split('.').slice(0, 80)), al: album(d.al), gl: album(d.gl), ps: Array.isArray(d.ps) && d.ps.length === 3 && d.ps.every(x => typeof x === 'string' && x.length < 700) && /^https:/.test(d.ps[0]) ? d.ps : null }; // Auswahl im Programm, Links zum Camp-Album (al) und zum Album der Gruppe (gl), Adresse für Meldungen (ps)
       const w = /^[\w-]{22}$/.test(d.w?.i) && /^[\w-]{32}$/.test(d.w?.k) ? { i: d.w.i, k: d.w.k } : undefined;
@@ -101,7 +102,7 @@
   const place = d => d.far ? 'nicht auf dem Gelände' : !d.b ? 'draussen bei den Hallen' : `${BLD[d.b]}, ${d.f === null ? 'Stock unbekannt' : (d.g ? 'zuletzt ' : '') + FL(d.f)}`;
   const age = t => { const n = Math.max(0, Math.floor((Date.now() - shift - t) / 6e4)); return n < 1 ? 'gerade eben' : n < 60 ? `vor ${n} Min.` : n < 1440 ? `vor ${Math.floor(n / 60)} Std.` : n < 2880 ? 'vor 1 Tag' : `vor ${Math.floor(n / 1440)} Tagen`; };
   // Wer drei Minuten lang in keiner Antwort mehr vorkommt, ist weg
-  const others = () => [...seen].filter(([id, e]) => e.d && !e.d.plan && !e.d.tp && !e.d.kg && id !== G?.id && got - e.s < 180000 && (e.d.af || Date.now() < CAMP_END) && !e.d.hid && !(e.d.ni && night(Date.now() - shift))).sort((a, b) => a[1].d.n.localeCompare(b[1].d.n)); // nach dem Camp sind alle aus, auch wessen App zu ist
+  const others = () => [...seen].filter(([id, e]) => e.d && !e.d.plan && !e.d.tp && !e.d.kg && !e.d.rn && id !== G?.id && got - e.s < 180000 && (e.d.af || Date.now() < CAMP_END) && !e.d.hid && !(e.d.ni && night(Date.now() - shift))).sort((a, b) => a[1].d.n.localeCompare(b[1].d.n)); // nach dem Camp sind alle aus, auch wessen App zu ist
 
   // Name und Auswahl im Programm: ein eigener Eintrag pro Person, auch wenn sie leer ist. So sieht die Gruppe alle, auch ohne Standort
   const same = (a, b) => a.toLowerCase() === b.toLowerCase();
@@ -119,16 +120,25 @@
 
   // Treffpunkte und Kleingruppen (treff.js): je ein eigener Eintrag. Eigene bleiben auf dem Gerät, bis sie sicher
   // angekommen sind, und gehen nochmals hinaus, wenn der Speicher sie verliert
-  const gone = new Set(), extras = () => [...seen].filter(([id, e]) => (e.d?.tp || e.d?.kg) && !gone.has(id) && (G?.mine?.[id] || got - e.s < 180000)).map(([id, e]) => ({ id, n: e.d.n, own: !!G?.mine?.[id], tp: e.d.tp, kg: e.d.kg }));
+  const WET = 18e5, gone = new Set(), extras = () => [...seen].filter(([id, e]) => (e.d?.tp || e.d?.kg) && !gone.has(id) && (G?.mine?.[id] || got - e.s < 180000)).map(([id, e]) => ({ id, n: e.d.n, own: !!G?.mine?.[id], tp: e.d.tp, kg: e.d.kg }));
   async function sendExtras(k) {
     const g = G; for (const [id, o] of Object.entries(g.mine || {})) {
       if (o.d.tp && TREFF.end(o.d.tp) < Date.now() - 108e5) { delete g.mine[id]; seen.delete(id); leave(k.room, id); continue; }
+      if (o.d.rn && Date.now() - o.d.v > WET) { delete g.mine[id]; seen.delete(id); leave(k.room, id); continue; }
       if (o.s) continue;
       const v = o.d.v, a = await call(k.room, { i: id, k: 1, c: await seal(k, id, { n: g.name, ...o.d }) }); if (G !== g) { leave(k.room, id); return; }
       if (g.mine[id] && g.mine[id].d.v === v) Object.assign(g.mine[id], { s: 1, a: Date.now() }); save(); await take(k, a); if (G !== g) return;
     }
   }
   const quit = room => { for (const id of Object.keys(G?.mine || {})) leave(room, id); };
+
+  // Köpfe für den Regen: eigener Raum mit demselben Schlüssel, damit die Bilder nicht bei jedem Abgleich mitkommen. Neuster zuerst
+  const attic = async () => { const k = await derive(G.code); return { key: k.key, room: [...new Uint8Array(await crypto.subtle.digest('SHA-256', utf('kopf:' + G.code)))].map(x => x.toString(16).padStart(2, '0')).join('') }; };
+  async function heads() {
+    const k = await attic(), a = await call(k.room), list = await Promise.all(a.m.filter(e => e[2]).sort((x, y) => y[1] - x[1]).map(async ([id, , c]) => { try { const u = raw(c), d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.slice(0, 12), additionalData: utf(id) }, k.key, u.slice(12)))); return { k: id, j: d.j, r: d.r }; } catch { return null; } }));
+    return list.filter(Boolean);
+  }
+  async function addHead(h) { const k = await attic(); await call(k.room, { i: h.k, k: 1, c: await seal(k, h.k, { j: h.j, r: h.r }) }); }
 
   async function call(room, body) {
     // In vollen Hallen hängen Anfragen manchmal, nach zwölf Sekunden lieber neu versuchen
@@ -240,6 +250,7 @@
     if (key !== old) { old = key; showPals(o.filter(([, e]) => !e.d.far).map(([id, e]) => [id, e.d, old30(e) ? ' · ' + age(e.t) : '']).map(([id, d, since]) => ({ id, name: d.n + since, color: color(id, d.h), at: d.b ? (d.f === null ? BLD[d.b] : FL(d.f)) : 'draussen', b: d.b, f: d.f ?? 0, x: d.x, y: d.y }))); }
     if (S.pals && !S.sel) fill($('pan'), $('pan'), people);
     if (S.view === 'einstellungen') fill($('sp'), $('set'), settings);
+    dispatchEvent(new Event('gruppe'));
   }
   // Nur neu zeichnen, wenn sich etwas geändert hat und niemand gerade tippt
   function fill(box, scroll, make) {
@@ -407,7 +418,8 @@ ${G ? `<h2>Profil</h2><div class="bx">${mine()}</div>` : ''}
   // Für fotos.js
   addEventListener('night', () => { const was = ni; readNi(); if (ni === was) return; last = ''; show(); if (G) sync(); });
   addEventListener('meets', show); addEventListener('push', () => { show(); if (G) sync(); });
-  window.GROUP = { get on() { return !!G; }, get pid() { return G?.pid || ''; }, extras, members: () => plans().map(([pid, e]) => ({ pid, name: e.d.n, ps: e.d.ps })), get ready() { return got > 0; },
+  window.GROUP = { heads, addHead, rain(k, to) { return this.post('', { rn: { k, to } }); }, get rains() { return [...seen].filter(([, e]) => e.d?.rn && Date.now() - shift - e.t < WET).map(([id, e]) => ({ id, n: e.d.n, own: !!G?.mine?.[id], ...e.d.rn })); },
+    get on() { return !!G; }, get pid() { return G?.pid || ''; }, extras, members: () => plans().map(([pid, e]) => ({ pid, name: e.d.n, ps: e.d.ps })), get ready() { return got > 0; },
     post(id, d) { id ||= b64(rnd(16)); d.v = Date.now(); (G.mine ||= {})[id] = { d, s: 0 }; seen.set(id, { t: Date.now() - shift, s: Date.now(), d: { n: G.name, ...d } }); save(); sync(); return id; },
     async drop(id) { gone.add(id); if (G.mine) delete G.mine[id]; seen.delete(id); save(); leave((await derive(G.code)).room, id); sync(); }, get name() { return G?.name || ''; }, get boss() { return !!G && boss(); }, album: w => G?.[w] || null,
     setAlbum(w, l) { if (!G) return; G[w] = [l, Date.now()]; save(); sync(); },

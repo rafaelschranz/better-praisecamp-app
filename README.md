@@ -92,6 +92,7 @@ Danach http://localhost:8000 öffnen. Die Gruppen brauchen zusätzlich die Funkt
 | `locate.js` | Standort, Lage und Höhen der Hallen |
 | `group.js` | Gruppe, Verschlüsselung und Abgleich |
 | `fotos.js` | Fotoalbum: Upload, Raster und Grossansicht (Immich 2.7) |
+| `regen.js` | «Let it rain» im Ü18-Panel. Das Bild kommt vom Handy und liegt verschlüsselt in der Gruppe, nie im Repo |
 | `api/group.js` | Zwischenspeicher für die Gruppen (Vercel Function) |
 | `api/album.js` | Links zu den Fotoalben, legt Gruppenalben in Immich an |
 | `countdown.js` | Countdown, Programmliste und Notizen |

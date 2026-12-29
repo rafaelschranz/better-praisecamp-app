@@ -30,5 +30,16 @@
       "source": "/immich/:path(shared-links/me|timeline/buckets|timeline/bucket|assets)",
       "destination": "https://immich.wnw.li/api/:path"
     }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    }
   ]
 }

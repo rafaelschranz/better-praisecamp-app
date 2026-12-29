@@ -36,6 +36,7 @@ ${flip('bed', 'Vor der Nachtruhe erinnern', !D.bed ? 'Meldung um 00:05' : PUSH.o
 ${flip('hide', 'Nachts unsichtbar', 'Die Gruppe sieht von 22:00 bis 07:00 nicht, wo du bist')}
 ${flip('gold', 'Nachtlook', 'Schwarz und Gold statt Grün')}
 ${flip('disco', 'Disco', 'Bunte Lichter auf der Karte, braucht mehr Akku')}</div>
+${RAIN.html()}
 <h2>Heute nach 22 Uhr offen</h2><div class="bx">${l.length ? l.map(([p, h]) => go(p, `${min(h[1]) > n.m ? h[1] + ' ' : ''}bis ${h[2] === '24:00' ? '00:00' : h[2]} · ${Z[p.z].b === 'um' ? 'Umgebung' : spotName(Z[p.z].b, Z[p.z].f)}`)).join('') : '<p class="tx">Heute ist nichts mehr offen.</p>'}</div>
 <h2>Pub bei der Halle</h2><div class="bx"><a class="sw" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${encodeURIComponent(PUB.name + ', ' + PUB.to)}" target="_blank" rel="noopener noreferrer"><span><b>${PUB.name}</b><small>Clarastrasse 56 · ${PUB.way}<br>${pub(n)}</small></span></a></div>
 <h2>Frage für die Runde</h2><div class="bx"><p class="ueq" role="status">${ASK[q]}</p><div class="bts"><button class="bt" data-ue="ask">Nächste Frage</button></div></div>
@@ -54,6 +55,7 @@ ${flip('disco', 'Disco', 'Bunte Lichter auf der Karte, braucht mehr Akku')}</div
   });
   box.addEventListener('click', e => {
     const b = e.target.closest('[data-ue]'), k = b?.dataset.ue; if (!k) return;
+    if (k === 'kopf') return RAIN.pick(); if (k === 'nass') return RAIN.test(); if (k.startsWith('regen:')) return RAIN.send(k.slice(6));
     if (k === 'go') return select(P.find(p => p.slug === b.dataset.to));
     if (k === 'ask') q = (q + 1 + Math.floor(Math.random() * (ASK.length - 1))) % ASK.length;
     else if (k === 'yes' || k === 'no') { asking = false; if (k === 'yes') D.on = 1; else hint = 'Kein Problem, bis dann.'; }
@@ -62,7 +64,7 @@ ${flip('disco', 'Disco', 'Bunte Lichter auf der Karte, braucht mehr Akku')}</div
     if (k !== 'ask') { save(); looks(); dispatchEvent(new Event('night')); }
     draw(); if (k === 'yes') show();
   });
-  for (const e of ['view', 'push']) addEventListener(e, () => { if (e === 'view' && S.view !== 'einstellungen') { asking = false; hint = ''; } draw(); });
+  for (const e of ['view', 'push', 'regen']) addEventListener(e, () => { if (e === 'view' && S.view !== 'einstellungen') { asking = false; hint = ''; } draw(); });
   setInterval(() => { if (!document.hidden) draw(); }, 20000);
   looks(); draw();
   // Für push.js: im gleichen Format wie die gewählten Angebote
