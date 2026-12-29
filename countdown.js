@@ -37,13 +37,14 @@
     e.d = e.s.startsWith('2027') ? 32 : +e.s.slice(8, 10);
     const kind = { Plenum: 'Plenum:', 'PraiseCamp Opener': 'Opener:', "SPEAKER'S HEART": 'Speaker’s Heart' }[e.t], x = e.x = kind && EVENTS.find(x => x[0] === e.d && x[1] === e.s.slice(11) && x[3].startsWith(kind));
     e.th = x?.[3].includes(': ') ? x[3].split(': ').slice(1).join(': ').split(', danach')[0] : ''; e.who = x ? INFO.names(x) : '';
+    if (e.at?.slug === 'mahlzeiten') { e.mn = menuList(e.d, e.s.slice(11)); e.th = MENU[`${e.d}|${e.s.slice(11)}`]?.t || ''; }
     // Am 31.12. folgt auf das Plenum das Silvester-Plenum
     if (e.t === 'Plenum' && e.d === 31) { e.who = e.who.replace(', Geru Furrer', ''); e.x = [...x.slice(0, 5), e.who]; }
     if (e.t.startsWith('Silvester')) { e.th = 'Silvester-Plenum'; e.who = 'Geru Furrer'; e.x = [e.d, '', '', 'Plenum', 'plenum', e.who]; }
     // Das Konzert in der Ü18-Lounge steht auch einzeln im Programm. Beides ist eine Auswahl
     if (e.t === 'Ü18 Lounge') { const c = EVENTS.filter(x => x[4] === 'sf' && x[3].startsWith('Konzert') && dayOf(at(`${x[0] === 32 ? '2027-01-01' : '2026-12-' + x[0]}T${x[1]}`)) === dayOf(e.a)); e.th = c.map(x => `${x[3]}, ${x[1]}`).join(''); if (c[0]) e.pick = PLAN.same(e.pick, PLAN.id(c[0][0], c[0][1], c[0][3])); }
   }
-  const about = e => e.x ? INFO.of(e.x) : INFO.point(e.d, name(e).replace('Gruppenleiter', 'Gruppenleitende'));
+  const about = e => e.x ? INFO.of(e.x) : INFO.point(e.d, name(e).replace('Gruppenleiter', 'Gruppenleitende')) + (e.mn ? e.mn + MENU_NOTE : '');
   const PIN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.500-7-11.500a7 7 0 0 1 14 0C19 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>';
   const site = p => spotName(Z[p.z].b, Z[p.z].f);
   const key = x => PLAN.id(x[0], x[1], x[3]);

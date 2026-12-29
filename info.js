@@ -207,3 +207,13 @@ const INFO = (() => {
     point: (day, t) => body('', text(day, t)[1], '')
   };
 })();
+
+// Menü nach dem Plan der Küche, abgelesen am 29.12.2026. Schlüssel: Tag|Beginn. t: kurz fürs Programm, m: Gerichte
+const MENU = {
+  '30|11:45': { t: 'Spaghetti mit Tomatensauce', m: ['Spaghetti, auch als rote Linsenpasta', 'Tomatensauce und geriebener Käse', 'Mischsalat', 'Apfel'] },
+  '30|17:15': { t: 'Schweinsgeschnetzeltes oder Linsen-Dal', m: ['Schweinsgeschnetzeltes oder Linsen-Dal', 'Kartoffel-Gnocchi', 'Mischgemüse'] },
+  '31|11:45': { t: 'Chili con Carne oder Chili non Carne', m: ['Chili con Carne vom Rind oder Chili non Carne', 'Gschwellti', 'Nacho-Chips', 'Saurer Halbrahm'] },
+  '31|17:15': { t: 'Zitronen-Pouletbrust oder Quornwürfel', m: ['Zitronen-Pouletbrust oder Quornwürfel mit Rahmbratensauce', 'Gebratene Eierspätzli', 'Rüebli', 'Donuts, später am Abend in der Kleingruppenzeit'] }
+};
+const menuList = (d, a) => MENU[`${d}|${a}`] ? `<ul class="mn">${MENU[`${d}|${a}`].m.map(x => `<li>${x}</li>`).join('')}</ul>` : '';
+const MENU_NOTE = '<p class="note">Nach dem Menüplan der Küche, Änderungen sind möglich. Allergene stehen nicht darauf, frag bei der Essensausgabe.</p>';

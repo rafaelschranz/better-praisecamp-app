@@ -2,8 +2,8 @@
 // Der Speicher springt nur ein, wenn das Netz fehlt oder länger als 2,5 Sekunden braucht.
 // Die Skripte tragen eine Prüfsumme (?v=…, siehe stamp.mjs). Seite und Skripte werden nur zusammen gespeichert,
 // so passen sie immer zueinander. VERSION sorgt dafür, dass der Browser jede neue Seite bemerkt.
-const CACHE = 'better-praisecamp-files', WAIT = 2500, VERSION = 'f407e1dd83';
-const FILES = ['./', 'info.js?v=b6aff644f3', 'data.js?v=5a59e23262', 'app.js?v=3ba0cbc788', 'locate.js?v=c9dc7bc199', 'events.js?v=c5088c3637', 'plan.js?v=4f8c4c555c', 'push.js?v=3b1bc9c3e8', 'treff.js?v=c3ffaeeb66', 'countdown.js?v=092fb21758', 'group.js?v=8661f056d8', 'fotos.js?v=e73997343a', 'regen.js?v=573edd3579', 'night.js?v=ffa8587f27', 'lib/nacl-fast.min.js', 'manifest.webmanifest', 'icons/192.png'];
+const CACHE = 'better-praisecamp-files', WAIT = 2500, VERSION = 'a7545e4a64';
+const FILES = ['./', 'info.js?v=dd92e975da', 'data.js?v=5a59e23262', 'app.js?v=f1045500d9', 'locate.js?v=c9dc7bc199', 'events.js?v=c5088c3637', 'plan.js?v=4f8c4c555c', 'push.js?v=3b1bc9c3e8', 'treff.js?v=c3ffaeeb66', 'countdown.js?v=0d4c83ba19', 'group.js?v=8661f056d8', 'fotos.js?v=e73997343a', 'regen.js?v=573edd3579', 'night.js?v=ffa8587f27', 'lib/nacl-fast.min.js', 'manifest.webmanifest', 'icons/192.png'];
 const LIBS = ['https://cdnjs.cloudflare.com', 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
 // Während ein Deployment anläuft, kann ein Server zur neuen Adresse (?v=…) noch die alte Datei liefern. Darum gilt ein
