@@ -55,6 +55,14 @@
     const r = await fetch('api/album', { method: 'POST', body: JSON.stringify({ r: await GROUP.room(), ...d }), signal: AbortSignal.timeout?.(25000) }), l = r.ok && (await r.json()).link;
     return LINK.test(l) ? l : '';
   }
+  // Album heisst wie die Gruppe. Jedes Handy meldet einen neuen Namen einmal, der Server ändert nur, was noch anders heisst
+  const TITLE = 'better-praisecamp-albumname'; let naming = 0;
+  async function rename() {
+    const t = GROUP.title; if (!t || !GROUP.ready || !link0('gl') || Date.now() - naming < 30000) return;
+    const id = await GROUP.albumId(), mark = id + t; if (localStorage.getItem(TITLE) === mark || GROUP.title !== t) return; naming = Date.now();
+    try { const r = await fetch('api/album', { method: 'POST', body: JSON.stringify({ r: await GROUP.room(), id, name: t, neu: 1 }), signal: AbortSignal.timeout?.(25000) }); if (r.ok) { localStorage.setItem(TITLE, mark); naming = 0; } } catch {}
+  }
+  addEventListener('gruppe', () => { rename().catch(() => {}); });
   async function make(again) {
     const t = tab, sub = TREFF.mySubs().find(s => s.id === t);
     if (!GROUP.on || making || (link0('gl') && !(sub && !kg[t])) || (!again && Date.now() - tried < 60000)) return;
@@ -156,8 +164,8 @@
     seg.hidden = !subs.length; seg.classList.toggle('many', subs.length > 1); set(seg, [['gruppe', esc(GROUP.title) || 'Deine Gruppe'], ...subs.map(s => [s.id, esc(s.name)])].map(([k, t]) => `<button data-t="${k}" aria-pressed="${tab === k}">${t}</button>`).join(''));
     if (!GROUP.on) { box.dataset.m = ''; set(box, `<div class="fo0"><div class="foi">${CAM}</div><h2 class="ti">Fotos deiner Gruppe</h2><p class="tx">Tritt zuerst einer Gruppe bei oder erstelle eine. Dann bekommt ihr ein eigenes Album.</p><button class="bt" data-f="join">Zur Gruppe</button></div>`); return; }
     if (!cur) { box.dataset.m = ''; set(box, `<div class="fo0"><div class="foi">${CAM}</div><h2 class="ti">Album für ${tab === 'gruppe' ? 'deine Gruppe' : esc(subs.find(s => s.id === tab)?.name || '')}</h2><p class="tx" role="status">${making ? 'Das Album wird angelegt …' : 'Das Album entsteht von selbst, sobald der Album-Server antwortet.'}</p>${making ? '' : '<button class="bt q" data-f="make">Nochmals versuchen</button>'}</div>`); return; }
-    if (box.dataset.m !== cur) { box.dataset.m = cur; delete box.dataset.h; box.innerHTML = `<div id="foh"></div><label class="bt fob"><input type="file" id="fof" accept="image/*,video/*" multiple>${I(UP)}<span>Fotos und Videos hochladen</span></label><section id="foq" class="foq" aria-label="Upload" hidden></section><div id="fog" class="fog"></div><div id="fon"></div>`; }
-    set($('foh'), `<div class="foh"><span><b>${esc(album?.name.split(' / ').at(-1) || 'Album')}</b><small>${err ? esc(err) : album ? album.n === 0 ? 'Noch leer, mach den Anfang' : `${album.n} ${album.n === 1 ? 'Aufnahme' : 'Aufnahmen'}` : 'Wird geladen …'}</small></span>${err ? `<button data-f="load" aria-label="Nochmals laden">${I(RE)}</button>` : `<a href="${page(cur)}" target="_blank" rel="noopener noreferrer">In Immich öffnen</a>`}</div>`);
+    if (box.dataset.m !== cur) { box.dataset.m = cur; delete box.dataset.h; box.innerHTML = `<div id="foh"></div><label class="bt fob"><input type="file" id="fof" accept="image/*,video/*" multiple>${I(UP)}<span>Fotos und Videos hochladen</span></label><p class="note fop"><b>Die Fotos sind nicht privat.</b> Alle in der Gruppe, alle mit dem Album-Link und wer den Album-Server betreibt, sehen sie, samt Zeit und Ort der Aufnahme.</p><section id="foq" class="foq" aria-label="Upload" hidden></section><div id="fog" class="fog"></div><div id="fon"></div>`; }
+    set($('foh'), `<div class="foh"><span><b>${esc(tab === 'gruppe' && GROUP.title || album?.name.split(' / ').at(-1) || 'Album')}</b><small>${err ? esc(err) : album ? album.n === 0 ? 'Noch leer, mach den Anfang' : `${album.n} ${album.n === 1 ? 'Aufnahme' : 'Aufnahmen'}` : 'Wird geladen …'}</small></span>${err ? `<button data-f="load" aria-label="Nochmals laden">${I(RE)}</button>` : `<a href="${page(cur)}" target="_blank" rel="noopener noreferrer">In Immich öffnen</a>`}</div>`);
     fo.querySelector('.fob').classList.toggle('off', !!album && !album.up); $('fof').disabled = !!album && !album.up;
     queue();
     // Raster nach Tagen, das erste Bild eines Tages gross: vorhandene Kacheln bleiben stehen
@@ -173,7 +181,7 @@
     });
     for (const e of have.values()) e.remove();
     const more = shots.length > shown || shots.length < (album?.n || 0) && months.length;
-    set($('fon'), `${more ? '<button class="bt q" data-f="more">Mehr anzeigen</button>' : ''}<p class="note">Wer den Album-Link hat, sieht deine Fotos, samt Zeit und Ort der Aufnahme. Löschen kann sie nur, wem das Album gehört.</p>`);
+    set($('fon'), `${more ? '<button class="bt q" data-f="more">Mehr anzeigen</button>' : ''}<p class="note">Löschen kann Fotos nur, wem das Album gehört.</p>`);
   }
 
   // Grossansicht: wischen, Pfeile oder Vorschauleiste. Zwei Finger oder Doppeltippen vergrössern, nach unten ziehen schliesst
