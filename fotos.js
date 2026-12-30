@@ -61,7 +61,7 @@
     making = true; tried = Date.now(); draw();
     try { 
       const id = await GROUP.albumId();
-      if (!link0('gl')) { const l = await get({ id, name: `Gruppe von ${GROUP.name}` }); if (l && GROUP.on && id === await GROUP.albumId()) GROUP.setAlbum('gl', l); }
+      if (!link0('gl')) { const l = await get({ id, name: GROUP.title || `Gruppe von ${GROUP.name}` }); if (l && GROUP.on && id === await GROUP.albumId()) GROUP.setAlbum('gl', l); }
       if (sub) { const l = await get({ id: await GROUP.albumId(sub.id), name: sub.name, in: id }); if (l) { kg[t] = l; localStorage.setItem(SUBS, JSON.stringify(kg)); } }
     } catch {}
     making = false; if (link() !== cur) load(); else draw();
@@ -153,7 +153,7 @@
   function draw() {
     if (S.view !== 'fotos') return;
     const seg = $('fos'), subs = GROUP.on ? TREFF.mySubs() : []; if (tab !== 'gruppe' && !subs.some(s => s.id === tab)) { tab = 'gruppe'; if (link() !== cur) setTimeout(load); }
-    seg.hidden = !subs.length; seg.classList.toggle('many', subs.length > 1); set(seg, [['gruppe', 'Deine Gruppe'], ...subs.map(s => [s.id, esc(s.name)])].map(([k, t]) => `<button data-t="${k}" aria-pressed="${tab === k}">${t}</button>`).join(''));
+    seg.hidden = !subs.length; seg.classList.toggle('many', subs.length > 1); set(seg, [['gruppe', esc(GROUP.title) || 'Deine Gruppe'], ...subs.map(s => [s.id, esc(s.name)])].map(([k, t]) => `<button data-t="${k}" aria-pressed="${tab === k}">${t}</button>`).join(''));
     if (!GROUP.on) { box.dataset.m = ''; set(box, `<div class="fo0"><div class="foi">${CAM}</div><h2 class="ti">Fotos deiner Gruppe</h2><p class="tx">Tritt zuerst einer Gruppe bei oder erstelle eine. Dann bekommt ihr ein eigenes Album.</p><button class="bt" data-f="join">Zur Gruppe</button></div>`); return; }
     if (!cur) { box.dataset.m = ''; set(box, `<div class="fo0"><div class="foi">${CAM}</div><h2 class="ti">Album für ${tab === 'gruppe' ? 'deine Gruppe' : esc(subs.find(s => s.id === tab)?.name || '')}</h2><p class="tx" role="status">${making ? 'Das Album wird angelegt …' : 'Das Album entsteht von selbst, sobald der Album-Server antwortet.'}</p>${making ? '' : '<button class="bt q" data-f="make">Nochmals versuchen</button>'}</div>`); return; }
     if (box.dataset.m !== cur) { box.dataset.m = cur; delete box.dataset.h; box.innerHTML = `<div id="foh"></div><label class="bt fob"><input type="file" id="fof" accept="image/*,video/*" multiple>${I(UP)}<span>Fotos und Videos hochladen</span></label><section id="foq" class="foq" aria-label="Upload" hidden></section><div id="fog" class="fog"></div><div id="fon"></div>`; }
