@@ -29,6 +29,10 @@
     {
       "source": "/immich/:path(shared-links/me|timeline/buckets|timeline/bucket|assets)",
       "destination": "https://immich.wnw.li/api/:path"
+    },
+    {
+      "source": "/immich/assets/:id([0-9a-f-]{36})/original",
+      "destination": "https://immich.wnw.li/api/assets/:id/original"
     }
   ],
   "headers": [

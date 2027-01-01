@@ -28,7 +28,7 @@ export async function POST(req) {
     if (!/^[0-9a-f]{32}$/.test(d.id)) return json({ error: 'input' }, 400);
     try {
       const { album } = await find('kopf ' + d.id); if (!album) return json({ error: 'kein' }, 404);
-      const a = (await immich('albums/' + album.id)).assets.filter(a => a.type === 'IMAGE').sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0]; if (!a) return json({ error: 'kein' }, 404);
+      const a = (await immich('search/metadata', { albumIds: [album.id], type: 'IMAGE', size: 100 })).assets.items.sort((x, y) => y.createdAt.localeCompare(x.createdAt))[0]; if (!a) return json({ error: 'kein' }, 404);
       const get = p => fetch(`${HOST}/api/assets/${a.id}/${p}`, { headers: { 'x-api-key': process.env.IMMICH_KEY }, signal: AbortSignal.timeout(10000) });
       let r = await get('original'); if (!/^image\/(png|jpeg|webp)/.test(r.headers.get('content-type')) || +r.headers.get('content-length') > 4e6) r = await get('thumbnail?size=preview'); if (!r.ok) throw new Error('kopf ' + r.status);
       return new Response(await r.arrayBuffer(), { headers: { 'Content-Type': r.headers.get('content-type'), 'Cache-Control': 'no-store' } });

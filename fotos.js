@@ -2,6 +2,7 @@
 // Jede Gruppe hat ihr eigenes Album, dazu jede Kleingruppe (treff.js). Die Links dazu kommen von api/album.js.
 // Bilder und Uploads gehen vom Handy direkt an Immich, damit das Datenvolumen nicht über Vercel läuft. Immich lässt fremde
 // Seiten seine Antworten nicht lesen, darum laufen die kleinen Abfragen über /immich/ (Weiterleitung in vercel.json).
+// Auch zum Herunterladen kommen die Originale über /immich/, Videos nur bis HEAVY, grössere öffnet die App direkt bei Immich.
 // Ob ein Upload angekommen ist, fragt die App dort mit der Prüfsumme der Datei nach.
 (() => {
   const GROUP = window.GROUP, HOST = 'https://immich.wnw.li', SUBS = 'better-praisecamp-subs', PAGE = 45, BIG = 200e6; // für die Prüfsumme muss die Datei in den Speicher passen
@@ -90,7 +91,7 @@
     try { await fetch(`${HOST}/api/assets?${f.to}`, { method: 'POST', mode: 'no-cors', credentials: 'omit', referrerPolicy: 'no-referrer', body: d, signal: stop.signal }); } catch { throw new Error('netz'); } finally { clearTimeout(id); }
     // Die Antwort ist nicht lesbar. Kennt Immich die Prüfsumme, gibt es die Aufnahme zurück, sonst einen Fehler
     f.sum ||= await sum(f.file).catch(() => { throw new Error('gross'); });
-    const c = new FormData(); c.append('deviceId', 'better-praisecamp-app');
+    const c = new FormData(); for (const [k, v] of d) if (k !== 'assetData') c.append(k, v); // ohne die Zeiten lehnt Immich 4 die Frage ab
     let r; try { r = await fetch(`immich/assets?${f.to}`, { method: 'POST', headers: { 'x-immich-checksum': f.sum }, body: c, credentials: 'omit', signal: AbortSignal.timeout?.(15000) }); } catch { throw new Error('netz'); }
     if (r.status === 400) throw new Error('fehlt'); if (!r.ok) throw new Error(r.status);
     const a = await r.json(); if (!a.id) throw new Error('netz'); return a;
@@ -137,6 +138,60 @@
   const again = f => f.s === 'fehler' && !/MB|gross|Format/.test(f.why);
   const clear = () => { for (const f of list.splice(0)) if (f.url && !local.has(f.id)) URL.revokeObjectURL(f.url); };
 
+  // Herunterladen. Auf dem iPhone kommen Bilder nur über das Teilen-Menü in «Fotos», und das geht nur direkt nach einem Tipp.
+  // Darum lädt die App dort Pakete und zeigt für jedes einen Knopf. Andere Geräte speichern jede Datei gleich selbst.
+  const HEAVY = 50e6, PACK = 20, PHONE = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+  let pick = null, job = null, counting = false, failed = false;
+  const DOWN = 'M12 4v12M7 11l5 5 5-5M4 20h16', some = (n, v) => v ? `${n} ${n === 1 ? 'Datei' : 'Dateien'}` : `${n} ${n === 1 ? 'Foto' : 'Fotos'}`;
+  const ios = a => PHONE && !!navigator.canShare?.({ files: a });
+  async function grab(id, l, stop) {
+    const end = new AbortController(), off = () => end.abort(), t = setTimeout(off, 120000); stop?.addEventListener('abort', off);
+    try {
+      const r = await fetch(`immich/assets/${id}/original?${l}`, { signal: end.signal, credentials: 'omit' }); if (!r.ok) throw new Error(r.status);
+      if (+r.headers.get('content-length') > HEAVY) { off(); throw new Error('gross'); }
+      const b = await r.blob(), type = (r.headers.get('content-type') || b.type).split(';')[0]; let n = ''; try { n = decodeURIComponent(/filename\*=UTF-8''([^;]+)/i.exec(r.headers.get('content-disposition'))?.[1] || ''); } catch {}
+      return new File([b], n || `PraiseCamp-${id.slice(0, 8)}.${(type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')}`, { type });
+    } finally { clearTimeout(t); stop?.removeEventListener('abort', off); }
+  }
+  function store(f) { const a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+  async function fetchAll(ids) {
+    const j = job = { n: ids.length, got: 0, saved: 0, heavy: 0, bad: 0, v: ids.some(i => shots.find(s => s.id === i)?.v), packs: [], end: false, stop: new AbortController() }, l = cur, s = j.stop.signal; pick = null; draw();
+    let i = 0, pack = [], size = 0, awakeLock = null; navigator.wakeLock?.request('screen').then(w => { awakeLock = w; if (j.end) w.release(); }).catch(() => {});
+    const close = () => { if (pack.length) j.packs.push(pack); pack = []; size = 0; };
+    const one = async () => {
+      while (i < ids.length && !s.aborted) {
+        if (j.packs.length > 2) { await wait(400); continue; } // nicht alles auf einmal im Speicher halten
+        const id = ids[i++]; let f = null;
+        for (let n = 0; n < 4 && !f && !s.aborted; n++) {
+          await awake(); if (s.aborted) return;
+          try { f = await grab(id, l, s); } catch (e) { if (e.message === 'gross') { j.heavy++; break; } if (n === 3 || /^40[0134]$/.test(e.message)) { if (!s.aborted) j.bad++; break; } if (document.hidden) n--; await wait(1200 * (n + 1)); }
+        }
+        if (s.aborted) return; if (!f) { bar(); continue; }
+        j.got++;
+        if (ios([f])) { pack.push(f); size += f.size; if (pack.length >= PACK || size > 80e6) close(); } else { store(f); j.saved++; await wait(300); }
+        bar();
+      }
+    };
+    await Promise.all([one(), one(), one()]); if (!s.aborted) close(); j.end = true; awakeLock?.release(); bar();
+  }
+  async function hand() {
+    const j = job, p = j?.packs[0]; if (!p || j.busy) return; j.busy = true;
+    try { await navigator.share({ files: p }); j.packs.shift(); j.saved += p.length; } catch (e) { if (e.name !== 'AbortError' && e.name !== 'NotAllowedError' && e.name !== 'InvalidStateError') { j.packs.shift(); p.forEach(store); j.saved += p.length; } }
+    j.busy = false; bar();
+  }
+  async function everything() {
+    const l = cur; if (counting) return; counting = true; bar();
+    try { const a = (await Promise.all(months.map((_, i) => month(i, l)))).flat(); if (pick && cur === l) pick = new Set(a.filter(s => !s.v).map(s => s.id)); } catch { failed = true; }
+    counting = false; draw(); failed = false;
+  }
+  function bar() {
+    const el = $('fol'); if (!el) return; const j = job; el.hidden = !pick && !j; if (el.hidden) { set(el, ''); return; }
+    if (pick) { set(el, `<div class="flr"><button class="bt q" data-f="alle"${counting ? ' disabled' : ''}>${counting ? 'Wird gezählt …' : failed ? 'Nochmals versuchen' : 'Alle Fotos'}</button><button class="bt q" data-f="stop">Abbrechen</button></div><button class="bt" data-f="los"${pick.size ? '' : ' disabled'}>${pick.size ? `${some(pick.size, shots.some(s => s.v && pick.has(s.id)))} herunterladen` : 'Fotos antippen'}</button>`); return; }
+    const p = j.packs[0], open = !j.end, done = j.end && !p, k = Math.round((j.got + j.heavy + j.bad) / j.n * 100);
+    const notes = [j.heavy && `${j.heavy === 1 ? 'Ein Video ist' : `${j.heavy} Videos sind`} über 50 MB. Öffne ${j.heavy === 1 ? 'es' : 'sie'} einzeln gross, oben rechts geht es zum Original.`, j.bad && `${some(j.bad, j.v)} ${j.bad === 1 ? 'hat' : 'haben'} nicht geklappt.`].filter(Boolean).join(' ');
+    set(el, `<div class="fqh"><span><b>${done ? j.saved ? `${some(j.saved, j.v)} gesichert` : 'Nichts gesichert' : open ? `${j.got} von ${j.n} geladen` : `${some(j.n - j.saved - j.heavy - j.bad, j.v)} bereit`}</b><small role="status">${done ? notes || (PHONE ? 'Du findest sie in der App Fotos' : 'Du findest sie bei deinen Downloads') : p ? 'Im Menü «Bilder sichern» wählen' : 'Lass die App offen, bis alles da ist'}</small></span><button class="bt q" data-f="stop">${done ? 'Fertig' : 'Abbrechen'}</button></div>${open ? `<div class="fqb"><i style="transform:scaleX(${k / 100})"></i></div>` : ''}${p ? `<button class="bt" data-f="hand">${some(p.length, j.v)} sichern</button>` : ''}`);
+  }
+
   // Zeichnen: nur Teile, die sich geändert haben, damit Bilder nicht flackern
   const set = (el, h) => { if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } };
   function queue() {
@@ -164,10 +219,10 @@
     seg.hidden = !subs.length; seg.classList.toggle('many', subs.length > 1); set(seg, [['gruppe', esc(GROUP.title) || 'Deine Gruppe'], ...subs.map(s => [s.id, esc(s.name)])].map(([k, t]) => `<button data-t="${k}" aria-pressed="${tab === k}">${t}</button>`).join(''));
     if (!GROUP.on) { box.dataset.m = ''; set(box, `<div class="fo0"><div class="foi">${CAM}</div><h2 class="ti">Fotos deiner Gruppe</h2><p class="tx">Tritt zuerst einer Gruppe bei oder erstelle eine. Dann bekommt ihr ein eigenes Album.</p><button class="bt" data-f="join">Zur Gruppe</button></div>`); return; }
     if (!cur) { box.dataset.m = ''; set(box, `<div class="fo0"><div class="foi">${CAM}</div><h2 class="ti">Album für ${tab === 'gruppe' ? 'deine Gruppe' : esc(subs.find(s => s.id === tab)?.name || '')}</h2><p class="tx" role="status">${making ? 'Das Album wird angelegt …' : 'Das Album entsteht von selbst, sobald der Album-Server antwortet.'}</p>${making ? '' : '<button class="bt q" data-f="make">Nochmals versuchen</button>'}</div>`); return; }
-    if (box.dataset.m !== cur) { box.dataset.m = cur; delete box.dataset.h; box.innerHTML = `<div id="foh"></div><label class="bt fob"><input type="file" id="fof" accept="image/*,video/*" multiple>${I(UP)}<span>Fotos und Videos hochladen</span></label><p class="note fop"><b>Die Fotos sind nicht privat.</b> Alle in der Gruppe, alle mit dem Album-Link und wer den Album-Server betreibt, sehen sie, samt Zeit und Ort der Aufnahme.</p><section id="foq" class="foq" aria-label="Upload" hidden></section><div id="fog" class="fog"></div><div id="fon"></div>`; }
+    if (box.dataset.m !== cur) { box.dataset.m = cur; delete box.dataset.h; box.innerHTML = `<div id="foh"></div><label class="bt fob"><input type="file" id="fof" accept="image/*,video/*" multiple>${I(UP)}<span>Fotos und Videos hochladen</span></label><button class="bt q fod" data-f="pick">${I(DOWN, 20)}<span>Fotos herunterladen</span></button><p class="note fop"><b>Die Fotos sind nicht privat.</b> Alle in der Gruppe, alle mit dem Album-Link und wer den Album-Server betreibt, sehen sie, samt Zeit und Ort der Aufnahme.</p><section id="foq" class="foq" aria-label="Upload" hidden></section><div id="fog" class="fog"></div><div id="fon"></div><div id="fol" class="fol" hidden></div>`; }
     set($('foh'), `<div class="foh"><span><b>${esc(tab === 'gruppe' && GROUP.title || album?.name.split(' / ').at(-1) || 'Album')}</b><small>${err ? esc(err) : album ? album.n === 0 ? 'Noch leer, mach den Anfang' : `${album.n} ${album.n === 1 ? 'Aufnahme' : 'Aufnahmen'}` : 'Wird geladen …'}</small></span>${err ? `<button data-f="load" aria-label="Nochmals laden">${I(RE)}</button>` : `<a href="${page(cur)}" target="_blank" rel="noopener noreferrer">In Immich öffnen</a>`}</div>`);
     fo.querySelector('.fob').classList.toggle('off', !!album && !album.up); $('fof').disabled = !!album && !album.up;
-    queue();
+    queue(); bar(); box.classList.toggle('pick', !!pick); box.querySelector('.fod').hidden = !shots.length || !!job;
     // Raster nach Tagen, das erste Bild eines Tages gross: vorhandene Kacheln bleiben stehen
     const g = $('fog'), have = new Map([...g.children].map(e => [e.dataset.k, e])), days = []; if (dlg.open) grow();
     for (const s of shots.slice(0, shown)) { const n = dayName(s.t); if (days.at(-1)?.n !== n) days.push({ n, a: [] }); days.at(-1).a.push(s); }
@@ -176,7 +231,7 @@
       if (!e && s.h) { e = document.createElement('h3'); e.dataset.k = s.k; }
       if (!e) { e = document.createElement('button'); e.dataset.k = e.dataset.id = s.id; e.setAttribute('aria-label', (s.v ? 'Video' : 'Foto') + ' ansehen'); e.innerHTML = `<img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">${s.v ? PLAY : ''}<span>${s.v ? 'Video' : 'Foto'}<br>noch ohne Vorschau</span>`; const im = e.firstChild; im.onerror = () => { im.hidden = true; }; im.onload = () => { im.hidden = false; }; }
       if (s.h) { if (e.textContent !== s.h) e.textContent = s.h; }
-      else { e.classList.toggle('hb', s.big); const w = s.big ? 'preview' : 'thumbnail'; if (e.dataset.w !== w && (s.big || !e.dataset.w)) { e.dataset.w = w; e.firstChild.src = src(s.id, w); } }
+      else { e.classList.toggle('hb', s.big); e.classList.toggle('on', !!pick?.has(s.id)); if (pick) e.setAttribute('aria-pressed', pick.has(s.id)); else e.removeAttribute('aria-pressed'); const w = s.big ? 'preview' : 'thumbnail'; if (e.dataset.w !== w && (s.big || !e.dataset.w)) { e.dataset.w = w; e.firstChild.src = src(s.id, w); } }
       if (g.children[i] !== e) g.insertBefore(e, g.children[i] || null);
     });
     for (const e of have.values()) e.remove();
@@ -189,6 +244,7 @@
   const zone = { timeZone: 'Europe/Zurich' }, when = t => t ? new Date(/Z|[+-]\d\d:\d\d$/.test(t) ? t : t + 'Z') : null; // Immich gibt UTC
   const dayName = t => { const d = when(t); if (!d) return 'Gerade hochgeladen'; const k = x => new Date(x).toLocaleDateString('sv', zone), n = Date.now(); return k(d) === k(n) ? 'Heute' : k(d) === k(n - 864e5) ? 'Gestern' : d.toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long', ...zone }); };
   const src = (id, size) => local.get(id) || pic(id, size), whole = id => `${HOST}/api/assets/${id}/original?${cur}`;
+  const sizes = new Map(); let held = null; // Grösse von Videos, zuletzt geladene Datei
   const slide = () => reel.children[now], stage = () => slide()?.querySelector('.ph');
   function fillShot(e) {
     const { id, v } = e.dataset, bg = document.createElement('i'), ph = document.createElement('div'); ph.className = 'ph';
@@ -215,7 +271,7 @@
     [...reel.children].forEach((e, k) => { const d = Math.abs(k - i); if (d < 2 && !e.firstChild) fillShot(e); else if (d > 4 && e.firstChild) e.textContent = ''; if (d) e.querySelector('video')?.pause(); });
     const s = shots.find(s => s.id === slide().dataset.id), t = when(s?.t);
     title.firstChild.textContent = t ? `${dayName(s.t)}, ${t.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit', ...zone })}` : s?.v ? 'Video' : 'Foto';
-    save.href = whole(slide().dataset.id); $('fvl').hidden = i === 0; $('fvr').hidden = i === n - 1; mark();
+    save.href = whole(slide().dataset.id); save.classList.remove('lauf', 'da'); if (s?.v && !sizes.has(s.id)) fetch(`immich/assets/${s.id}/original?${cur}`, { method: 'HEAD', credentials: 'omit' }).then(r => { if (r.ok) sizes.set(s.id, +r.headers.get('content-length')); }).catch(() => {}); $('fvl').hidden = i === 0; $('fvr').hidden = i === n - 1; mark();
     // Kurz vor dem Ende die nächsten holen
     if (i > n - 6 && grew !== n && (shots.length > shown || shots.length < (album?.n || 0))) { grew = n; shown += PAGE; draw(); load(); }
   }
@@ -272,16 +328,32 @@
   dlg.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); } });
   dlg.addEventListener('close', () => { const e = slide()?.dataset.id; clearTimeout(tap); tap = 0; pt.clear(); g0 = null; pull(0); reel.classList.remove('zo'); reel.textContent = strip.textContent = ''; now = -1; if (e) $('fog')?.querySelector(`[data-id="${CSS.escape(e)}"]`)?.scrollIntoView({ block: 'nearest' }); });
   $('foc').onclick = () => dlg.close();
+  // Ein Bild sichern. War das Laden zu langsam, will das iPhone fürs Menü einen zweiten Tipp
+  save.onclick = async e => {
+    const { id, v } = slide().dataset, say = t => { if (slide()?.dataset.id === id) title.lastChild.textContent = t; }; if (v && !(sizes.get(id) <= HEAVY)) return;
+    e.preventDefault(); if (save.classList.contains('lauf')) return;
+    try {
+      if (held?.id !== id) { save.classList.add('lauf'); say('Wird geladen …'); held = { id, f: await grab(id, cur) }; }
+      save.classList.remove('lauf'); if (slide()?.dataset.id !== id) return;
+      if (!ios([held.f])) { store(held.f); say('Gespeichert'); return; }
+      await navigator.share({ files: [held.f] }); save.classList.remove('da'); say('Gesichert');
+    } catch (x) { save.classList.remove('lauf'); if (x.name === 'NotAllowedError') { save.classList.add('da'); say('Bereit, nochmals tippen'); } else if (x.name === 'AbortError' && held?.id === id) mark(); else say('Hat nicht geklappt'); }
+  };
 
   fo.addEventListener('change', e => { if (e.target.id === 'fof') { const a = [...e.target.files]; e.target.value = ''; if (a.length) add(a); } });
   fo.addEventListener('click', e => {
-    const t = e.target.closest('[data-t]')?.dataset.t; if (t) { if (t !== tab) { tab = t; load(); draw(); tried = 0; make(); fo.scrollTop = 0; } return; }
-    const id = e.target.closest('[data-id]')?.dataset.id; if (id) return big(id);
+    const t = e.target.closest('[data-t]')?.dataset.t; if (t) { if (t !== tab) { tab = t; pick = null; load(); draw(); tried = 0; make(); fo.scrollTop = 0; } return; }
+    const id = e.target.closest('[data-id]')?.dataset.id; if (id && pick) { if (!pick.delete(id)) pick.add(id); return draw(); } if (id) return big(id);
     const f = e.target.closest('[data-f]')?.dataset.f;
     if (f === 'again') { for (const x of list) if (again(x)) { x.s = 'warten'; x.p = 0; } pump(); }
     if (f === 'done') { clear(); draw(); }
     if (f === 'more') { shown += PAGE; draw(); load(); }
     if (f === 'join') { view('gruppe'); hash(''); }
+    if (f === 'pick') { pick = new Set(); draw(); }
+    if (f === 'alle') everything();
+    if (f === 'los' && pick?.size) fetchAll([...pick]);
+    if (f === 'hand') hand();
+    if (f === 'stop') { job?.stop.abort(); job = pick = null; draw(); }
     if (f === 'load') load();
     if (f === 'make') make(true);
   });

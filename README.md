@@ -50,6 +50,7 @@ Live: https://praisecamp.wnw.li (auch https://better-praisecamp-app.vercel.app)
 ## Fotos
 
 - Fotos und Videos ins Immich-Album der Gruppe laden, mit Fortschritt, zwei gleichzeitig und bei Unterbruch von selbst nochmals. Darunter die neusten Aufnahmen, antippen öffnet sie gross.
+- Fotos herunterladen: einzeln, ausgewählt oder alle. Auf dem iPhone in Paketen zu 20 über das Teilen-Menü («Bilder sichern»), sonst als normale Downloads. Videos über 50 MB öffnet die App direkt bei Immich.
 - Alben: eines pro Gruppe und eines pro Kleingruppe. `api/album.js` gibt die Links nur an bestehende Gruppen heraus und legt das Gruppenalbum beim ersten Mal an, höchstens 200. Der API-Schlüssel (`IMMICH_KEY`) steht in den Umgebungsvariablen von Vercel.
 - Bilder und Uploads gehen vom Handy direkt an Immich (`HOST` in `fotos.js`), kleine Abfragen über die Weiterleitung `/immich/` in `vercel.json`, weil Immich fremden Seiten seine Antworten nicht zeigt.
 - Grenze: 200 MB pro Datei.
